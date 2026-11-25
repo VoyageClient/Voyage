@@ -532,7 +532,6 @@
     <plurals name="seconds">
         <item quantity="other">%d秒</item>
     </plurals>
-    <string name="settings_advanced_settings">高度な設定</string>
     <string name="settings_preferences">環境設定</string>
     <string name="settings_secure_backup_enter_to_setup">この端末で設定</string>
     <string name="creating_direct_room">ルームを作成しています…</string>
@@ -3721,7 +3720,6 @@
     <string name="video_editor_convert_to_animation">アニメーション画像に変換</string>
     <string name="video_editor_converting_to_animation">アニメーション画像に変換しています…</string>
     <string name="video_editor_convert_to_animation_failed">この動画をアニメーション画像に変換できませんでした</string>
-    <string name="settings_enable_logging">ログを有効にする</string>
     <string name="settings_enable_logging_summary">問題の診断に役立つ詳細なログをこのデバイスに保存し、ホームメニューからエクスポートできるようにします。オフにすると保存済みのログは削除されます。</string>
     <string name="settings_readable_name_colors_title">名前の色を読みやすく保つ</string>
     <string name="settings_readable_name_colors_summary">選択した名前の色のうち、現在のテーマで読みにくくなるものを少し明るくまたは暗くします。</string>
@@ -3890,4 +3888,5 @@
     </plurals>
     <string name="command_description_jump_to">指定したIDのイベント、またはmatrix.toリンクやmatrix URIに移動します</string>
     <string name="settings_msc_link_service">MSCを開くサイト</string>
+    <string name="settings_enable_logging">診断ログ</string>
 </resources>

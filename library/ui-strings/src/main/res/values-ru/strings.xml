@@ -957,7 +957,6 @@
     <string name="soft_logout_sso_not_same_user_error">Текущая сессия предназначена для пользователя %1$s, а вы предоставляете учётные данные для пользователя %2$s. Это не поддерживается в ${app_name}.
 \nПожалуйста, сначала очистите данные, а затем снова войдите под другим аккаунтом.</string>
     <string name="permalink_malformed">Ваша ссылка на matrix.to была испорчена</string>
-    <string name="settings_advanced_settings">Дополнительные настройки</string>
     <string name="settings_developer_mode">Режим разработчика</string>
     <string name="settings_developer_mode_summary">Режим разработчика активирует скрытые функции, а также может сделать приложение менее стабильным. Только для разработчиков!</string>
     <string name="settings">Настройки</string>
@@ -3956,7 +3955,6 @@
     <string name="video_editor_convert_to_animation">Преобразовать в анимацию</string>
     <string name="video_editor_converting_to_animation">Преобразование в анимацию…</string>
     <string name="video_editor_convert_to_animation_failed">Не удалось преобразовать это видео в анимированное изображение</string>
-    <string name="settings_enable_logging">Включить логирование</string>
     <string name="settings_enable_logging_summary">Вести подробный лог на этом устройстве, который можно экспортировать из главного меню для диагностики проблем. При отключении сохранённые логи удаляются.</string>
     <string name="settings_readable_name_colors_title">Сохранять читаемость цветов имён</string>
     <string name="settings_readable_name_colors_summary">Слегка осветлять или затемнять выбранные цвета имён, которые трудно читать в текущей теме.</string>
@@ -4134,4 +4132,5 @@
     </plurals>
     <string name="command_description_jump_to">Перейти к событию с указанным ID, по ссылке matrix.to или по matrix URI</string>
     <string name="settings_msc_link_service">Открывать MSC через</string>
+    <string name="settings_enable_logging">Диагностический лог</string>
 </resources>

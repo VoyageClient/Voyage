@@ -49,7 +49,7 @@ class SettingsRobot {
     }
 
     fun advancedSettings(block: SettingsAdvancedRobot.() -> Unit) {
-        clickOnAndGoBack(CommonStrings.settings_advanced_settings) {
+        clickOnAndGoBack(CommonStrings.settings_advanced) {
             block(SettingsAdvancedRobot())
         }
     }

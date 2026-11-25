@@ -41,7 +41,7 @@ Voyage is developed utilizing LLMs/AI. If you are bothered by this, then I encou
 
 # Support
 
-If you have any problems, I encourage you to report them in an issue, or to join the [Matrix room](https://matrix.to/#/#voyage:matrix.org) and ask about it there. Attaching a log export often helps diagnose a problem if it cannot be reliably reproduced. You can export your logs from `... > Export logs` on the main page of the app. The client cannot improve if you encounter a problem and choose to ignore it. I am one person, and this is a big codebase. I can only encounter so many bugs myself. As the feature set grows, so does the possibility of introducing bugs.
+If you have any problems, I encourage you to report them in an issue, or to join the [Matrix room](https://matrix.to/#/#voyage:matrix.org) and ask about it there. Attaching a log export often helps diagnose a problem if it cannot be reliably reproduced. You should enable log collection under Settings > Advanced > Diagnostic logging, then reproduce the issue and export your logs from ... > Export logs on the main page of the app. The client cannot improve if you encounter a problem and choose to ignore it.
 
 # Running on Android 4.0–4.3
 

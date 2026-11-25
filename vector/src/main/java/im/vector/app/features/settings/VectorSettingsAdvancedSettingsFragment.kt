@@ -30,7 +30,7 @@ import javax.inject.Inject
 class VectorSettingsAdvancedSettingsFragment :
         VectorSettingsBaseFragment() {
 
-    override var titleRes = CommonStrings.settings_advanced_settings
+    override var titleRes = CommonStrings.settings_advanced
     override val preferenceXmlRes = R.xml.vector_settings_advanced_settings
 
     @Inject lateinit var nightlyProxy: NightlyProxy

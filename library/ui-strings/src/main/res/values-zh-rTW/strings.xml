@@ -1002,7 +1002,6 @@
 \n請先清除資料，然後再以其他帳號登入。</string>
     <string name="permalink_malformed">您的 matrix.to 連結格式錯誤</string>
     <string name="notification_initial_sync">初始化同步…</string>
-    <string name="settings_advanced_settings">進階設定</string>
     <string name="settings_developer_mode">開發者模式</string>
     <string name="settings_developer_mode_summary">可透過開發者模式開啟隱藏功能，但可能會造成應用程式較不穩定。僅供開發者使用！</string>
     <string name="settings">設定</string>
@@ -3725,7 +3724,6 @@
     <string name="video_editor_convert_to_animation">轉換為動態圖片</string>
     <string name="video_editor_converting_to_animation">正在轉換為動態圖片…</string>
     <string name="video_editor_convert_to_animation_failed">無法將此影片轉換為動態圖片</string>
-    <string name="settings_enable_logging">啟用紀錄</string>
     <string name="settings_enable_logging_summary">在此裝置上保留詳細紀錄，可從首頁選單匯出以協助診斷問題。關閉後會刪除已儲存的紀錄。</string>
     <string name="settings_readable_name_colors_title">保持名稱色彩易於閱讀</string>
     <string name="settings_readable_name_colors_summary">將在目前主題下難以閱讀的所選名稱色彩稍微調亮或調暗。</string>
@@ -3894,4 +3892,5 @@
     </plurals>
     <string name="command_description_jump_to">跳到指定 ID 的事件，或跳到 matrix.to 連結或 matrix URI</string>
     <string name="settings_msc_link_service">MSC 開啟方式</string>
+    <string name="settings_enable_logging">診斷紀錄</string>
 </resources>

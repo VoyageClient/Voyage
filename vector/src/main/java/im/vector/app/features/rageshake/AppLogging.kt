@@ -18,7 +18,7 @@ import timber.log.Timber
 import javax.inject.Inject
 import javax.inject.Singleton
 
-/** Plants or uproots every log destination to follow the "Enable logging" setting. */
+/** Plants or uproots every log destination to follow the "Diagnostic logging" setting. */
 @Singleton
 class AppLogging @Inject constructor(
         private val buildMeta: BuildMeta,

@@ -45,7 +45,7 @@
 
     <im.vector.app.core.preference.VectorPreference
         android:icon="@drawable/ic_settings_root_advanced"
-        android:title="@string/settings_advanced_settings"
+        android:title="@string/settings_advanced"
         app:fragment="im.vector.app.features.settings.VectorSettingsAdvancedSettingsFragment"
         app:isPreferenceVisible="@bool/settings_root_advanced_visible" />
 

@@ -2037,7 +2037,6 @@
 
     <string name="notification_initial_sync">Initial Sync…</string>
 
-    <string name="settings_advanced_settings">Advanced settings</string>
     <string name="settings_backup_title">Backup and restore</string>
     <string name="settings_backup_summary">Back up or restore your settings or all app data</string>
     <string name="settings_backup_database_category">Database</string>
@@ -2075,7 +2074,7 @@
     <string name="settings_backup_import_action">Import and restart</string>
     <string name="settings_developer_mode">Developer mode</string>
     <string name="settings_developer_mode_summary">The developer mode activates hidden features and may also make the application less stable. For developers only!</string>
-    <string name="settings_enable_logging">Enable logging</string>
+    <string name="settings_enable_logging">Diagnostic logging</string>
     <string name="settings_enable_logging_summary">Keep a detailed log on this device that you can export from the home menu to help diagnose problems. Turning this off deletes the saved logs.</string>
     <string name="settings">Settings</string>
     <string name="devices_current_device">Current session</string>

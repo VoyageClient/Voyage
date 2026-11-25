@@ -1027,7 +1027,6 @@
 \nBitte zuerst die Daten löschen und dann erneut anmelden.</string>
     <string name="permalink_malformed">matrix.to-Link fehlerhaft</string>
     <string name="notification_initial_sync">Initiale Synchronisierung …</string>
-    <string name="settings_advanced_settings">Erweiterte Einstellungen</string>
     <string name="settings_developer_mode">Entwicklermodus</string>
     <string name="settings_developer_mode_summary">Der Entwicklermodus aktiviert versteckte Funktionen und kann die Anwendung weniger stabil machen. Nur für Entwickler!</string>
     <string name="settings">Einstellungen</string>
@@ -3801,7 +3800,6 @@
     <string name="video_editor_convert_to_animation">In animiertes Bild umwandeln</string>
     <string name="video_editor_converting_to_animation">Wird in animiertes Bild umgewandelt…</string>
     <string name="video_editor_convert_to_animation_failed">Dieses Video konnte nicht in ein animiertes Bild umgewandelt werden</string>
-    <string name="settings_enable_logging">Logging aktivieren</string>
     <string name="settings_enable_logging_summary">Ein ausführliches Log auf diesem Gerät führen, das du zur Fehlersuche über das Startmenü exportieren kannst. Beim Ausschalten werden die gespeicherten Logs gelöscht.</string>
     <string name="settings_readable_name_colors_title">Namensfarben lesbar halten</string>
     <string name="settings_readable_name_colors_summary">Gewählte Namensfarben, die im aktuellen Design schwer lesbar wären, leicht aufhellen oder abdunkeln.</string>
@@ -3973,4 +3971,5 @@
     </plurals>
     <string name="command_description_jump_to">Zum Ereignis mit der angegebenen ID oder zu einem matrix.to-Link oder einer matrix URI springen</string>
     <string name="settings_msc_link_service">MSCs öffnen mit</string>
+    <string name="settings_enable_logging">Diagnose-Logging</string>
 </resources>

@@ -1463,7 +1463,6 @@
     <string name="soft_logout_sso_not_same_user_error">موجودہ جلسہ صارف %1$s کا ہے اور آپ صارف %2$s کی اسناد فراہم کر رہے ہیں۔ ${app_name} اس کی سہولت نہیں دیتا۔\nبراہ کرم پہلے ڈیٹا صاف کریں، پھر دوسرے کھاتے میں دوبارہ داخل ہوں۔</string>
     <string name="permalink_malformed">آپ کا matrix.to ربط خراب تھا</string>
     <string name="notification_initial_sync">ابتدائی ہم وقت سازی…</string>
-    <string name="settings_advanced_settings">اعلیٰ ترتیبات</string>
     <string name="settings_developer_mode">ڈیولپر موڈ</string>
     <string name="settings_developer_mode_summary">ڈیولپر موڈ پوشیدہ خصوصیات فعال کرتا ہے اور ایپ کو کم مستحکم بھی بنا سکتا ہے۔ صرف ڈیولپرز کے لیے!</string>
     <string name="settings">ترتیبات</string>
@@ -3702,7 +3701,6 @@
     <string name="video_editor_convert_to_animation">متحرک تصویر میں تبدیل کریں</string>
     <string name="video_editor_converting_to_animation">متحرک تصویر میں تبدیل ہو رہا ہے…</string>
     <string name="video_editor_convert_to_animation_failed">اس ویڈیو کو متحرک تصویر میں تبدیل نہیں کیا جا سکا</string>
-    <string name="settings_enable_logging">لاگنگ فعال کریں</string>
     <string name="settings_enable_logging_summary">اس ڈیوائس پر ایک تفصیلی لاگ رکھیں جسے مسائل کی تشخیص میں مدد کے لیے ہوم مینو سے برآمد کیا جا سکتا ہے۔ اسے بند کرنے سے محفوظ لاگز حذف ہو جاتے ہیں۔</string>
     <string name="settings_readable_name_colors_title">نام کے رنگ پڑھنے کے قابل رکھیں</string>
     <string name="settings_readable_name_colors_summary">منتخب کیے گئے نام کے وہ رنگ جو موجودہ تھیم پر پڑھنا مشکل ہوں، انہیں تھوڑا ہلکا یا گہرا کریں۔</string>
@@ -3874,4 +3872,5 @@
     </plurals>
     <string name="command_description_jump_to">دی گئی ID والے واقعے پر، یا matrix.to ربط یا matrix URI پر جائیں</string>
     <string name="settings_msc_link_service">MSCs کھولنے کا ذریعہ</string>
+    <string name="settings_enable_logging">تشخیصی لاگنگ</string>
 </resources>

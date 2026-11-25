@@ -1015,7 +1015,6 @@
 \n请先清除数据，然后重新登录另一个账户。</string>
     <string name="permalink_malformed">你的 matrix.to 链接格式错误</string>
     <string name="notification_initial_sync">初始同步…</string>
-    <string name="settings_advanced_settings">高级设置</string>
     <string name="settings_developer_mode">开发者模式</string>
     <string name="settings_developer_mode_summary">开发者模式激活隐藏的功能，也可能使应用不稳定。仅供开发者使用！</string>
     <string name="settings">设置</string>
@@ -3723,7 +3722,6 @@
     <string name="video_editor_convert_to_animation">转换为动图</string>
     <string name="video_editor_converting_to_animation">正在转换为动图…</string>
     <string name="video_editor_convert_to_animation_failed">无法将此视频转换为动图</string>
-    <string name="settings_enable_logging">启用日志</string>
     <string name="settings_enable_logging_summary">在此设备上保存详细日志，可从主页菜单导出以帮助诊断问题。关闭后将删除已保存的日志。</string>
     <string name="settings_readable_name_colors_title">保持名称颜色易于阅读</string>
     <string name="settings_readable_name_colors_summary">将在当前主题下难以阅读的所选名称颜色稍微调亮或调暗。</string>
@@ -3892,4 +3890,5 @@
     </plurals>
     <string name="command_description_jump_to">跳至具有给定 ID 的事件，或跳至 matrix.to 链接或 matrix URI</string>
     <string name="settings_msc_link_service">MSC 打开方式</string>
+    <string name="settings_enable_logging">诊断日志</string>
 </resources>

@@ -1085,7 +1085,6 @@
 \nPor favor primeiro limpe dados, então entre de novo em uma outra conta.</string>
     <string name="permalink_malformed">Seu link matrix.to foi malformado</string>
     <string name="notification_initial_sync">Sincronização Inicial…</string>
-    <string name="settings_advanced_settings">Configurações avançadas</string>
     <string name="settings_developer_mode">Modo desenvolvedor</string>
     <string name="settings_developer_mode_summary">O modo desenvolvedor ativa funcionalidades escondidas e também pode fazer o aplicativo menos estável. Para desenvolvedores somente!</string>
     <string name="settings">Configurações</string>
@@ -3802,7 +3801,6 @@
     <string name="video_editor_convert_to_animation">Converter em imagem animada</string>
     <string name="video_editor_converting_to_animation">Convertendo em imagem animada…</string>
     <string name="video_editor_convert_to_animation_failed">Não foi possível converter este vídeo em imagem animada</string>
-    <string name="settings_enable_logging">Ativar logs</string>
     <string name="settings_enable_logging_summary">Mantém um log detalhado neste dispositivo, que você pode exportar pelo menu inicial para ajudar a diagnosticar problemas. Desativar apaga os logs salvos.</string>
     <string name="settings_readable_name_colors_title">Manter as cores de nome legíveis</string>
     <string name="settings_readable_name_colors_summary">Clarear ou escurecer levemente as cores de nome escolhidas que seriam difíceis de ler no tema atual.</string>
@@ -3974,4 +3972,5 @@
     </plurals>
     <string name="command_description_jump_to">Pular para o evento com o ID dado, ou para um link matrix.to ou uma URI matrix</string>
     <string name="settings_msc_link_service">Abrir MSCs com</string>
+    <string name="settings_enable_logging">Log de diagnóstico</string>
 </resources>

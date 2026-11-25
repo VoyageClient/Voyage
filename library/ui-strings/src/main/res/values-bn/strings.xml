@@ -1508,7 +1508,6 @@
     <string name="soft_logout_sso_not_same_user_error">বর্তমান সেশনটি ব্যবহারকারী %1$s-এর এবং আপনি ব্যবহারকারী %2$s-এর তথ্য দিচ্ছেন। ${app_name} এটি সমর্থন করে না।\nঅনুগ্রহ করে প্রথমে ডেটা মুছুন, তারপর অন্য অ্যাকাউন্টে আবার সাইন ইন করুন।</string>
     <string name="permalink_malformed">আপনার matrix.to লিংকটি ত্রুটিপূর্ণ ছিল</string>
     <string name="notification_initial_sync">প্রাথমিক সিঙ্ক…</string>
-    <string name="settings_advanced_settings">উন্নত সেটিংস</string>
     <string name="settings_developer_mode">ডেভেলপার মোড</string>
     <string name="settings_developer_mode_summary">ডেভেলপার মোড লুকানো বৈশিষ্ট্যগুলি চালু করে এবং অ্যাপ্লিকেশনটিকে কম স্থিতিশীল করতে পারে। শুধু ডেভেলপারদের জন্য!</string>
     <string name="settings">সেটিংস</string>
@@ -3762,7 +3761,6 @@
     <string name="video_editor_convert_to_animation">অ্যানিমেটেড ছবিতে রূপান্তর করুন</string>
     <string name="video_editor_converting_to_animation">অ্যানিমেটেড ছবিতে রূপান্তর করা হচ্ছে…</string>
     <string name="video_editor_convert_to_animation_failed">এই ভিডিওটি অ্যানিমেটেড ছবিতে রূপান্তর করা যায়নি</string>
-    <string name="settings_enable_logging">লগিং চালু করুন</string>
     <string name="settings_enable_logging_summary">এই ডিভাইসে একটি বিস্তারিত লগ রাখুন, যা সমস্যা নির্ণয়ে সাহায্যের জন্য হোম মেনু থেকে এক্সপোর্ট করতে পারবেন। এটি বন্ধ করলে সংরক্ষিত লগ মুছে যায়।</string>
     <string name="settings_readable_name_colors_title">নামের রং পড়ার উপযোগী রাখুন</string>
     <string name="settings_readable_name_colors_summary">বেছে নেওয়া যে নামের রং বর্তমান থিমে পড়তে কষ্ট হবে, সেগুলো সামান্য হালকা বা গাঢ় করুন।</string>
@@ -3934,4 +3932,5 @@
     </plurals>
     <string name="command_description_jump_to">প্রদত্ত ID-র ইভেন্টে, বা একটি matrix.to লিংক বা matrix URI-তে যান</string>
     <string name="settings_msc_link_service">MSC খোলার মাধ্যম</string>
+    <string name="settings_enable_logging">ডায়াগনস্টিক লগিং</string>
 </resources>

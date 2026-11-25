@@ -976,7 +976,6 @@
 \nيستلم مديرو الدمج بيانات التكوين ويمكنهم تعديل الأدوات وإرسال دعوات للغرف وتعيين مستويات الصلاحيات نيابة عنك.</string>
     <string name="settings_discovery_category">استكشاف</string>
     <string name="preference_root_legals">قانوني</string>
-    <string name="settings_advanced_settings">إعدادات متقدمة</string>
     <string name="sign_out_failed_dialog_message">لا يمكن الوصول إلى خادم المنزل. إذا قمت بتسجيل الخروج على أي حال، فلن يتم مسح هذا الجهاز من قائمة أجهزتك، قد ترغب في إزالته باستخدام عميل آخر.</string>
     <string name="sign_out_anyway">تسجيل الخروج على أي حال</string>
     <string name="change_password_summary">قم بتعيين كلمة مرور جديدة للحساب…</string>
@@ -4017,7 +4016,6 @@
     <string name="video_editor_convert_to_animation">تحويل إلى صورة متحركة</string>
     <string name="video_editor_converting_to_animation">جارٍ التحويل إلى صورة متحركة…</string>
     <string name="video_editor_convert_to_animation_failed">تعذّر تحويل هذا الفيديو إلى صورة متحركة</string>
-    <string name="settings_enable_logging">تفعيل السجلات</string>
     <string name="settings_enable_logging_summary">احتفظ بسجل مفصّل على هذا الجهاز يمكنك تصديره من القائمة الرئيسية للمساعدة في تشخيص المشكلات. إيقاف هذا الخيار يحذف السجلات المحفوظة.</string>
     <string name="settings_readable_name_colors_title">اجعل ألوان الأسماء سهلة القراءة</string>
     <string name="settings_readable_name_colors_summary">فتّح أو اغمق قليلًا ألوان الأسماء المختارة التي يصعب قراءتها في السمة الحالية.</string>
@@ -4201,4 +4199,5 @@
     </plurals>
     <string name="command_description_jump_to">انتقل إلى الحدث ذي المعرّف المعطى، أو إلى رابط matrix.to أو matrix URI</string>
     <string name="settings_msc_link_service">فتح MSC باستخدام</string>
+    <string name="settings_enable_logging">سجل التشخيص</string>
 </resources>

@@ -1003,7 +1003,6 @@
 \nEffacez d’abord les données, puis reconnectez-vous avec un autre compte.</string>
     <string name="permalink_malformed">Votre lien matrix.to était malformé</string>
     <string name="notification_initial_sync">Synchronisation initiale…</string>
-    <string name="settings_advanced_settings">Paramètres avancés</string>
     <string name="settings_developer_mode">Mode développeur</string>
     <string name="settings_developer_mode_summary">Le mode développeur active des fonctionnalités cachées et peut rendre l’application moins stable. Réservé aux développeurs !</string>
     <string name="settings">Paramètres</string>
@@ -3802,7 +3801,6 @@
     <string name="video_editor_convert_to_animation">Convertir en image animée</string>
     <string name="video_editor_converting_to_animation">Conversion en image animée…</string>
     <string name="video_editor_convert_to_animation_failed">Impossible de convertir cette vidéo en image animée</string>
-    <string name="settings_enable_logging">Activer la journalisation</string>
     <string name="settings_enable_logging_summary">Conserver un journal détaillé sur cet appareil, exportable depuis le menu d\'accueil pour aider à diagnostiquer les problèmes. Désactiver cette option supprime les journaux enregistrés.</string>
     <string name="settings_readable_name_colors_title">Garder les couleurs de nom lisibles</string>
     <string name="settings_readable_name_colors_summary">Éclaircir ou assombrir légèrement les couleurs de nom choisies qui seraient difficiles à lire avec le thème actuel.</string>
@@ -3974,4 +3972,5 @@
     </plurals>
     <string name="command_description_jump_to">Aller à l’évènement ayant l’identifiant donné, ou à un lien matrix.to ou une URI matrix</string>
     <string name="settings_msc_link_service">Ouvrir les MSC avec</string>
+    <string name="settings_enable_logging">Journalisation de diagnostic</string>
 </resources>

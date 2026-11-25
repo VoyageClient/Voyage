@@ -1457,7 +1457,6 @@
     <string name="soft_logout_sso_not_same_user_error">मौजूदा सेशन उपयोगकर्ता %1$s का है और आपने उपयोगकर्ता %2$s के क्रेडेंशियल दिए हैं। ${app_name} इसका समर्थन नहीं करता।\nकृपया पहले डेटा मिटाएं, फिर दूसरे खाते से साइन इन करें।</string>
     <string name="permalink_malformed">आपका matrix.to लिंक गलत फ़ॉर्मेट में था</string>
     <string name="notification_initial_sync">प्रारंभिक सिंक…</string>
-    <string name="settings_advanced_settings">उन्नत सेटिंग</string>
     <string name="settings_developer_mode">डेवलपर मोड</string>
     <string name="settings_developer_mode_summary">डेवलपर मोड छिपी हुई सुविधाएं चालू करता है और ऐप को कम स्थिर भी बना सकता है। केवल डेवलपर के लिए!</string>
     <string name="settings">सेटिंग</string>
@@ -3690,7 +3689,6 @@
     <string name="video_editor_convert_to_animation">एनिमेटेड इमेज में बदलें</string>
     <string name="video_editor_converting_to_animation">एनिमेटेड इमेज में बदला जा रहा है…</string>
     <string name="video_editor_convert_to_animation_failed">इस वीडियो को एनिमेटेड इमेज में बदला नहीं जा सका</string>
-    <string name="settings_enable_logging">लॉगिंग चालू करें</string>
     <string name="settings_enable_logging_summary">इस डिवाइस पर एक विस्तृत लॉग रखें, जिसे समस्याओं का पता लगाने में मदद के लिए होम मेनू से एक्सपोर्ट किया जा सकता है। इसे बंद करने पर सहेजे गए लॉग मिट जाते हैं।</string>
     <string name="settings_readable_name_colors_title">नाम के रंग पढ़ने योग्य रखें</string>
     <string name="settings_readable_name_colors_summary">चुने गए नाम के जो रंग मौजूदा थीम पर पढ़ने में मुश्किल होंगे, उन्हें थोड़ा हल्का या गहरा करें।</string>
@@ -3862,4 +3860,5 @@
     </plurals>
     <string name="command_description_jump_to">दी गई ID वाले इवेंट पर, या किसी matrix.to लिंक या matrix URI पर जाएं</string>
     <string name="settings_msc_link_service">MSC खोलने का माध्यम</string>
+    <string name="settings_enable_logging">डायग्नोस्टिक लॉगिंग</string>
 </resources>
