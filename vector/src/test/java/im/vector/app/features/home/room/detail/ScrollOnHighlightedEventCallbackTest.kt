@@ -50,6 +50,7 @@ class ScrollOnHighlightedEventCallbackTest {
     private var height = 435
     private var canScroll = false
     private var landings = 0
+    private var exactLandings = 0
 
     private fun callback(): ScrollOnHighlightedEventCallback {
         every { controller.timeline } returns null
@@ -71,7 +72,10 @@ class ScrollOnHighlightedEventCallbackTest {
         every { layout.getDecoratedMeasuredHeight(view) } answers { height }
         every { recycler.scrollBy(0, any()) } answers { if (canScroll) top -= secondArg<Int>() }
         every { layout.offsetChildrenVertical(any()) } answers { top += firstArg<Int>() }
-        return ScrollOnHighlightedEventCallback(recycler, layout, controller) { landings++ }
+        return ScrollOnHighlightedEventCallback(recycler, layout, controller) { _, exact ->
+            landings++
+            if (exact) exactLandings++
+        }
     }
 
     @Test
@@ -222,6 +226,23 @@ class ScrollOnHighlightedEventCallbackTest {
             preDraw.captured.onPreDraw()
             preDraw.captured.onPreDraw()
             assertEquals(1, landings)
+            assertEquals(1, exactLandings)
+        } finally {
+            callback.dispose()
+        }
+    }
+
+    @Test
+    fun `nearby fallback does not report an exact landing`() {
+        val callback = callback()
+        every { controller.findEventPositionInAdapter("target") } returns null
+        every { controller.searchPositionOfEventOrNearest("target") } returns 1
+        try {
+            callback.scheduleScrollTo("target")
+            shadowOf(Looper.getMainLooper()).idleFor(Duration.ofSeconds(11))
+            preDraw.captured.onPreDraw()
+            assertEquals(1, landings)
+            assertEquals(0, exactLandings)
         } finally {
             callback.dispose()
         }

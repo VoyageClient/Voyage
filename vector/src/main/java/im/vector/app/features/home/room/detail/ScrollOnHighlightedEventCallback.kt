@@ -28,7 +28,7 @@ class ScrollOnHighlightedEventCallback(
         private val recyclerView: RecyclerView,
         private val layoutManager: LinearLayoutManager,
         private val timelineEventController: TimelineEventController,
-        private val onLanded: (String?) -> Unit = {},
+        private val onLanded: (String?, Boolean) -> Unit = { _, _ -> },
 ) : DefaultListUpdateCallback {
 
     private class Anchor(
@@ -238,7 +238,7 @@ class ScrollOnHighlightedEventCallback(
         if (!held.landed && actualTop < end && layoutManager.getDecoratedBottom(current) > start) {
             held.landed = true
             trace("visible", held.requestedEventId)
-            DiagnosticContext.run(diagnosticOrigin) { onLanded(held.requestedEventId) }
+            DiagnosticContext.run(diagnosticOrigin) { onLanded(held.requestedEventId, held.eventId == held.requestedEventId) }
         }
     }
 

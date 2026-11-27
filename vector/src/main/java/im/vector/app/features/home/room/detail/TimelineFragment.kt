@@ -461,6 +461,8 @@ class TimelineFragment :
     private var composerSlideAnimator: ValueAnimator? = null
     private var selectionWasActive = false
     private var replyJumpSourceEventId: String? = null
+    private var pendingReplyJumpSourceEventId: String? = null
+    private var pendingReplyJumpTargetEventId: String? = null
     private var modelBuildListener: OnModelBuildFinishedListener? = null
 
     // Effective media-preview mode at the last resume, to detect an edit made in the room profile.
@@ -1195,12 +1197,16 @@ class TimelineFragment :
         }
     }
 
-    private fun captureReplyJumpSource(sourceEventId: String?) {
-        replyJumpSourceEventId = sourceEventId
+    private fun captureReplyJumpSource(sourceEventId: String?, targetEventId: String) {
+        clearReplyJumpSource()
+        pendingReplyJumpSourceEventId = sourceEventId
+        pendingReplyJumpTargetEventId = targetEventId
     }
 
     private fun clearReplyJumpSource() {
         replyJumpSourceEventId = null
+        pendingReplyJumpSourceEventId = null
+        pendingReplyJumpTargetEventId = null
     }
 
     private fun setupTypingIndicator() {
@@ -1264,6 +1270,10 @@ class TimelineFragment :
     }
 
     private fun navigateToEvent(action: RoomDetailViewEvents.NavigateToEvent) {
+        if (pendingReplyJumpTargetEventId != action.eventId) {
+            pendingReplyJumpSourceEventId = null
+            pendingReplyJumpTargetEventId = null
+        }
         // Highlight state arrives asynchronously; prioritize building the target's models now.
         timelineEventController.setBuildFocusEventId(action.eventId)
         scrollOnNewMessageCallback.cancelPendingScroll()
@@ -1731,7 +1741,12 @@ class TimelineFragment :
                 views.timelineRecyclerView,
                 layoutManager,
                 timelineEventController,
-                onLanded = { eventId ->
+                onLanded = { eventId, exact ->
+                    if (eventId == pendingReplyJumpTargetEventId) {
+                        if (exact) replyJumpSourceEventId = pendingReplyJumpSourceEventId
+                        pendingReplyJumpSourceEventId = null
+                        pendingReplyJumpTargetEventId = null
+                    }
                     jumpToBottomViewVisibilityManager.maybeShowJumpToBottomViewVisibilityWithDelay()
                     timelineViewModel.onJumpToEventLanded(eventId, DiagnosticContext.current())
                 },
@@ -2329,7 +2344,7 @@ class TimelineFragment :
                                 } else {
                                     // Highlight and scroll to this event; remember the linking message so
                                     // the jump-to-bottom FAB can return to it (like the reply-header jump).
-                                    captureReplyJumpSource(LinkClickSourceHolder.consume())
+                                    captureReplyJumpSource(LinkClickSourceHolder.consume(), eventId)
                                     timelineViewModel.handle(RoomDetailAction.NavigateToEvent(eventId, true))
                                     true
                                 }
@@ -2339,7 +2354,7 @@ class TimelineFragment :
                                     true
                                 } else if (rootThreadEventId == getRootThreadEventId() && eventId != null) {
                                     // we are in the same thread
-                                    captureReplyJumpSource(LinkClickSourceHolder.consume())
+                                    captureReplyJumpSource(LinkClickSourceHolder.consume(), eventId)
                                     timelineViewModel.handle(RoomDetailAction.NavigateToEvent(eventId, true))
                                     true
                                 } else {
@@ -2704,7 +2719,7 @@ class TimelineFragment :
                     "avatarsHidden=${shouldHideAvatars(timelineArgs.roomId, session, vectorPreferences)} " +
                     "syncScope=${session.syncService().getRoomSyncScope()}"
         }
-        captureReplyJumpSource(sourceEventId)
+        captureReplyJumpSource(sourceEventId, targetEventId)
         timelineViewModel.handle(RoomDetailAction.NavigateToEvent(targetEventId, highlight = true, diagnosticOrigin = origin))
     }
 
