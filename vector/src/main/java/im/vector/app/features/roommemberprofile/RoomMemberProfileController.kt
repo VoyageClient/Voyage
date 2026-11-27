@@ -135,6 +135,7 @@ class RoomMemberProfileController @Inject constructor(
         expandableTextItem {
             id("biography")
             content(host.formattedBio(bio))
+            fadeInOnContentChange(true)
             bio.formattedBody?.let { formatted ->
                 host.roomTopicRenderer.richSegments(bio.body, formatted)?.let { segments ->
                     renderRichContent { container, movement ->

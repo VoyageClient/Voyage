@@ -37,6 +37,9 @@ abstract class ExpandableTextItem : VectorEpoxyModel<ExpandableTextItem.Holder>(
     @EpoxyAttribute
     var maxLines: Int = 3
 
+    @EpoxyAttribute
+    var fadeInOnContentChange: Boolean = false
+
     @EpoxyAttribute(EpoxyAttribute.Option.DoNotHash)
     var movementMethod: MovementMethod? = null
 
@@ -55,6 +58,17 @@ abstract class ExpandableTextItem : VectorEpoxyModel<ExpandableTextItem.Holder>(
 
     override fun bind(holder: Holder) {
         super.bind(holder)
+        val contentKey = content.toString()
+        val contentChanged = holder.lastContent != contentKey
+        holder.lastContent = contentKey
+        if (fadeInOnContentChange && contentChanged) {
+            holder.view.animate().cancel()
+            holder.view.alpha = 0f
+            holder.view.animate().alpha(1f).setDuration(220L).start()
+        } else if (!fadeInOnContentChange) {
+            holder.view.animate().cancel()
+            holder.view.alpha = 1f
+        }
         // Order matters: setTextIsSelectable() re-creates the editor and resets the movement method, so make
         // the view selectable and attach the link movement method before setting the span-bearing text.
         holder.content.setReadOnlySelectable(true)
@@ -147,6 +161,7 @@ abstract class ExpandableTextItem : VectorEpoxyModel<ExpandableTextItem.Holder>(
     }
 
     class Holder : VectorEpoxyHolder() {
+        var lastContent: String? = null
         val content by bind<TextView>(R.id.expandableContent)
         val richContent by bind<CappedLinearLayout>(R.id.expandableRichContent)
         val toggle by bind<View>(R.id.expandableToggle)

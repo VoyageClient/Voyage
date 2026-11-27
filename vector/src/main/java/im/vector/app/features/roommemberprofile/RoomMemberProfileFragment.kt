@@ -145,6 +145,7 @@ class RoomMemberProfileFragment :
     private var lastRenderedAvatarKey: List<Any?>? = null
     private var nameColorAnimator: ValueAnimator? = null
     private var nameColorTarget: Int? = null
+    private var renderedStatus: String? = null
 
     private var headerRevealed = true
     private var pendingReveal = false
@@ -593,7 +594,19 @@ class RoomMemberProfileFragment :
 
     private fun renderStatus(state: RoomMemberProfileViewState) {
         // MSC4426: a status is never linkified, to keep it from luring anyone somewhere malicious.
-        headerViews.memberProfileStatusView.setTextOrHide(state.status?.display()?.takeIf { it.isNotBlank() }?.prepareForDisplay())
+        val status = state.status?.display()?.takeIf { it.isNotBlank() }?.prepareForDisplay()
+        val statusView = headerViews.memberProfileStatusView
+        statusView.setTextOrHide(status)
+        if (status?.toString() != renderedStatus) {
+            statusView.animate().cancel()
+            if (status != null && !coverActive) {
+                statusView.alpha = 0f
+                statusView.animate().alpha(1f).setDuration(220L).start()
+            } else {
+                statusView.alpha = 1f
+            }
+            renderedStatus = status?.toString()
+        }
     }
 
     // RoomMemberProfileController.Callback

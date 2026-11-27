@@ -1036,13 +1036,8 @@ class RoomMemberProfileViewModel @AssistedInject constructor(
         }
     }
 
-    /**
-     * The global profile, from this session's cache when it has been fetched before, and otherwise from
-     * the server — unless that server has just failed to answer in time, in which case there is nothing
-     * to wait for. Null means: show what is already known.
-     */
+    /** Refresh on each open so a changed profile replaces stale cached fields. */
     private suspend fun globalProfile(): JsonDict? {
-        cachedGlobalProfile()?.let { return it }
         if (session.profileService().isProfileServerUnreachable(initialState.userId)) return null
         return try {
             // A dead homeserver otherwise rides the full connect-timeout ladder while the spinner spins.
@@ -1088,8 +1083,8 @@ class RoomMemberProfileViewModel @AssistedInject constructor(
 
     private suspend fun fetchProfileInfo() {
         val profile = globalProfile()
-        val item = profile?.let { globalProfileMatrixItem(it, bestKnownMatrixItem()) }
-                ?: bestKnownMatrixItem()
+        val fallback = bestKnownMatrixItem()
+        val item = (profile ?: cachedGlobalProfile())?.let { globalProfileMatrixItem(it, fallback) } ?: fallback
         setState {
             copy(
                     userMatrixItem = Success(item),
@@ -1132,11 +1127,11 @@ class RoomMemberProfileViewModel @AssistedInject constructor(
 
     private fun fetchGlobalProfile() {
         viewModelScope.launch {
-            // 403 (profiles limited to shared-room users) just means no banner
             val profile = globalProfile()
             if (profile == null) {
-                // Nothing to overlay: reveal the member (or the bare mxid) rather than spinning on.
-                setState { copy(userMatrixItem = Success(bestKnownMatrixItem())) }
+                val fallback = bestKnownMatrixItem()
+                val cached = cachedGlobalProfile()
+                setState { copy(userMatrixItem = Success(cached?.let { globalProfileMatrixItem(it, fallback) } ?: fallback)) }
                 return@launch
             }
             setState {
