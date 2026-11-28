@@ -7,6 +7,9 @@
 
 package im.vector.app.features.home.room.detail.timeline.item
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.view.View
 import android.widget.ImageView
@@ -49,11 +52,50 @@ abstract class NoticeItem : BaseEventItem<NoticeItem.Holder>(R.layout.item_timel
     }
 
     override fun bind(holder: Holder) {
+        val eventId = attributes.informationData.eventId
+        val sameEvent = holder.boundEventId == eventId
         super.bind(holder)
+        val newText = attributes.noticeText.charSequence
+        val oldText = holder.noticeTextView.text
+        val shouldFade = sameEvent && oldText.isNotEmpty() && oldText.toString() != newText.toString()
+        holder.noticeAnimator?.apply {
+            removeAllListeners()
+            cancel()
+        }
+        holder.noticeAnimator = null
+        holder.noticeOldTextView.visibility = View.GONE
+        holder.noticeTextView.alpha = 1f
         holder.noticeTextView.maxLines = maxLines
         holder.noticeTextView.ellipsize = if (maxLines != Int.MAX_VALUE) android.text.TextUtils.TruncateAt.END else null
-        holder.noticeTextView.text = attributes.noticeText.charSequence
+        holder.noticeTextView.text = newText
         holder.noticeTextView.bindEmoteImageSpans()
+        if (shouldFade) {
+            holder.noticeOldTextView.maxLines = maxLines
+            holder.noticeOldTextView.ellipsize = holder.noticeTextView.ellipsize
+            holder.noticeOldTextView.text = oldText
+            holder.noticeOldTextView.bindEmoteImageSpans()
+            holder.noticeOldTextView.alpha = 1f
+            holder.noticeOldTextView.visibility = View.VISIBLE
+            holder.noticeTextView.alpha = 0f
+            val animator = ValueAnimator.ofFloat(0f, 1f).apply {
+                duration = 250L
+                addUpdateListener { animator ->
+                    val progress = animator.animatedValue as Float
+                    holder.noticeOldTextView.alpha = 1f - progress
+                    holder.noticeTextView.alpha = progress
+                }
+                addListener(object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        holder.noticeOldTextView.visibility = View.GONE
+                        holder.noticeOldTextView.text = null
+                        holder.noticeTextView.alpha = 1f
+                        holder.noticeAnimator = null
+                    }
+                })
+            }
+            holder.noticeAnimator = animator
+            animator.start()
+        }
         attributes.avatarRenderer.render(attributes.informationData.matrixItem, holder.avatarImageView)
         holder.view.setOnLongClickListener(attributes.itemLongClickListener)
         bindRelationDoubleTap(holder.view, attributes.itemDoubleTapListener)
@@ -75,6 +117,15 @@ abstract class NoticeItem : BaseEventItem<NoticeItem.Holder>(R.layout.item_timel
     override fun getRowTintColor(context: Context): Int? = revealedRedactionTint(context, attributes.informationData)
 
     override fun unbind(holder: Holder) {
+        holder.noticeAnimator?.apply {
+            removeAllListeners()
+            cancel()
+        }
+        holder.noticeAnimator = null
+        holder.noticeOldTextView.visibility = View.GONE
+        holder.noticeOldTextView.text = null
+        holder.noticeTextView.alpha = 1f
+        holder.noticeTextView.text = null
         attributes.avatarRenderer.clear(holder.avatarImageView)
         holder.reactionsContainer.setOnLongClickListener(null)
         super.unbind(holder)
@@ -88,7 +139,9 @@ abstract class NoticeItem : BaseEventItem<NoticeItem.Holder>(R.layout.item_timel
 
     class Holder : BaseHolder(STUB_ID) {
         val avatarImageView by bind<ImageView>(R.id.itemNoticeAvatarView)
+        val noticeOldTextView by bind<TextView>(R.id.itemNoticeOldTextView)
         val noticeTextView by bind<TextView>(R.id.itemNoticeTextView)
+        var noticeAnimator: ValueAnimator? = null
         val e2EDecorationView by bind<ShieldImageView>(R.id.messageE2EDecoration)
         val reactionsContainer by bind<FlexboxLayout>(R.id.reactionsContainer)
     }

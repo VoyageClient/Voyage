@@ -16,17 +16,30 @@
         app:layout_constraintTop_toTopOf="parent"
         tools:srcCompat="@sample/user_round_avatars" />
 
-    <TextView
-        android:id="@+id/itemNoticeTextView"
-        style="@style/Widget.Vector.TextView.Body"
+    <FrameLayout
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_marginStart="8dp"
         android:layout_marginLeft="8dp"
         android:layout_marginEnd="8dp"
         android:layout_marginRight="8dp"
-        android:layout_marginBottom="8dp"
-        android:textColor="?vctr_content_secondary"
-        tools:text="@string/notice_avatar_url_changed" />
+        android:layout_marginBottom="8dp">
+
+        <TextView
+            android:id="@+id/itemNoticeOldTextView"
+            style="@style/Widget.Vector.TextView.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="?vctr_content_secondary"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/itemNoticeTextView"
+            style="@style/Widget.Vector.TextView.Body"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:textColor="?vctr_content_secondary"
+            tools:text="@string/notice_avatar_url_changed" />
+    </FrameLayout>
 
 </LinearLayout>

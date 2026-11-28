@@ -22,6 +22,7 @@ import im.vector.app.core.di.ActiveSessionHolder
 import im.vector.app.core.di.DefaultPreferences
 import im.vector.app.core.extensions.startSyncing
 import im.vector.app.core.utils.lsFiles
+import im.vector.app.features.home.room.detail.timeline.format.DebugNoticePronouns
 import im.vector.app.features.home.room.detail.timeline.helper.MatrixItemColorProvider
 import im.vector.app.features.home.room.typing.DebugTypingUsers
 import kotlinx.coroutines.CoroutineScope
@@ -58,6 +59,7 @@ class VectorDebugReceiver @Inject constructor(
     private val watchingSync = AtomicBoolean(false)
     private val registered = AtomicBoolean(false)
     private var fakeTypingStop: Job? = null
+    private var fakePronounsStop: Job? = null
 
     override fun register(context: Context) {
         MainThreadWatchdog.start()
@@ -99,6 +101,7 @@ class VectorDebugReceiver @Inject constructor(
                 it.endsWith(DEBUG_ACTION_PROFILE_COLOR) -> changeProfileColor(intent)
                 it.endsWith(DEBUG_ACTION_CLEAR_PROFILE_COLORS) -> clearProfileColors()
                 it.endsWith(DEBUG_ACTION_FAKE_TYPING) -> fakeTyping(intent)
+                it.endsWith(DEBUG_ACTION_FAKE_PRONOUNS) -> fakePronouns(intent)
             }
         }
     }
@@ -529,6 +532,24 @@ class VectorDebugReceiver @Inject constructor(
         }
     }
 
+    /**
+     * adb shell am broadcast -a <pkg>.DEBUG_ACTION_FAKE_PRONOUNS [--ei seconds 10] [--ez on false]
+     */
+    private fun fakePronouns(intent: Intent) {
+        fakePronounsStop?.cancel()
+        val on = intent.getBooleanExtra("on", true)
+        val seconds = intent.getIntExtra("seconds", 10)
+        DebugNoticePronouns.set(on)
+        Timber.i("Pronoun notice debug: on=$on seconds=$seconds")
+        if (on && seconds > 0) {
+            fakePronounsStop = scope.launch {
+                delay(seconds * 1000L)
+                DebugNoticePronouns.set(false)
+                Timber.i("Pronoun notice debug: stopped")
+            }
+        }
+    }
+
     private fun dumpPreferences() {
         logPrefs("DefaultSharedPreferences", sharedPreferences)
     }
@@ -578,6 +599,7 @@ class VectorDebugReceiver @Inject constructor(
         private const val DEBUG_ACTION_PROFILE_COLOR = ".DEBUG_ACTION_PROFILE_COLOR"
         private const val DEBUG_ACTION_CLEAR_PROFILE_COLORS = ".DEBUG_ACTION_CLEAR_PROFILE_COLORS"
         private const val DEBUG_ACTION_FAKE_TYPING = ".DEBUG_ACTION_FAKE_TYPING"
+        private const val DEBUG_ACTION_FAKE_PRONOUNS = ".DEBUG_ACTION_FAKE_PRONOUNS"
         private val FAKE_TYPING_NAMES = listOf("Alice", "Bob", "Carol", "Dave", "Erin")
 
         fun getIntentFilter(context: Context) = IntentFilter().apply {
@@ -598,6 +620,7 @@ class VectorDebugReceiver @Inject constructor(
             addAction(context.packageName + DEBUG_ACTION_PROFILE_COLOR)
             addAction(context.packageName + DEBUG_ACTION_CLEAR_PROFILE_COLORS)
             addAction(context.packageName + DEBUG_ACTION_FAKE_TYPING)
+            addAction(context.packageName + DEBUG_ACTION_FAKE_PRONOUNS)
         }
     }
 }

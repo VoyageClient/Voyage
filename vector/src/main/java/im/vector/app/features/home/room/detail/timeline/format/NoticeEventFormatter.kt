@@ -96,6 +96,7 @@ class NoticeEventFormatter @Inject constructor(
         userId ?: return null
         // The determiner is an English word, so other UI languages use the neutral notices.
         if (Locale.getDefault().language != "en") return null
+        if (DebugNoticePronouns.enabled.value) return "test"
         val session = activeSessionDataSource.currentValue?.orNull() ?: return null
         val pronouns = session.profileService().getCachedPronouns(userId)
         if (pronouns == null) {

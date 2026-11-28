@@ -13,7 +13,7 @@ import org.junit.Test
 
 class UnreachableProfileServerTest {
 
-    private fun cache() = ExtendedProfileCache(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+    private fun cache() = ExtendedProfileCache(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
 
     @Test
     fun `a server is not unreachable until a lookup there runs out of time`() {

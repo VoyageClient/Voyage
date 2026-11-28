@@ -16,7 +16,7 @@ class CachedProfileTest {
 
     private val alice = "@alice:example.org"
 
-    private fun cache() = ExtendedProfileCache(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
+    private fun cache() = ExtendedProfileCache(mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true))
 
     @Test
     fun `a sync delta alone is not a cached profile`() {

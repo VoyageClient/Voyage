@@ -136,8 +136,8 @@ internal fun List<Pronoun>.toProfileValue(): List<Map<String, Any>> {
 }
 
 /**
- * In-memory, per-session cache of the MSC4133 extended profile fields (time zone, pronouns, banner,
- * status, biography). These fields have no live store, so UIs seed synchronously from here and
+ * Per-session cache of the MSC4133 extended profile fields (time zone, pronouns, banner,
+ * status, biography). Pronouns also have a disk cache, so UIs seed synchronously from here and
  * gendered timeline notices read it best-effort. A cache miss triggers a single background fetch
  * that fills in on the next rebind.
  */
@@ -146,6 +146,7 @@ internal class ExtendedProfileCache @Inject constructor(
         private val taskExecutor: TaskExecutor,
         private val getProfileInfoTask: GetProfileInfoTask,
         private val profileColorStore: ProfileColorStore,
+        private val profilePronounStore: ProfilePronounStore,
 ) : SessionLifecycleObserver {
 
     // The last full field dict seen per user, so MSC4429/MSC4262 field-level deltas can be merged
@@ -204,7 +205,9 @@ internal class ExtendedProfileCache @Inject constructor(
 
     fun getCachedPronouns(userId: String): List<Pronoun>? {
         val keys = setOf(ProfileKeys.PRONOUNS, ProfileKeys.PRONOUNS_UNSTABLE)
-        return if (hasOverride(userId, keys)) resolvedProfile(userId).profilePronouns() else pronounsCache[userId]
+        if (hasOverride(userId, keys)) return resolvedProfile(userId).profilePronouns()
+        pronounsCache[userId]?.let { return it }
+        return profilePronounStore.get(userId)?.also { prefetch(userId) }
     }
 
     fun getCachedTimezone(userId: String): String? {
@@ -281,10 +284,9 @@ internal class ExtendedProfileCache @Inject constructor(
 
     fun cachePronouns(userId: String, pronouns: List<Pronoun>?) {
         val updated = pronouns.orEmpty()
-        // Only signal when the value actually changed, so re-opening a profile doesn't rebuild its
-        // timeline notices for nothing.
-        val changed = pronounsCache.put(userId, updated) != updated
-        if (changed && updated.isNotEmpty()) pronounsUpdates.tryEmit(userId)
+        val previous = pronounsCache.put(userId, updated) ?: profilePronounStore.get(userId)
+        profilePronounStore.put(userId, updated)
+        if (previous.orEmpty() != updated) pronounsUpdates.tryEmit(userId)
     }
 
     fun cacheTimezone(userId: String, timezone: String?) {
@@ -338,14 +340,18 @@ internal class ExtendedProfileCache @Inject constructor(
     }
 
     override fun onSessionStarted(session: Session) {
-        taskExecutor.executorScope.launch { profileColorStore.ensureLoaded() }
+        taskExecutor.executorScope.launch {
+            profileColorStore.ensureLoaded()
+            profilePronounStore.ensureLoaded()
+        }
     }
 
     override fun onClearCache(session: Session) {
         profileColorStore.clear()
+        profilePronounStore.clear()
     }
 
-    /** Keep disk colors when forgetting a session profile: other accounts may still share rooms with the user. */
+    /** Keep shared disk profile fields when forgetting a session profile: other accounts may still share that user. */
     fun forget(userId: String) {
         rawProfiles.remove(userId)
         fullProfiles.remove(userId)
@@ -378,7 +384,6 @@ internal class ExtendedProfileCache @Inject constructor(
                     // the failure timestamp so it can be retried later rather than staying colorless
                     // for the whole session.
                     failedFetchAt[userId] = System.currentTimeMillis()
-                    cachePronouns(userId, null)
                     cacheTimezone(userId, null)
                     cacheBannerUrl(userId, null)
                     cacheStatus(userId, null)

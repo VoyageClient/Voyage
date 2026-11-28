@@ -157,6 +157,7 @@ import im.vector.app.features.home.room.detail.timeline.action.MessageSharedActi
 import im.vector.app.features.home.room.detail.timeline.action.canBeEditedBy
 import im.vector.app.features.home.room.detail.timeline.action.jumpToRelationAction
 import im.vector.app.features.home.room.detail.timeline.edithistory.ViewEditHistoryBottomSheet
+import im.vector.app.features.home.room.detail.timeline.format.DebugNoticePronouns
 import im.vector.app.features.home.room.detail.timeline.format.DisplayableEventFormatter
 import im.vector.app.features.home.room.detail.timeline.helper.AudioMessagePlaybackTracker
 import im.vector.app.features.home.room.detail.timeline.helper.FloatingDateHeader
@@ -592,6 +593,10 @@ class TimelineFragment :
                         flushPendingProfileChanges()
                     }
         }
+        DebugNoticePronouns.enabled
+                .drop(1)
+                .onEach { timelineEventController.invalidateAllCache() }
+                .launchIn(viewLifecycleOwner.lifecycleScope)
 
         // A forward's original sender may share no room with us, so their name only arrives with their profile.
         viewLifecycleOwner.lifecycleScope.launch {
