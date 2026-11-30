@@ -3889,4 +3889,9 @@
     <string name="command_description_jump_to">指定したIDのイベント、またはmatrix.toリンクやmatrix URIに移動します</string>
     <string name="settings_msc_link_service">MSCを開くサイト</string>
     <string name="settings_enable_logging">診断ログ</string>
+    <string name="attachment_viewer_add_sticker">ステッカーを追加</string>
+    <string name="attachment_viewer_choose_pack">画像パックを選択</string>
+    <string name="attachment_viewer_search_packs">画像パックを検索</string>
+    <string name="attachment_viewer_preparing_sticker">ステッカーを準備中…</string>
+    <string name="attachment_viewer_no_editable_packs">編集できるステッカーパックがありません</string>
 </resources>

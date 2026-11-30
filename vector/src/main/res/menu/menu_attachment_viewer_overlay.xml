@@ -7,6 +7,11 @@
         android:title="@string/action_share" />
 
     <item
+        android:id="@+id/attachmentViewerAddSticker"
+        android:icon="@drawable/ic_add_sticker"
+        android:title="@string/attachment_viewer_add_sticker" />
+
+    <item
         android:id="@+id/attachmentViewerForward"
         android:icon="@drawable/ic_forward"
         android:title="@string/action_forward" />

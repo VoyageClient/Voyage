@@ -3973,4 +3973,9 @@
     <string name="command_description_jump_to">Pular para o evento com o ID dado, ou para um link matrix.to ou uma URI matrix</string>
     <string name="settings_msc_link_service">Abrir MSCs com</string>
     <string name="settings_enable_logging">Log de diagnóstico</string>
+    <string name="attachment_viewer_add_sticker">Adicionar figurinha</string>
+    <string name="attachment_viewer_choose_pack">Escolher pacote de imagens</string>
+    <string name="attachment_viewer_search_packs">Buscar pacotes de imagens</string>
+    <string name="attachment_viewer_preparing_sticker">Preparando figurinha…</string>
+    <string name="attachment_viewer_no_editable_packs">Nenhum pacote de figurinhas que você possa editar</string>
 </resources>

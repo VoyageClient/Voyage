@@ -25,8 +25,8 @@ data class ImagePackEditArgs(
         val canEdit: Boolean,
         // Known from the list, so the name field can populate instantly while the images load.
         val displayName: String? = null,
-        // Imported content, appended (highlighted, unsaved) on first load.
         val draft: PackDraft? = null,
+        val scrollToAddedImage: Boolean = false,
 ) : Parcelable
 
 /**
@@ -57,9 +57,10 @@ class ImagePackEditActivity : SimpleFragmentActivity() {
                 canEdit: Boolean = true,
                 displayName: String? = null,
                 draft: PackDraft? = null,
+                scrollToAddedImage: Boolean = false,
         ): Intent {
             return Intent(context, ImagePackEditActivity::class.java).apply {
-                putExtra(EXTRA_ARGS, ImagePackEditArgs(roomId, stateKey, canEdit, displayName, draft))
+                putExtra(EXTRA_ARGS, ImagePackEditArgs(roomId, stateKey, canEdit, displayName, draft, scrollToAddedImage))
             }
         }
     }

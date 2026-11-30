@@ -45,6 +45,7 @@ import im.vector.app.core.utils.shareMedia
 import im.vector.app.features.audio.AudioPlaybackController
 import im.vector.app.features.home.room.detail.RoomDetailPendingAction
 import im.vector.app.features.home.room.detail.RoomDetailPendingActionStore
+import im.vector.app.features.imagepack.edit.ImagePackListActivity
 import im.vector.app.features.navigation.Navigator
 import im.vector.app.features.settings.VectorPreferences
 import im.vector.app.features.share.IncomingShareActivity
@@ -572,6 +573,11 @@ class VectorAttachmentViewerActivity : AttachmentViewerActivity(), AttachmentInt
                 )
             }
         }
+    }
+
+    override fun onAddSticker() {
+        val data = attachmentDataAt(currentPosition) as? ImageContentRenderer.Data ?: return
+        startActivity(ImagePackListActivity.newStickerPickerIntent(this, args()?.roomId, data))
     }
 
     override fun onForward() {

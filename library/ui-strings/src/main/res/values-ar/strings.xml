@@ -4200,4 +4200,9 @@
     <string name="command_description_jump_to">انتقل إلى الحدث ذي المعرّف المعطى، أو إلى رابط matrix.to أو matrix URI</string>
     <string name="settings_msc_link_service">فتح MSC باستخدام</string>
     <string name="settings_enable_logging">سجل التشخيص</string>
+    <string name="attachment_viewer_add_sticker">أضف ملصقًا</string>
+    <string name="attachment_viewer_choose_pack">اختر حزمة صور</string>
+    <string name="attachment_viewer_search_packs">ابحث عن حزم الصور</string>
+    <string name="attachment_viewer_preparing_sticker">جارٍ تحضير الملصق…</string>
+    <string name="attachment_viewer_no_editable_packs">لا توجد حزم ملصقات يمكنك تعديلها</string>
 </resources>

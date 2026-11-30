@@ -3891,4 +3891,9 @@
     <string name="command_description_jump_to">跳至具有给定 ID 的事件，或跳至 matrix.to 链接或 matrix URI</string>
     <string name="settings_msc_link_service">MSC 打开方式</string>
     <string name="settings_enable_logging">诊断日志</string>
+    <string name="attachment_viewer_add_sticker">添加贴纸</string>
+    <string name="attachment_viewer_choose_pack">选择图片包</string>
+    <string name="attachment_viewer_search_packs">搜索图片包</string>
+    <string name="attachment_viewer_preparing_sticker">正在准备贴纸…</string>
+    <string name="attachment_viewer_no_editable_packs">没有可编辑的贴纸包</string>
 </resources>

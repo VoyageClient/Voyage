@@ -3961,4 +3961,9 @@
     <string name="command_description_jump_to">Ir al evento con el ID indicado, o a un enlace matrix.to o una URI matrix</string>
     <string name="settings_msc_link_service">Abrir MSC con</string>
     <string name="settings_enable_logging">Registro de diagnóstico</string>
+    <string name="attachment_viewer_add_sticker">Añadir sticker</string>
+    <string name="attachment_viewer_choose_pack">Elegir paquete de imágenes</string>
+    <string name="attachment_viewer_search_packs">Buscar paquetes de imágenes</string>
+    <string name="attachment_viewer_preparing_sticker">Preparando sticker…</string>
+    <string name="attachment_viewer_no_editable_packs">No hay paquetes de stickers que puedas editar</string>
 </resources>

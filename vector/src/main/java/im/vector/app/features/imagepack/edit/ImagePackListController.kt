@@ -11,6 +11,7 @@ import com.airbnb.epoxy.TypedEpoxyController
 import im.vector.app.R
 import im.vector.app.core.di.ActiveSessionHolder
 import im.vector.app.core.epoxy.dividerItem
+import im.vector.app.core.epoxy.loadingItem
 import im.vector.app.core.resources.StringProvider
 import im.vector.app.core.ui.list.genericFooterItem
 import im.vector.lib.core.utils.epoxy.charsequence.toEpoxyCharSequence
@@ -27,9 +28,10 @@ class ImagePackListController @Inject constructor(
     data class Data(
             val packs: List<ManagedPack>,
             val canCreateRoomPack: Boolean,
-            val hasAccountPack: Boolean,
             val inRoom: Boolean,
             val canImportTelegram: Boolean = false,
+            val emptyTextRes: Int = CommonStrings.image_pack_list_empty,
+            val loading: Boolean = false,
     )
 
     interface Listener {
@@ -44,15 +46,18 @@ class ImagePackListController @Inject constructor(
     var listener: Listener? = null
 
     override fun buildModels(data: Data?) {
-        data ?: return
+        if (data == null) {
+            loadingItem { id("loading") }
+            return
+        }
         val host = this
         val contentUrlResolver = activeSessionHolder.getSafeActiveSession()?.contentUrlResolver()
 
         val showsCreateOptions = data.inRoom && data.canCreateRoomPack
-        if (data.packs.isEmpty() && !showsCreateOptions) {
+        if (data.packs.isEmpty() && !showsCreateOptions && !data.loading) {
             genericFooterItem {
                 id("empty")
-                text(host.stringProvider.getString(CommonStrings.image_pack_list_empty).toEpoxyCharSequence())
+                text(host.stringProvider.getString(data.emptyTextRes).toEpoxyCharSequence())
             }
         }
 
@@ -62,7 +67,6 @@ class ImagePackListController @Inject constructor(
             if (index > 0) {
                 dividerItem { id("divider_$key") }
             }
-            // The single personal account pack always shows as "Personal pack" (it has no editable name).
             // Room packs always resolve a name (their own, else the room's — MSC2545 fallback).
             val title = if (pack.kind == ManagedPackKind.ACCOUNT) {
                 stringProvider.getString(CommonStrings.image_pack_personal_pack)
@@ -82,6 +86,10 @@ class ImagePackListController @Inject constructor(
                 onGlobalToggled { enabled -> host.listener?.onGlobalToggled(pack, enabled) }
                 onClickListener { host.listener?.onPackClicked(pack) }
             }
+        }
+
+        if (data.loading) {
+            loadingItem { id("loading") }
         }
 
         if (showsCreateOptions) {

@@ -33,8 +33,7 @@ data class DraftImage(
 }
 
 /**
- * Imported content handed to the editor. Nothing in it is on the server yet; the editor uploads it on Apply
- * and deletes [dir] when it closes.
+ * Local files staged for editing. Upload occurs on Apply; [dir] is deleted when the editor closes.
  */
 @Parcelize
 data class PackDraft(

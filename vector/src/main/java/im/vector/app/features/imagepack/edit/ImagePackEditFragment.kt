@@ -27,6 +27,8 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.doOnLayout
+import androidx.core.view.doOnNextLayout
+import androidx.core.view.isInvisible
 import androidx.core.view.isVisible
 import androidx.core.widget.doAfterTextChanged
 import androidx.fragment.app.viewModels
@@ -35,6 +37,7 @@ import androidx.recyclerview.widget.ItemTouchHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.airbnb.epoxy.EpoxyModelTouchCallback
 import com.airbnb.epoxy.EpoxyViewHolder
+import com.airbnb.epoxy.OnModelBuildFinishedListener
 import com.airbnb.mvrx.args
 import com.bumptech.glide.load.MultiTransformation
 import com.bumptech.glide.load.resource.bitmap.CenterCrop
@@ -104,6 +107,7 @@ class ImagePackEditFragment :
 
     private lateinit var galleryOrCameraDialogHelper: GalleryOrCameraDialogHelper
     private var dragScrollRunnable: Runnable? = null
+    private var initialDraftBuildListener: OnModelBuildFinishedListener? = null
 
     private val pageArgs: ImagePackEditArgs by args()
 
@@ -161,6 +165,7 @@ class ImagePackEditFragment :
             initialContent = buildContent()
             // After the snapshot, so the draft counts as unsaved changes.
             pageArgs.draft?.let { applyDraft(it) }
+            editViewModel.addedImageScrollPending = pageArgs.scrollToAddedImage && pageArgs.draft?.images?.size == 1
             editViewModel.loaded = true
         }
         (activity as? androidx.appcompat.app.AppCompatActivity)?.supportActionBar?.setTitle(
@@ -213,6 +218,23 @@ class ImagePackEditFragment :
         renderAvatar()
 
         applyEditable()
+        if (editViewModel.addedImageScrollPending) {
+            views.imagePackImagesRecycler.isInvisible = true
+            lateinit var listener: OnModelBuildFinishedListener
+            listener = OnModelBuildFinishedListener {
+                controller.removeModelBuildListener(listener)
+                initialDraftBuildListener = null
+                val recycler = views.imagePackImagesRecycler
+                recycler.scrollToPosition(images.size)
+                recycler.doOnNextLayout {
+                    if (this@ImagePackEditFragment.view !== view) return@doOnNextLayout
+                    editViewModel.addedImageScrollPending = false
+                    recycler.isInvisible = false
+                }
+            }
+            initialDraftBuildListener = listener
+            controller.addModelBuildListener(listener)
+        }
         refresh()
     }
 
@@ -650,6 +672,8 @@ class ImagePackEditFragment :
     }
 
     override fun onDestroyView() {
+        initialDraftBuildListener?.let(controller::removeModelBuildListener)
+        initialDraftBuildListener = null
         dragScrollRunnable?.let { views.imagePackImagesRecycler.removeCallbacks(it) }
         dragScrollRunnable = null
         views.imagePackImagesRecycler.cleanup()

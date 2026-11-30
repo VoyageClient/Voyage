@@ -3861,4 +3861,9 @@
     <string name="command_description_jump_to">दी गई ID वाले इवेंट पर, या किसी matrix.to लिंक या matrix URI पर जाएं</string>
     <string name="settings_msc_link_service">MSC खोलने का माध्यम</string>
     <string name="settings_enable_logging">डायग्नोस्टिक लॉगिंग</string>
+    <string name="attachment_viewer_add_sticker">स्टिकर जोड़ें</string>
+    <string name="attachment_viewer_choose_pack">इमेज पैक चुनें</string>
+    <string name="attachment_viewer_search_packs">इमेज पैक खोजें</string>
+    <string name="attachment_viewer_preparing_sticker">स्टिकर तैयार किया जा रहा है…</string>
+    <string name="attachment_viewer_no_editable_packs">ऐसा कोई स्टिकर पैक नहीं जिसे आप संपादित कर सकें</string>
 </resources>

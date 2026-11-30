@@ -10,6 +10,7 @@ package im.vector.app.features.media
 interface AttachmentInteractionListener {
     fun onDismiss()
     fun onShare()
+    fun onAddSticker()
     fun onDownload()
     fun onForward()
     fun onShowInChat()

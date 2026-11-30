@@ -3891,4 +3891,9 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="command_description_jump_to">Lompat ke peristiwa dengan ID yang diberikan, atau ke tautan matrix.to atau URI matrix</string>
     <string name="settings_msc_link_service">Buka MSC dengan</string>
     <string name="settings_enable_logging">Pencatatan diagnostik</string>
+    <string name="attachment_viewer_add_sticker">Tambahkan stiker</string>
+    <string name="attachment_viewer_choose_pack">Pilih paket gambar</string>
+    <string name="attachment_viewer_search_packs">Cari paket gambar</string>
+    <string name="attachment_viewer_preparing_sticker">Menyiapkan stiker…</string>
+    <string name="attachment_viewer_no_editable_packs">Tidak ada paket stiker yang dapat Anda edit</string>
 </resources>

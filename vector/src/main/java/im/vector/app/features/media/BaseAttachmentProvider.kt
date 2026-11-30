@@ -92,6 +92,7 @@ abstract class BaseAttachmentProvider<Type>(
         overlayView?.updateWith(counter, if (showOverlayInfo) senderInfoAt(position) else "")
         // Decide from the attachment itself, not the timeline event — see below, it can be absent.
         val info = getAttachmentInfoAt(position)
+        overlayView?.showAddSticker = info is AttachmentInfo.Image || info is AttachmentInfo.AnimatedImage
         overlayView?.showVideoControls(
                 info is AttachmentInfo.Video,
                 ((info as? AttachmentInfo.Video)?.data as? VideoContentRenderer.Data)?.durationMs

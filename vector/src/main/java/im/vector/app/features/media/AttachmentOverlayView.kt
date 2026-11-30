@@ -51,6 +51,7 @@ class AttachmentOverlayView @JvmOverloads constructor(
     var interactionListener: AttachmentInteractionListener? = null
     var showInChat = true
     var showForward = true
+    var showAddSticker = false
     val views: MergeImageAttachmentOverlayBinding
 
     private var isPlaying = false
@@ -347,6 +348,7 @@ class AttachmentOverlayView @JvmOverloads constructor(
         val popup = iconPopupMenu(themed, views.overlayMoreButton, R.menu.menu_attachment_viewer_overlay)
         popup.menu.findItem(R.id.attachmentViewerShowInChat).isVisible = showInChat
         popup.menu.findItem(R.id.attachmentViewerForward).isVisible = showForward
+        popup.menu.findItem(R.id.attachmentViewerAddSticker).isVisible = showAddSticker
         popup.menu.findItem(R.id.attachmentViewerVolume).isVisible = isVideo
         val speedItem = popup.menu.findItem(R.id.attachmentViewerPlaybackSpeed)
         // MediaPlayer only takes a speed from API 23, and nothing below it can stand in.
@@ -365,6 +367,7 @@ class AttachmentOverlayView @JvmOverloads constructor(
         popup.setOnMenuItemClickListener { item ->
             when (item.itemId) {
                 R.id.attachmentViewerShare -> interactionListener?.onShare()
+                R.id.attachmentViewerAddSticker -> interactionListener?.onAddSticker()
                 R.id.attachmentViewerForward -> interactionListener?.onForward()
                 R.id.attachmentViewerShowInChat -> interactionListener?.onShowInChat()
                 R.id.attachmentViewerPictureInPicture -> interactionListener?.onPictureInPicture()

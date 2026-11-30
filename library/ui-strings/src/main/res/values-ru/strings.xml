@@ -4133,4 +4133,9 @@
     <string name="command_description_jump_to">Перейти к событию с указанным ID, по ссылке matrix.to или по matrix URI</string>
     <string name="settings_msc_link_service">Открывать MSC через</string>
     <string name="settings_enable_logging">Диагностический лог</string>
+    <string name="attachment_viewer_add_sticker">Добавить стикер</string>
+    <string name="attachment_viewer_choose_pack">Выбрать набор изображений</string>
+    <string name="attachment_viewer_search_packs">Поиск наборов изображений</string>
+    <string name="attachment_viewer_preparing_sticker">Подготовка стикера…</string>
+    <string name="attachment_viewer_no_editable_packs">Нет наборов стикеров, которые вы можете редактировать</string>
 </resources>

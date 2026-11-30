@@ -29,6 +29,7 @@ class ImagePackEditViewModel : ViewModel() {
     var telegramSet: String? = null
     var telegramStickers: Map<String, String> = emptyMap()
     var loaded = false
+    var addedImageScrollPending = false
 
     // Local copies of everything added in this editor, deleted once it closes.
     val draftDirs = mutableListOf<File>()

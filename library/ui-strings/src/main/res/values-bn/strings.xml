@@ -3933,4 +3933,9 @@
     <string name="command_description_jump_to">প্রদত্ত ID-র ইভেন্টে, বা একটি matrix.to লিংক বা matrix URI-তে যান</string>
     <string name="settings_msc_link_service">MSC খোলার মাধ্যম</string>
     <string name="settings_enable_logging">ডায়াগনস্টিক লগিং</string>
+    <string name="attachment_viewer_add_sticker">স্টিকার যোগ করুন</string>
+    <string name="attachment_viewer_choose_pack">ইমেজ প্যাক বেছে নিন</string>
+    <string name="attachment_viewer_search_packs">ইমেজ প্যাক খুঁজুন</string>
+    <string name="attachment_viewer_preparing_sticker">স্টিকার প্রস্তুত করা হচ্ছে…</string>
+    <string name="attachment_viewer_no_editable_packs">সম্পাদনা করতে পারবেন এমন কোনো স্টিকার প্যাক নেই</string>
 </resources>

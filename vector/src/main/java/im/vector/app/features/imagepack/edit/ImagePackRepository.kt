@@ -13,6 +13,7 @@ import im.vector.app.core.di.ActiveSessionHolder
 import im.vector.app.features.imagepack.ImagePackProvider
 import im.vector.app.features.imagepack.ResolvedImagePack
 import im.vector.app.features.settings.VectorPreferences
+import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.ensureActive
@@ -34,6 +35,7 @@ import org.matrix.android.sdk.api.session.events.model.toContent
 import org.matrix.android.sdk.api.session.events.model.toModel
 import org.matrix.android.sdk.api.session.room.model.imagepack.ImagePackContent
 import org.matrix.android.sdk.api.session.room.model.imagepack.ImagePackRoomsContent
+import org.matrix.android.sdk.api.session.room.model.imagepack.ImagePackUsage
 import org.matrix.android.sdk.api.session.room.model.imagepack.compactForSizeLimit
 import org.matrix.android.sdk.api.session.room.model.imagepack.effectiveImages
 import org.matrix.android.sdk.api.session.room.state.StateService
@@ -61,6 +63,23 @@ class ImagePackRepository @Inject constructor(
     // Keys the editor re-writes itself (so they're not carried over from the existing event): the current
     // `images` map, the `pack` object, and the legacy `emoticons` / `short` maps we migrate away from.
     private val droppedOnSaveKeys = setOf("images", "pack", "emoticons", "short")
+
+    fun editableStickerPacksLive(sourceRoomId: String?): Flow<ImagePackListController.Data> = listDataLive(null).map { data ->
+        withContext(Dispatchers.IO) {
+            val currentRoomPacks = sourceRoomId?.let(::getRoomOwnPacks).orEmpty()
+            val knownPacks = (data.packs + currentRoomPacks).distinctBy { it.roomId to it.stateKey }
+            data.copy(emptyTextRes = CommonStrings.attachment_viewer_no_editable_packs, packs = knownPacks.filter { pack ->
+                if (!pack.canEdit) return@filter false
+                val usage = if (pack.roomId == null) {
+                    getAccountPack()?.pack?.usage.orEmpty()
+                } else {
+                    val content = getRoomPack(pack.roomId, pack.stateKey ?: return@filter false) ?: return@filter false
+                    content.pack?.usage.orEmpty()
+                }
+                usage.isEmpty() || ImagePackUsage.STICKER in usage
+            }.map { it.copy(canToggleGlobal = false) })
+        }
+    }
 
     /**
      * Live list data for the authoring screen, recomputed off the main thread whenever the underlying
@@ -125,7 +144,6 @@ class ImagePackRepository @Inject constructor(
         return ImagePackListController.Data(
                 packs = listOf(accountManagedPack()) + roomPacks,
                 canCreateRoomPack = false,
-                hasAccountPack = true,
                 inRoom = false,
         )
     }
@@ -133,7 +151,6 @@ class ImagePackRepository @Inject constructor(
     private fun roomData(roomId: String): ImagePackListController.Data = ImagePackListController.Data(
             packs = getRoomOwnPacks(roomId),
             canCreateRoomPack = canEditRoomPacks(roomId),
-            hasAccountPack = true,
             inRoom = true,
             // Sticker conversion needs a VP9 decoder and WebP alpha encoding, both KitKat+.
             canImportTelegram = Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT && vectorPreferences.telegramBotToken() != null,
@@ -170,7 +187,7 @@ class ImagePackRepository @Inject constructor(
             val stateKey = pack.stateKey ?: return@forEach
             packs += roomManagedPack(roomId, stateKey, pack.displayName, pack.avatarUrl, pack.images.firstOrNull()?.mxcUrl, pack.images.size)
         }
-        return ImagePackListController.Data(packs = packs, canCreateRoomPack = false, hasAccountPack = true, inRoom = false)
+        return ImagePackListController.Data(packs = packs, canCreateRoomPack = false, inRoom = false)
     }
 
     // The personal pack is always shown in settings (clicking it opens the editor, creating it if empty).

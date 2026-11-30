@@ -3873,4 +3873,9 @@
     <string name="command_description_jump_to">دی گئی ID والے واقعے پر، یا matrix.to ربط یا matrix URI پر جائیں</string>
     <string name="settings_msc_link_service">MSCs کھولنے کا ذریعہ</string>
     <string name="settings_enable_logging">تشخیصی لاگنگ</string>
+    <string name="attachment_viewer_add_sticker">اسٹیکر شامل کریں</string>
+    <string name="attachment_viewer_choose_pack">تصویری بستہ منتخب کریں</string>
+    <string name="attachment_viewer_search_packs">تصویری بستے تلاش کریں</string>
+    <string name="attachment_viewer_preparing_sticker">اسٹیکر تیار ہو رہا ہے…</string>
+    <string name="attachment_viewer_no_editable_packs">کوئی اسٹیکر بستہ نہیں جسے آپ ترمیم کر سکیں</string>
 </resources>
