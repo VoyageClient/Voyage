@@ -52,9 +52,7 @@ internal class DefaultRedactedContentService @Inject constructor(
                 fetchedAt = content.preservedAt,
         )
         store.put(preserved)
-        // Unconditional, not only for MSC2815: a capture can lose the race with the redaction that
-        // dropped the row. indexPreservedContent is idempotent and skips events still live.
-        eventIndexer.get().indexPreservedContent(preserved)
+        eventIndexer.get().onContentPreserved(content.roomId, content.eventId)
     }
 
     override suspend fun roomsWithPreservedContent() = store.roomsWithContent()

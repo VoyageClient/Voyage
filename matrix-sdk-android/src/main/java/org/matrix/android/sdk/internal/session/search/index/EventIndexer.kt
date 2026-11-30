@@ -50,7 +50,6 @@ import org.matrix.android.sdk.internal.network.executeRequest
 import org.matrix.android.sdk.internal.session.EventInsertLiveProcessor
 import org.matrix.android.sdk.internal.session.SessionScope
 import org.matrix.android.sdk.internal.session.room.RoomAPI
-import org.matrix.android.sdk.internal.session.room.redaction.PreservedContent
 import org.matrix.android.sdk.internal.session.room.redaction.RedactedContentStore
 import org.matrix.android.sdk.internal.session.search.SEARCH_NOTICE_TYPES
 import org.matrix.android.sdk.internal.session.search.extractMentionedUserIds
@@ -90,6 +89,8 @@ internal class EventIndexer @Inject constructor(
 
     private val enabled = AtomicBoolean(false)
     private val includeUnencrypted = AtomicBoolean(true)
+    private val formatMutex = Mutex()
+    private val redactionMutex = Mutex()
     private val crawlMutex = Mutex()
     private var sessionStarted = false
     private var scope: CoroutineScope? = null
@@ -146,7 +147,7 @@ internal class EventIndexer @Inject constructor(
         isForeground.value = !backgroundDetectionObserver.isInBackground
         crawlJob = newScope.launch {
             try {
-                rebuildIfFormatChanged()
+                prepareIndex()
                 indexStore.deleteLocalEchoes()
                 sweepEventTable()
                 crawl()
@@ -158,13 +159,21 @@ internal class EventIndexer @Inject constructor(
         }
     }
 
-    // What a row records grew over time (gallery item types, polls): a row written by an older
-    // version simply can't answer the newer has: filters, so start the index over when it changes.
-    private suspend fun rebuildIfFormatChanged() {
-        if (indexStore.getFormatVersion() == INDEX_FORMAT_VERSION) return
-        DebugLog.w { "SEARCHDBG index-rebuild reason=format-change old=${indexStore.getFormatVersion()} new=$INDEX_FORMAT_VERSION" }
-        Timber.i("EventIndexer: index format changed, rebuilding")
-        indexStore.clear()
+    suspend fun prepareIndex() = formatMutex.withLock {
+        val version = indexStore.getFormatVersion()
+        if (version == INDEX_FORMAT_VERSION) return@withLock
+        if (version == 3) {
+            var cursor = ""
+            while (true) {
+                val ids = redactedContentStore.eventIdsAfter(cursor, SWEEP_BATCH_SIZE)
+                if (ids.isEmpty()) break
+                for (id in indexStore.incompleteEvents(ids)) refreshRedactedIndex(id)
+                cursor = ids.last()
+            }
+        } else {
+            DebugLog.w { "SEARCHDBG index-rebuild reason=format-change old=$version new=$INDEX_FORMAT_VERSION" }
+            indexStore.clear()
+        }
         indexStore.setFormatVersion(INDEX_FORMAT_VERSION)
     }
 
@@ -190,56 +199,69 @@ internal class EventIndexer @Inject constructor(
         }
         if (indexables.isEmpty()) return
         currentScope.launch {
-            indexStore.addEvents(indexables)
+            addEvents(indexables)
         }
     }
 
-    /**
-     * Called when a redaction is applied. A preserved copy stays searchable, flagged as redacted so a
-     * hit renders like the timeline does: a deleted placeholder until the user reveals it. Without one
-     * the row keeps only what the content didn't give it, so the deletion still shows up in searches
-     * that match on sender or date but nothing of what was said stays searchable or on disk.
-     */
-    fun onEventRedacted(redactedEventId: String, redactionEvent: Event? = null) {
+    fun onEventRedacted(redactedEventId: String, redactionEvent: Event) {
         scope?.launch {
-            val preserved = redactedContentStore.get(redactedEventId)
-            if (preserved == null) {
-                stripIndexedEvent(redactedEventId, redactionEvent)
-            } else {
-                val json = indexStore.eventJson(redactedEventId)
-                if (json == null) {
-                    indexPreservedContent(preserved, knownRedacted = true, redactionEvent = redactionEvent)
-                    return@launch
-                }
-                val event = tryOrNull { eventAdapter.fromJson(json) } ?: return@launch
-                indexStore.updateEventJson(redactedEventId, eventAdapter.toJson(event.markRedacted(redactionEvent)))
-            }
+            refreshRedactedIndex(redactedEventId, redaction = UnsignedData(age = null, redactedEvent = redactionEvent))
         }
     }
 
-    /**
-     * Puts a preserved copy of an already redacted event back into the index — fetched after the fact
-     * (MSC2815), or captured before a redaction that raced the capture write and dropped the row.
-     * Idempotent, and a no-op while the event is still live: the ordinary feeds own those.
-     */
-    suspend fun indexPreservedContent(preserved: PreservedContent, knownRedacted: Boolean = false, redactionEvent: Event? = null) {
-        if (!enabled.get()) return
-        // Cheap index read first: an event still indexed under its own row needs nothing from here, so
-        // only a missing row is worth the session-DB lookup that follows. The redaction path skips even
-        // that, since it runs before the prune writes the row it would read.
-        if (indexStore.eventJson(preserved.eventId) != null) return
-        val localUnsigned = if (knownRedacted) null else (localRedactionOf(preserved.roomId, preserved.eventId) ?: return)
-        val event = Event(
-                type = preserved.clearType?.takeIf { it.isNotEmpty() } ?: EventType.MESSAGE,
-                eventId = preserved.eventId,
-                content = ContentMapper.map(preserved.content),
-                originServerTs = preserved.originServerTs,
-                senderId = preserved.sender,
-                roomId = preserved.roomId,
-        )
-        val indexable = toIndexable(event) ?: return
-        val redactedBy = redactionEvent ?: localUnsigned?.redactedEvent
-        indexStore.putEvent(indexable.copy(eventJson = eventAdapter.toJson(event.markRedacted(redactedBy))))
+    private suspend fun addEvents(events: List<IndexableEvent>): Int {
+        val added = indexStore.addEvents(events)
+        for (event in events) {
+            event.redaction?.let { refreshRedactedIndex(event.eventId, redaction = it) }
+        }
+        return added
+    }
+
+    suspend fun onContentPreserved(roomId: String, eventId: String) {
+        if (enabled.get()) refreshRedactedIndex(eventId, roomId = roomId)
+    }
+
+    private suspend fun refreshRedactedIndex(
+            eventId: String,
+            roomId: String? = null,
+            redaction: UnsignedData? = null,
+    ) = redactionMutex.withLock {
+        val preserved = redactedContentStore.get(eventId)
+        val row = indexStore.eventForRedaction(eventId)
+        val indexed = row?.let { tryOrNull { eventAdapter.fromJson(it.event_json) } }
+        val unsigned = when {
+            redaction != null -> redaction
+            indexed?.isRedacted() == true -> indexed.unsignedData
+            roomId != null -> localRedactionOf(roomId, eventId) ?: return@withLock
+            else -> return@withLock
+        }
+        val redactedBy = unsigned?.redactedEvent ?: indexed?.unsignedData?.redactedEvent
+        val original = preserved?.let {
+            Event(
+                    type = it.clearType?.takeIf(String::isNotEmpty)
+                            ?: indexed?.type?.takeUnless { type -> type == EventType.ENCRYPTED }
+                            ?: EventType.MESSAGE,
+                    stateKey = indexed?.stateKey,
+                    eventId = eventId,
+                    content = ContentMapper.map(it.content),
+                    originServerTs = it.originServerTs ?: indexed?.originServerTs,
+                    senderId = it.sender ?: indexed?.senderId,
+                    roomId = it.roomId,
+            )
+        }
+        val restored = original?.let { toIndexable(it) }
+        if (restored != null) {
+            val marked = original.copy(unsignedData = unsigned).markRedacted(redactedBy)
+            indexStore.putEvent(restored.copy(
+                    eventJson = eventAdapter.toJson(marked),
+                    encrypted = row?.encrypted?.let { it != 0L } ?: (indexed?.isEncrypted() == true),
+            ))
+        } else if (indexed != null && (redaction?.redactedEvent != null || !indexed.isRedacted() || !indexed.content.isNullOrEmpty())) {
+            val stub = indexed.copy(unsignedData = unsigned).redactedStub(redactedBy)
+            indexStore.stripEvent(eventId, eventAdapter.toJson(stub))
+        } else if (row != null && indexed == null) {
+            indexStore.deleteEvent(eventId)
+        }
     }
 
     /** The local copy's unsigned data, or null when that copy isn't redacted. */
@@ -255,23 +277,7 @@ internal class EventIndexer @Inject constructor(
      * pre-redaction text stays searchable — and on disk — after the user clears preserved content.
      */
     suspend fun dropIndexedRedactions(eventIds: Collection<String>) {
-        if (eventIds.isEmpty()) return
-        eventIds.forEach { eventId ->
-            val json = indexStore.eventJson(eventId) ?: return@forEach
-            val event = tryOrNull { eventAdapter.fromJson(json) } ?: return@forEach
-            // Only the rows kept *because* content was preserved; an unredacted event's row is its own.
-            if (event.isRedacted()) indexStore.stripEvent(eventId, eventAdapter.toJson(event.redactedStub(null)))
-        }
-    }
-
-    private suspend fun stripIndexedEvent(eventId: String, redactionEvent: Event?) {
-        val json = indexStore.eventJson(eventId) ?: return
-        val event = tryOrNull { eventAdapter.fromJson(json) }
-        if (event == null) {
-            indexStore.deleteEvent(eventId)
-            return
-        }
-        indexStore.stripEvent(eventId, eventAdapter.toJson(event.redactedStub(redactionEvent)))
+        for (eventId in eventIds) refreshRedactedIndex(eventId)
     }
 
     /** The event as the index keeps it once redacted: flagged, with nothing of its content left. */
@@ -304,7 +310,7 @@ internal class EventIndexer @Inject constructor(
         // This runs inside the sync insert transaction; do the (de)serialization work elsewhere.
         currentScope.launch {
             val indexable = toIndexable(event) ?: return@launch
-            indexStore.addEvents(listOf(indexable))
+            addEvents(listOf(indexable))
         }
     }
 
@@ -378,6 +384,7 @@ internal class EventIndexer @Inject constructor(
                 msgtype = null,
                 mentions = null,
                 encrypted = event.isEncrypted(),
+                redaction = event.unsignedData.takeUnless { clearType in SEARCH_NOTICE_TYPES },
         )
     }
 
@@ -437,7 +444,7 @@ internal class EventIndexer @Inject constructor(
                 toIndexable(event)
             }
             if (indexables.isNotEmpty()) {
-                indexStore.addEvents(indexables)
+                addEvents(indexables)
             }
             DebugLog.i { "SEARCHDBG index-sweep scanned=${batch.size} indexed=${indexables.size} skipTotals=${diagnosticSkipCounts.mapValues { it.value.get() }} excludedRooms=${batch.count { it.second.roomId !in includedRoomIds }}" }
             watermark = batch.last().first
@@ -619,7 +626,7 @@ internal class EventIndexer @Inject constructor(
                 toIndexable(event)?.let { indexables.add(it) }
             }
         }
-        val added = if (indexables.isEmpty()) 0 else indexStore.addEvents(indexables)
+        val added = if (indexables.isEmpty()) 0 else addEvents(indexables)
         DebugLog.i { "SEARCHDBG crawl-page room=${OperationDiagnostics.id(checkpoint.roomId)} fetched=${events.size} indexable=${indexables.size} added=$added undecryptable=$undecryptable excluded=${events.size - indexables.size} hasNext=${response.end != null} skipTotals=${diagnosticSkipCounts.mapValues { it.value.get() }}" }
         // Only the full crawl walks history without skipping, so only it vouches for what lies above.
         if (checkpoint.backwards && checkpoint.fullCrawl) {
@@ -655,7 +662,7 @@ internal class EventIndexer @Inject constructor(
         )
 
         // Bump whenever toIndexable stores something new that a filter relies on.
-        private const val INDEX_FORMAT_VERSION = 3
+        private const val INDEX_FORMAT_VERSION = 4
 
         private const val EVENTS_PER_CRAWL = 100
         private const val CRAWL_DELAY_MS = 3000L

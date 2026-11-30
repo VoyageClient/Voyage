@@ -123,6 +123,7 @@ class ImageContentRenderer @Inject constructor(
             val galleryIndex: Int? = null,
             override val senderName: String? = null,
             override val timestampMs: Long? = null,
+            val preservedVideo: File? = null,
     ) : AttachmentData
 
     enum class Mode {
@@ -504,6 +505,7 @@ class ImageContentRenderer @Inject constructor(
         return url == other.url &&
                 elementToDecrypt == other.elementToDecrypt &&
                 preservedFile == other.preservedFile &&
+                preservedVideo == other.preservedVideo &&
                 mimeType == other.mimeType &&
                 filename == other.filename &&
                 width == other.width &&
@@ -982,6 +984,10 @@ class ImageContentRenderer @Inject constructor(
     fun render(data: Data, contextView: View, target: CustomViewTarget<*, Drawable>) {
         // Glide reuses equivalent requests with their original target and potentially stale page uid.
         GlideApp.with(contextView).clear(target)
+        if (data.preservedVideo != null && data.preservedFile == null) {
+            createGlideRequest(data, Mode.FULL_SIZE, GlideApp.with(contextView)).into(target)
+            return
+        }
         data.preservedFile?.let { file ->
             GlideApp.with(contextView)
                     .load(file)
@@ -1103,6 +1109,12 @@ class ImageContentRenderer @Inject constructor(
             return glideRequests.load(file).let { if (data.mimeType?.startsWith("video/") == true) it.frame(0) else it }
                     .diskCacheStrategy(DiskCacheStrategy.NONE).withWaitingState(placeholder, placeholderIsPicture)
         }
+        val videoFrame = data.preservedVideo?.let { file ->
+            glideRequests.load(file).frame(0).diskCacheStrategy(DiskCacheStrategy.NONE).withWaitingState(placeholder, placeholderIsPicture)
+        }
+        if (videoFrame != null && data.url.isNullOrBlank()) return videoFrame
+        // An assigned poster is already an image. Fetch it directly before falling back to a video frame.
+        val requestMode = if (videoFrame != null) Mode.FULL_SIZE else mode
         val localCopy = lazy { localCopyOf(data) }
         val isLocalUri = data.allowNonMxcUrls && data.url.isLocalMediaUri()
         val isLocalVideoUri = isLocalUri && data.mimeType?.startsWith("video/") == true
@@ -1142,7 +1154,7 @@ class ImageContentRenderer @Inject constructor(
         } else {
             // Clear image
             val contentUrlResolver = activeSessionHolder.getActiveSession().contentUrlResolver()
-            val resolvedUrl = when (mode) {
+            val resolvedUrl = when (requestMode) {
                 Mode.FULL_SIZE,
                 Mode.ANIMATED_THUMBNAIL,
                 Mode.STICKER -> resolveUrl(data, localCopy)
@@ -1160,7 +1172,7 @@ class ImageContentRenderer @Inject constructor(
             glideRequests
                     .load(resolvedUrl)
                     .apply {
-                        if (mode == Mode.THUMBNAIL) {
+                        if (requestMode == Mode.THUMBNAIL) {
                             val fallbackModel = resolveUrl(data, localCopy)
                             error(
                                     glideRequests.load(fallbackModel).withWaitingState(placeholder, placeholderIsPicture)
@@ -1169,6 +1181,9 @@ class ImageContentRenderer @Inject constructor(
                             )
                         }
                     }
+        }
+        if (videoFrame != null) {
+            request.error(if (fallbackListener != null) videoFrame.addListener(fallbackListener) else videoFrame)
         }
         return request.withWaitingState(placeholder, placeholderIsPicture)
     }
@@ -1220,8 +1235,8 @@ class ImageContentRenderer @Inject constructor(
                         drawable = MediaPlaceholderDrawable(
                                 context = imageView.context,
                                 blurHash = data.blurHash?.let { BlurHashDrawable.from(it, data.width, data.height, pulse = false) },
-                                showGlyph = showGlyph && (data.url != null || data.preservedFile != null),
-                                hasNoSource = data.url == null && data.preservedFile == null,
+                                showGlyph = showGlyph && (data.url != null || data.preservedFile != null || data.preservedVideo != null),
+                                hasNoSource = data.url == null && data.preservedFile == null && data.preservedVideo == null,
                         ),
                 ).also { imageView.setTag(R.id.image_renderer_placeholder, it) }
         return placeholder.drawable.also {
@@ -1330,7 +1345,7 @@ class ImageContentRenderer @Inject constructor(
         )
     }
 
-    private fun Data.sizeMemoKey(): String? = url ?: preservedFile?.path
+    private fun Data.sizeMemoKey(): String? = url ?: preservedFile?.path ?: preservedVideo?.path
 
     private fun processSize(data: Data, requestedMode: Mode): Size {
         rememberedBox(data, requestedMode)?.let { return it }

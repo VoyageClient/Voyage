@@ -148,6 +148,18 @@ class PreservedAttachmentResolverTest {
         resolver.attachments(A_ROOM_ID).shouldBeEmpty()
     }
 
+    @Test
+    fun `prepared viewer pages follow the current reveal choice for each sender`() = runTest {
+        givenPreserved(preserved("\$mine", senderId = ME), preserved("\$theirs"))
+        val pages = resolver.attachments(A_ROOM_ID)
+        val live = localEvent("\$live", redacted = false)
+        val redacted = localEvent("\$removed", redacted = true)
+        every { revealManager.isRevealed(A_ROOM_ID, "\$mine", true) } returns false
+        (pages + live + redacted).filter(resolver::isVisibleInViewer).map { it.eventId } shouldBeEqualTo listOf("\$theirs", "\$live")
+        every { revealManager.isRevealed(A_ROOM_ID, "\$theirs", false) } returns false
+        (pages + live).filter(resolver::isVisibleInViewer) shouldBeEqualTo listOf(live)
+    }
+
     /** No local media file: MSC2815 restores content but never media, and the mxc url usually resolves. */
     @Test
     fun `given no preserved file on disk, then the attachment is still offered`() = runTest {

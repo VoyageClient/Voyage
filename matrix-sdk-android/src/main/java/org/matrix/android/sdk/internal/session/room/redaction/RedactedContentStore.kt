@@ -110,6 +110,10 @@ internal class RedactedContentStore @Inject constructor(
             fetchedAt = fetched_at,
     )
 
+    suspend fun eventIdsAfter(eventId: String, limit: Int) = withContext(dispatcher) {
+        queries.eventIdsAfter(eventId, limit.toLong()).executeAsList()
+    }
+
     suspend fun getForRoom(roomId: String): List<PreservedContent> = withContext(dispatcher) {
         queries.selectByRoom(roomId).executeAsList().map { it.toDomain() }
     }

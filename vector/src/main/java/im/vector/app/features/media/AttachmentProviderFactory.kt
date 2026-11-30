@@ -37,7 +37,7 @@ class AttachmentProviderFactory @Inject constructor(
             coroutineScope: CoroutineScope
     ): RoomEventsAttachmentProvider {
         return RoomEventsAttachmentProvider(
-                attachments = attachments,
+                attachments = attachments.filter(preservedAttachmentResolver::isVisibleInViewer),
                 imageContentRenderer = imageContentRenderer,
                 dateFormatter = vectorDateFormatter,
                 fileService = session.fileService(),

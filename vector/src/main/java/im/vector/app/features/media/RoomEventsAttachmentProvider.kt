@@ -63,6 +63,9 @@ class RoomEventsAttachmentProvider(
 
     override fun getAttachmentIdAt(position: Int): String = getItem(position).uid
 
+    fun hasSamePagesAs(other: RoomEventsAttachmentProvider): Boolean =
+            getItemCount() == other.getItemCount() && (0 until getItemCount()).all { getItem(it) == other.getItem(it) }
+
     fun indexForEvent(eventId: String, galleryIndex: Int? = null): Int {
         for (position in 0 until getItemCount()) {
             val item = getItem(position)
@@ -134,7 +137,7 @@ class RoomEventsAttachmentProvider(
                     maxWidth = -1,
                     allowNonMxcUrls = it.root.sendState.allowsLocalMediaUrl(content.videoInfo?.getThumbnailUrl()),
                     blurHash = content.videoInfo?.blurHash,
-                    preservedFile = it.preservedFile(),
+                    preservedVideo = it.preservedFile(),
             )
             val data = VideoContentRenderer.Data(
                     eventId = it.eventId,

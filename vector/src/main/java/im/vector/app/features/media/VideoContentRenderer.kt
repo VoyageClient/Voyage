@@ -28,10 +28,10 @@ import javax.inject.Inject
 
 /** Whether the row has a picture to morph into the viewer; without one it cross-fades, as an avatar does. */
 val VideoContentRenderer.Data.hasPoster: Boolean
-    get() = thumbnailMediaData.url != null || thumbnailMediaData.preservedFile != null
+    get() = thumbnailMediaData.url != null || thumbnailMediaData.preservedFile != null || thumbnailMediaData.preservedVideo != null
 
 internal fun VideoContentRenderer.Data.viewerResourceKey(): List<Any?> =
-        listOf(url, elementToDecrypt, preservedFile, allowNonMxcUrls, thumbnailMediaData.url, thumbnailMediaData.elementToDecrypt, thumbnailMediaData.preservedFile)
+        listOf(url, elementToDecrypt, preservedFile, allowNonMxcUrls, thumbnailMediaData.url, thumbnailMediaData.elementToDecrypt, thumbnailMediaData.preservedFile, thumbnailMediaData.preservedVideo)
 
 class VideoContentRenderer @Inject constructor(
         private val localFilesHelper: LocalFilesHelper,

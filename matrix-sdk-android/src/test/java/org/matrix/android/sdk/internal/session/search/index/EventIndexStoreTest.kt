@@ -8,11 +8,18 @@
 package org.matrix.android.sdk.internal.session.search.index
 
 import android.database.sqlite.SQLiteDatabase
+import io.mockk.coEvery
+import io.mockk.mockk
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.amshove.kluent.shouldBeEqualTo
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.matrix.android.sdk.internal.database.sqldelight.FrameworkSqlDriverFactory
+import org.matrix.android.sdk.internal.session.room.redaction.PreservationSource
+import org.matrix.android.sdk.internal.session.room.redaction.PreservedContent
+import org.matrix.android.sdk.internal.session.room.redaction.RedactedContentStore
+import org.matrix.android.sdk.internal.session.search.SearchQueryParser
 import org.matrix.android.sdk.internal.session.search.index.db.EventIndexSqlDatabase
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
@@ -158,7 +165,7 @@ class EventIndexStoreTest {
 
         // A second stub for the same event changes nothing.
         store.addEvents(listOf(stub.copy(eventJson = "{\"again\":true}"))) shouldBeEqualTo 0
-        store.eventJson("\$utd") shouldBeEqualTo "{}"
+        store.eventForRedaction("\$utd")?.event_json shouldBeEqualTo "{}"
 
         val decrypted = indexable("\$utd", ts = 100, msgtype = "m.text").copy(contentText = "secret", eventJson = "{\"clear\":true}", encrypted = true)
         store.addEvents(listOf(decrypted)) shouldBeEqualTo 0
@@ -167,6 +174,65 @@ class EventIndexStoreTest {
         // An already indexed clear event is not overwritten by a later feed.
         store.addEvents(listOf(indexable("\$clear", ts = 200, msgtype = "m.text").copy(contentText = "changed")))
         store.search(ROOM, "hello", Long.MAX_VALUE, "", Long.MIN_VALUE, 10).map { it.event_id } shouldBeEqualTo listOf("\$clear")
+    }
+
+    @Test
+    fun `legacy and newly preserved redactions regain all local search fields`() = withStore("event-index-preserved") { store ->
+        val copies = mutableMapOf<String, PreservedContent>()
+        val preservedStore = mockk<RedactedContentStore>()
+        coEvery { preservedStore.get(any()) } answers { copies[firstArg<String>()] }
+        coEvery { preservedStore.eventIdsAfter(any(), any()) } answers {
+            copies.keys.filter { it > firstArg<String>() }.sorted().take(secondArg())
+        }
+        val indexer = EventIndexer(
+                database = mockk(), dbDispatcher = Dispatchers.IO, stores = mockk(), indexStore = store,
+                redactedContentStore = preservedStore, roomAPI = mockk(), cryptoService = mockk(),
+                globalErrorReceiver = mockk(), coroutineDispatchers = mockk(), backgroundDetectionObserver = mockk(), dbPriority = mockk(),
+        )
+        indexer.setEnabled(true)
+        val sender = "@user:example.org"
+        val timestamp = 1_700_000_000_000L
+        val gallery = """{"msgtype":"m.gallery","itemtypes":[{"itemtype":"m.image"},{"itemtype":"m.video"},
+            |{"itemtype":"m.audio"},{"itemtype":"m.file"}],"body":"Autumn walk https://example.org",
+            |"m.mentions":{"user_ids":["@alice:example.org"],"room":true}}""".trimMargin()
+        val cases = listOf(
+                Triple("m.room.message", gallery, listOf("has:image", "has:video", "has:audio", "has:file", "has:link",
+                        "mentions:@alice:example.org", "mentions:@room", "autumn", "\"autumn walk\"", "from:$sender has:video")),
+                Triple("m.sticker", """{"body":"Otter"}""", listOf("has:sticker", "otter")),
+                Triple("m.poll.start", """{"m.poll":{"question":{"m.text":[{"body":"Coffee?"}]}}}""", listOf("has:poll", "coffee")),
+        )
+        for ((type, content, _) in cases) {
+            val id = "\$event-$type"
+            val stub = """{"event_id":"$id","type":"$type","room_id":"$ROOM","sender":"$sender","origin_server_ts":$timestamp,
+                |"content":{},"unsigned":{"redacted_by":"redaction"}}""".trimMargin()
+            store.addEvents(listOf(indexable(id, timestamp, null).copy(eventJson = stub, encrypted = true)))
+            copies[id] = PreservedContent(id, ROOM, content, type, null, null, PreservationSource.MSC2815, timestamp)
+        }
+        store.setFormatVersion(3)
+        store.setSweepWatermark(571)
+        indexer.prepareIndex()
+        store.getSweepWatermark() shouldBeEqualTo 571L
+
+        for ((type, _, filters) in cases) {
+            val id = "\$event-$type"
+            suspend fun matches(query: String): Boolean {
+                val parsed = SearchQueryParser.parse(query)
+                val rows = store.search(ROOM, parsed.tokens.maxByOrNull { it.length }.orEmpty(), Long.MAX_VALUE, "", Long.MIN_VALUE, 10)
+                return rows.any { row ->
+                    row.event_id == id && parsed.matches(row.content_text, row.sender, row.origin_server_ts,
+                            row.msgtype?.split(' ').orEmpty(), row.mentions?.split(' ').orEmpty())
+                }
+            }
+            val original = copies.remove(id)!!
+            for (filter in filters) check(matches(filter)) { filter }
+            store.eventForRedaction(id)?.encrypted shouldBeEqualTo 1L
+            indexer.dropIndexedRedactions(listOf(id))
+            for (filter in filters) check(!matches(filter)) { filter }
+            check(matches("from:$sender after:2023-01-01 before:2024-01-01"))
+            copies[id] = original
+            indexer.onContentPreserved(ROOM, id)
+            for (filter in filters) check(matches(filter)) { filter }
+        }
     }
 
     @Test

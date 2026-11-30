@@ -47,6 +47,7 @@ internal class LocalEventSearchTask @Inject constructor(
             if (query.tokens.isEmpty() && !query.hasFilters || emptyRange) {
                 return SearchResult(nextBatch = null, highlights = emptyList(), results = emptyList())
             }
+            eventIndexer.prepareIndex()
             // SQL prefilters on the most selective (longest) token, and on the date bounds; the full match
             // happens in Kotlin.
             val prefilter = query.tokens.maxByOrNull { it.length }.orEmpty()

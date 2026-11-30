@@ -66,6 +66,7 @@ import org.matrix.android.sdk.api.session.room.model.message.MessagePollContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageStickerContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageType
 import org.matrix.android.sdk.api.session.room.model.message.MessageVerificationRequestContent
+import org.matrix.android.sdk.api.session.room.model.message.MessageVideoContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageWithAttachmentContent
 import org.matrix.android.sdk.api.session.room.model.message.galleryCaption
 import org.matrix.android.sdk.api.session.room.model.message.getCaption
@@ -317,9 +318,9 @@ class MessagePreviewContentBuilder @Inject constructor(
         }
         val image = event.buildImageContentRendererData(options.thumbnailMaxWidth, options.thumbnailMaxHeight, options.galleryItemIndex)
         if (image != null) {
-            // A redaction purged the server copy; the local one is all that can render.
             val preserved = event.roomId.takeIf { it.isNotEmpty() }?.let { preservedAttachmentResolver.fileFor(it, event.eventId) }
-            return Media.Image(image.copy(preservedFile = preserved), isSticker = content is MessageStickerContent)
+            val data = if (content is MessageVideoContent) image.copy(preservedVideo = preserved) else image.copy(preservedFile = preserved)
+            return Media.Image(data, isSticker = content is MessageStickerContent)
         }
         return MediaPillPreview.of(content, activeSessionHolder.getSafeActiveSession())?.let { Media.Pill(it) }
     }

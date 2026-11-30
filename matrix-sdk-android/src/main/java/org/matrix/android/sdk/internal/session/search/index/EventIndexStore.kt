@@ -11,6 +11,7 @@ import app.cash.sqldelight.db.QueryResult
 import app.cash.sqldelight.db.SqlDriver
 import kotlinx.coroutines.asCoroutineDispatcher
 import kotlinx.coroutines.withContext
+import org.matrix.android.sdk.api.session.events.model.UnsignedData
 import org.matrix.android.sdk.internal.database.sqldelight.SqlDriverFactory
 import org.matrix.android.sdk.internal.di.SessionFilesDirectory
 import org.matrix.android.sdk.internal.di.UserId
@@ -35,6 +36,7 @@ internal data class IndexableEvent(
         val msgtype: String?,
         val mentions: String?,
         val encrypted: Boolean,
+        val redaction: UnsignedData? = null,
 )
 
 /** The slice of an indexed row a cross-room reader needs; the stored clear event carries the rest. */
@@ -157,18 +159,20 @@ internal class EventIndexStore @Inject constructor(
 
     /** Replaces the row if it is already there, unlike [addEvents] which only fills gaps. */
     suspend fun putEvent(event: IndexableEvent) = withContext(dispatcher) {
-        queries.upsertEvent(
-                event.eventId,
-                event.roomId,
-                event.sender,
-                event.originServerTs,
-                event.contentText,
-                event.eventJson,
-                event.msgtype,
-                event.mentions,
-                if (event.encrypted) 1L else 0L,
-        )
-        recordMentionHit(event)
+        queries.transaction {
+            queries.upsertEvent(
+                    event.eventId,
+                    event.roomId,
+                    event.sender,
+                    event.originServerTs,
+                    event.contentText,
+                    event.eventJson,
+                    event.msgtype,
+                    event.mentions,
+                    if (event.encrypted) 1L else 0L,
+            )
+            recordMentionHit(event)
+        }
     }
 
     /** Mirrors an indexed event into [mention_hit], or out of it once it no longer mentions us. */
@@ -191,23 +195,27 @@ internal class EventIndexStore @Inject constructor(
         }
     }
 
-    suspend fun eventJson(eventId: String): String? = withContext(dispatcher) {
-        queries.eventJson(eventId).executeAsOneOrNull()
+    suspend fun eventForRedaction(eventId: String) = withContext(dispatcher) {
+        queries.eventForRedaction(eventId).executeAsOneOrNull()
     }
 
-    suspend fun updateEventJson(eventId: String, json: String) = withContext(dispatcher) {
-        queries.updateEventJson(json, eventId)
+    suspend fun incompleteEvents(eventIds: List<String>) = withContext(dispatcher) {
+        queries.incompleteEvents(eventIds, UNDECRYPTED_MSGTYPE).executeAsList()
     }
 
     /** Keeps the row, drops everything the (now redacted) content contributed to it. */
     suspend fun stripEvent(eventId: String, json: String) = withContext(dispatcher) {
-        queries.stripEvent(json, eventId)
-        queries.deleteMentionHit(eventId)
+        queries.transaction {
+            queries.stripEvent(json, eventId)
+            queries.deleteMentionHit(eventId)
+        }
     }
 
     suspend fun deleteEvent(eventId: String) = withContext(dispatcher) {
-        queries.deleteEvent(eventId)
-        queries.deleteMentionHit(eventId)
+        queries.transaction {
+            queries.deleteEvent(eventId)
+            queries.deleteMentionHit(eventId)
+        }
     }
 
     suspend fun deleteLocalEchoes() = withContext(dispatcher) {

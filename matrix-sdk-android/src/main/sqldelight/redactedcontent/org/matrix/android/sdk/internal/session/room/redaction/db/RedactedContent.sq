@@ -31,6 +31,9 @@ SELECT * FROM redacted_content WHERE event_id = ?;
 selectEventIdsNotInRooms:
 SELECT event_id FROM redacted_content WHERE room_id NOT IN ?;
 
+eventIdsAfter:
+SELECT event_id FROM redacted_content WHERE event_id > ? ORDER BY event_id LIMIT ?;
+
 selectAllEventIds:
 SELECT event_id FROM redacted_content;
 

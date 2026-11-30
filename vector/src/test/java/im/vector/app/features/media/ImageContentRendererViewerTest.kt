@@ -117,6 +117,26 @@ class ImageContentRendererViewerTest {
     }
 
     @Test
+    fun `a revealed video loads its assigned encrypted poster ahead of the saved video`() {
+        val loads = registerSyntheticSource()
+        val data = uploadData().copy(
+                preservedFile = null, mimeType = "video/mp4", elementToDecrypt = ElementToDecrypt("iv", "key", "hash"),
+                preservedVideo = File("synthetic-video.mp4"),
+        )
+        val target = renderer.createGlideRequest(data, ImageContentRenderer.Mode.THUMBNAIL, GlideApp.with(imageView), Size(128, 128))
+                .submit(128, 128)
+        val executor = Executors.newSingleThreadExecutor()
+        try {
+            val poster = executor.submit<Drawable> { target.get(10, TimeUnit.SECONDS) }.get(15, TimeUnit.SECONDS)
+            assertEquals(Color.RED, (poster as BitmapDrawable).bitmap.getPixel(0, 0))
+            assertEquals(1, loads.get())
+        } finally {
+            GlideApp.with(imageView).clear(target)
+            executor.shutdownNow()
+        }
+    }
+
+    @Test
     fun `a gallery photo reloads the uploaded image`() {
         assertUploadReplacesPreview(grid = true, video = false)
     }

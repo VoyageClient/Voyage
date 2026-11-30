@@ -668,7 +668,7 @@ class MessageItemFactory @Inject constructor(
     ): Boolean {
         // A spoiler's placeholder does not need a thumbnail, but waiting for its decode keeps a
         // mixed send batch in the selected order instead of letting hidden items leapfrog it.
-        if (data.preservedFile != null) return true
+        if (data.preservedFile != null || data.preservedVideo != null) return true
         if (!informationData.sendState.isSending() || !data.url.isLocalMediaUri()) return true
         return sendingMediaGate.canShow(data, mode, informationData.messageLayout)
     }
@@ -805,8 +805,7 @@ class MessageItemFactory @Inject constructor(
                 maxWidth = maxWidth,
                 allowNonMxcUrls = informationData.sendState.allowsLocalMediaUrl(messageContent.videoInfo?.getThumbnailUrl()),
                 blurHash = messageContent.videoInfo?.blurHash,
-                // The preserved copy is the full video, which also serves as its own poster frame.
-                preservedFile = preservedMediaFor(informationData),
+                preservedVideo = preservedMediaFor(informationData),
         )
         DebugLog.i {
             "UPLOADPREVIEW timeline video event=${informationData.eventId} state=${informationData.sendState} " +

@@ -56,8 +56,11 @@ import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.VideoContentRenderer
 import im.vector.app.features.media.hasPoster
 import im.vector.app.features.permalink.openPermalinkInApp
+import im.vector.app.features.redaction.preservation.RedactedContentRepository
+import im.vector.app.features.redaction.preservation.RedactedContentRevealManager
 import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.flow.launchIn
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.parcelize.Parcelize
 import org.billcarsonfr.jsonviewer.JSonViewerDialog
@@ -92,6 +95,8 @@ class SearchFragment :
     @Inject lateinit var audioPlaybackController: AudioPlaybackController
     @Inject lateinit var colorProvider: ColorProvider
     @Inject lateinit var messageTranslationStore: im.vector.app.features.translation.MessageTranslationStore
+    @Inject lateinit var redactedContentRepository: RedactedContentRepository
+    @Inject lateinit var redactedContentRevealManager: RedactedContentRevealManager
     private val fragmentArgs: SearchArgs by args()
     private val searchViewModel: SearchViewModel by fragmentViewModel()
     private lateinit var sharedActionViewModel: MessageSharedActionViewModel
@@ -114,8 +119,12 @@ class SearchFragment :
                 .stream()
                 .onEach(::handleSharedAction)
                 .launchIn(viewLifecycleOwner.lifecycleScope)
-        messageTranslationStore.updates
-                .onEach { invalidate() }
+        merge(messageTranslationStore.updates, redactedContentRepository.contentResolved, redactedContentRevealManager.revealChanges)
+                .onEach { eventId ->
+                    withState(searchViewModel) { state ->
+                        if (state.searchResult.any { it.event.eventId == eventId }) controller.setData(state)
+                    }
+                }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
         messageTranslationStore.errors
                 .onEach { requireActivity().toast(it) }

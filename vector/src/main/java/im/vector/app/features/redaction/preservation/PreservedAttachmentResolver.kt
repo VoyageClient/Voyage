@@ -46,6 +46,12 @@ class PreservedAttachmentResolver @Inject constructor(
 
     fun fileFor(roomId: String, eventId: String): File? = mediaStore.fileFor(roomId, eventId).takeIf { it.isFile }
 
+    fun isVisibleInViewer(event: TimelineEvent): Boolean {
+        if (event.getMetadata<Boolean>(PRESERVED_ATTACHMENT) != true) return !event.root.isRedacted()
+        val session = activeSessionHolder.get().getSafeActiveSession() ?: return false
+        return revealManager.isRevealed(event.roomId, event.eventId, event.root.senderId == session.myUserId)
+    }
+
     /** Restored attachment events for [roomId], newest first. */
     suspend fun attachments(roomId: String): List<TimelineEvent> {
         return revealedAttachments(roomId).map { (event, sender) ->
@@ -54,7 +60,7 @@ class PreservedAttachmentResolver @Inject constructor(
                     localId = event.eventId.orEmpty().hashCode().toLong(),
                     eventId = event.eventId.orEmpty(),
                     senderInfo = sender,
-            )
+            ).apply { enrichWith(PRESERVED_ATTACHMENT, true) }
         }
     }
 
@@ -77,33 +83,24 @@ class PreservedAttachmentResolver @Inject constructor(
         val session = activeSessionHolder.get().getSafeActiveSession() ?: return@withContext emptyList()
         val room = session.getRoom(roomId)
         session.redactedContentService().getPreservedContentInRoom(roomId)
-                // A preserved row can describe an event the timeline still has live (a tombstone for a
-                // cancelled upload), and that one is already in the caller's list. Re-adding it would
-                // double the attachment, and Epoxy rejects the duplicate id outright.
-                .filter { preserved ->
-                    val local = room?.getTimelineEvent(preserved.eventId)
-                    local == null || local.root.isRedacted()
-                }
-                // Not gated on a local media file: MSC2815 restores the content but never the media, and
-                // the server usually still serves the attachment. The renderers prefer the local file
-                // when there is one and fall back to the mxc url when there isn't.
-                .filter { preserved ->
-                    revealManager.isRevealed(roomId, preserved.eventId, preserved.senderId == session.myUserId)
-                }
                 .mapNotNull { preserved ->
-                    // Only real attachments: the preservation store also holds plain text messages.
                     preserved.content.toAttachmentContent(preserved.clearType) ?: return@mapNotNull null
+                    val local = room?.getTimelineEvent(preserved.eventId)
+                    // A cancelled upload can have a preservation record while its local event is still live.
+                    if (local != null && !local.root.isRedacted()) return@mapNotNull null
+                    val senderId = preserved.senderId ?: local?.root?.senderId
+                    if (!revealManager.isRevealed(roomId, preserved.eventId, senderId == session.myUserId)) return@mapNotNull null
                     val event = Event(
                             type = preserved.clearType?.takeIf { it.isNotEmpty() } ?: EventType.MESSAGE,
                             eventId = preserved.eventId,
                             content = preserved.content,
                             originServerTs = preserved.originServerTs,
-                            senderId = preserved.senderId,
+                            senderId = senderId,
                             roomId = roomId,
                     )
-                    val member = preserved.senderId?.let { room?.membershipService()?.getRoomMember(it) }
+                    val member = senderId?.let { room?.membershipService()?.getRoomMember(it) }
                     event to SenderInfo(
-                            userId = preserved.senderId.orEmpty(),
+                            userId = senderId.orEmpty(),
                             displayName = member?.displayName,
                             isUniqueDisplayName = true,
                             avatarUrl = member?.avatarUrl,
@@ -111,6 +108,8 @@ class PreservedAttachmentResolver @Inject constructor(
                 }
     }
 }
+
+private const val PRESERVED_ATTACHMENT = "voyage.preserved_attachment"
 
 // Parsed as MessageContent, the only one with a Moshi adapter; a message also gets the timeline's fallbacks.
 private fun Content?.toAttachmentContent(type: String?): MessageWithAttachmentContent? {

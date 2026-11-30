@@ -32,7 +32,6 @@ import dagger.hilt.android.AndroidEntryPoint
 import im.vector.app.R
 import im.vector.app.core.di.ActiveSessionHolder
 import im.vector.app.core.dialogs.InfoFieldsDialog
-import im.vector.app.core.extensions.getVectorLastMessageContent
 import im.vector.app.core.extensions.singletonEntryPoint
 import im.vector.app.core.files.isLocalMediaUri
 import im.vector.app.core.intent.getMimeTypeFromUri
@@ -218,20 +217,7 @@ class VectorAttachmentViewerActivity : AttachmentViewerActivity(), AttachmentInt
                     .takeIf { it >= 0 } ?: roomProvider.indexForEvent(args.eventId)
             installSourceProvider(roomProvider)
             lifecycleScope.launch {
-                val events = loadRoomAttachmentEvents(room)
-                val changed = withContext(Dispatchers.Default) {
-                    events.map { Triple(it.eventId, it.getVectorLastMessageContent(), it.senderInfo) } !=
-                            roomMedia.orEmpty().map { Triple(it.eventId, it.getVectorLastMessageContent(), it.senderInfo) }
-                }
-                if (changed) {
-                    val provider = dataSourceFactory.createProvider(events, lifecycleScope)
-                    val currentUid = currentSourceProvider?.getAttachmentInfoAt(currentPosition)?.uid
-                    val index = (0 until provider.getItemCount()).firstOrNull { provider.getAttachmentInfoAt(it).uid == currentUid }
-                    if (index != null) {
-                        initialIndex = index
-                        installSourceProvider(provider)
-                    }
-                }
+                refreshRoomProvider(room)
             }
         } else if (inMemoryData != null) {
             // Identity first: a gallery's items all share one eventId, so the eventId match alone
@@ -295,6 +281,31 @@ class VectorAttachmentViewerActivity : AttachmentViewerActivity(), AttachmentInt
 
     private suspend fun loadRoomAttachmentEvents(room: Room?): List<TimelineEvent> =
             dataSourceFactory.loadRoomAttachmentEvents(room, args()?.roomId)
+
+    private suspend fun refreshRoomProvider(room: Room?) {
+        val previous = currentSourceProvider as? RoomEventsAttachmentProvider ?: return
+        val events = loadRoomAttachmentEvents(room)
+        val provider = withContext(Dispatchers.Default) {
+            dataSourceFactory.createProvider(events, lifecycleScope).takeUnless { it.hasSamePagesAs(previous) }
+        } ?: return
+        if (currentSourceProvider !== previous) return
+        if (provider.getItemCount() == 0) {
+            finish()
+            return
+        }
+        val currentUid = currentPosition.takeIf { it in 0 until previous.getItemCount() }?.let(previous::getAttachmentIdAt)
+        initialIndex = (0 until provider.getItemCount()).firstOrNull { provider.getAttachmentIdAt(it) == currentUid }
+                ?: currentPosition.coerceIn(0, provider.getItemCount() - 1)
+        installSourceProvider(provider)
+    }
+
+    override fun onRestart() {
+        super.onRestart()
+        if (currentSourceProvider !is RoomEventsAttachmentProvider) return
+        val roomId = args()?.roomId ?: return
+        val room = activeSessionHolder.getSafeActiveSession()?.getRoom(roomId) ?: return
+        lifecycleScope.launch { refreshRoomProvider(room) }
+    }
 
     private fun installSourceProvider(sourceProvider: BaseAttachmentProvider<*>, provisional: Boolean = false) {
         sourceProvider.interactionListener = this
