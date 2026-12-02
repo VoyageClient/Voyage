@@ -3927,4 +3927,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="other">%1$s • 1 dari %2$d bingkai</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">Ingat seluruh rantai balasan</string>
+    <string name="settings_jump_back_reply_chain_summary">Kembali melalui setiap balasan asal lompatan Anda, satu per satu, bukan hanya yang terakhir. Menggulir ke bawah melewati salah satunya akan melewatinya.</string>
 </resources>

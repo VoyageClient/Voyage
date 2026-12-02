@@ -4241,4 +4241,6 @@
         <item quantity="many">%1$s • إطار واحد من كل %2$d إطارًا</item>
         <item quantity="other">%1$s • إطار واحد من كل %2$d إطار</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">تذكّر سلسلة الردود كاملة</string>
+    <string name="settings_jump_back_reply_chain_summary">يعيدك عبر كل رد انتقلت منه، واحدًا تلو الآخر، بدلًا من آخر رد فقط. يتم تخطي الرد إذا مررت أسفله بالتمرير.</string>
 </resources>

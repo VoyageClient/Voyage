@@ -4010,4 +4010,6 @@
         <item quantity="one">%1$s • 1 a cada %2$d quadro</item>
         <item quantity="other">%1$s • 1 a cada %2$d quadros</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">Lembrar toda a cadeia de respostas</string>
+    <string name="settings_jump_back_reply_chain_summary">Leva você de volta por cada resposta de onde saltou, uma de cada vez, em vez de só a última. Rolar para baixo além de uma faz com que ela seja pulada.</string>
 </resources>

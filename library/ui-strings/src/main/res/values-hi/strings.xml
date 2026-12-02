@@ -3898,4 +3898,6 @@
         <item quantity="one">%1$s • हर %2$d में से 1 फ़्रेम</item>
         <item quantity="other">%1$s • हर %2$d में से 1 फ़्रेम</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">पूरी जवाब-श्रृंखला याद रखें</string>
+    <string name="settings_jump_back_reply_chain_summary">सिर्फ़ आखिरी की बजाय, जिन जवाबों से आप गए थे उनमें से हर एक पर एक-एक करके वापस ले जाता है। किसी को नीचे स्क्रॉल करके पार कर लेने पर वह छोड़ दिया जाता है।</string>
 </resources>

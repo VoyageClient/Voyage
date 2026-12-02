@@ -4172,4 +4172,6 @@
         <item quantity="many">%1$s • 1 из %2$d кадров</item>
         <item quantity="other">%1$s • 1 из %2$d кадров</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">Запоминать всю цепочку ответов</string>
+    <string name="settings_jump_back_reply_chain_summary">Возвращает по очереди к каждому ответу, с которого вы перешли, а не только к последнему. Если прокрутить вниз мимо ответа, он пропускается.</string>
 </resources>

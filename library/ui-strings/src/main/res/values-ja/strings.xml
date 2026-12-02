@@ -3925,4 +3925,6 @@
     <plurals name="compression_frame_rate_fraction">
         <item quantity="other">%1$s • %2$d フレームごとに 1 枚</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">返信の経路をすべて記憶</string>
+    <string name="settings_jump_back_reply_chain_summary">最後の1つだけでなく、ジャンプ元の返信すべてに1つずつ順に戻ります。下にスクロールして通り過ぎた返信はスキップされます。</string>
 </resources>

@@ -461,9 +461,7 @@ class TimelineFragment :
     private var rootBottomMarginBeforeSelection = 0
     private var composerSlideAnimator: ValueAnimator? = null
     private var selectionWasActive = false
-    private var replyJumpSourceEventId: String? = null
-    private var pendingReplyJumpSourceEventId: String? = null
-    private var pendingReplyJumpTargetEventId: String? = null
+    private val replyJumpStack = ReplyJumpStack()
     private var modelBuildListener: OnModelBuildFinishedListener? = null
 
     // Effective media-preview mode at the last resume, to detect an edit made in the room profile.
@@ -1101,6 +1099,7 @@ class TimelineFragment :
                 if (newState == RecyclerView.SCROLL_STATE_DRAGGING) {
                     userInitiated = true
                 } else if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    if (userInitiated) dropScrolledPastReplySources()
                     userInitiated = false
                 }
             }
@@ -1203,15 +1202,25 @@ class TimelineFragment :
     }
 
     private fun captureReplyJumpSource(sourceEventId: String?, targetEventId: String) {
-        clearReplyJumpSource()
-        pendingReplyJumpSourceEventId = sourceEventId
-        pendingReplyJumpTargetEventId = targetEventId
+        replyJumpStack.capture(sourceEventId, targetEventId, chain = vectorPreferences.jumpBackThroughReplyChain())
     }
 
     private fun clearReplyJumpSource() {
-        replyJumpSourceEventId = null
-        pendingReplyJumpSourceEventId = null
-        pendingReplyJumpTargetEventId = null
+        replyJumpStack.clear()
+    }
+
+    // Like Telegram Desktop: a return point the user scrolled down past by hand is spent.
+    private fun dropScrolledPastReplySources() {
+        if (replyJumpStack.isEmpty || !vectorPreferences.jumpBackThroughReplyChain()) return
+        val recyclerView = views.timelineRecyclerView
+        val lastVisible = layoutManager.findLastVisibleItemPosition()
+        if (lastVisible == RecyclerView.NO_POSITION) return
+        replyJumpStack.dropWhile { eventId ->
+            val position = timelineEventController.searchPositionOfEvent(eventId) ?: return@dropWhile false
+            if (position > lastVisible) return@dropWhile true
+            val row = layoutManager.findViewByPosition(position) ?: return@dropWhile false
+            (row.top + row.bottom) / 2 < recyclerView.height / 2
+        }
     }
 
     private fun setupTypingIndicator() {
@@ -1237,11 +1246,10 @@ class TimelineFragment :
     private fun setupJumpToBottomView() {
         views.jumpToBottomView.visibility = View.INVISIBLE
         views.jumpToBottomView.debouncedClicks {
-            val sourceId = replyJumpSourceEventId
+            val sourceId = if (vectorPreferences.jumpBackToReplySource()) replyJumpStack.pop() else null
             // Always an explicit jump, even when the source is already on screen: it re-highlights the
             // row and expands the merged run it may sit in, neither of which a plain scroll-to-bottom does.
-            if (sourceId != null && vectorPreferences.jumpBackToReplySource()) {
-                clearReplyJumpSource()
+            if (sourceId != null) {
                 timelineViewModel.handle(RoomDetailAction.NavigateToEvent(sourceId, highlight = true))
             } else {
                 jumpToBottom()
@@ -1275,10 +1283,7 @@ class TimelineFragment :
     }
 
     private fun navigateToEvent(action: RoomDetailViewEvents.NavigateToEvent) {
-        if (pendingReplyJumpTargetEventId != action.eventId) {
-            pendingReplyJumpSourceEventId = null
-            pendingReplyJumpTargetEventId = null
-        }
+        replyJumpStack.onNavigate(action.eventId)
         // Highlight state arrives asynchronously; prioritize building the target's models now.
         timelineEventController.setBuildFocusEventId(action.eventId)
         scrollOnNewMessageCallback.cancelPendingScroll()
@@ -1747,11 +1752,7 @@ class TimelineFragment :
                 layoutManager,
                 timelineEventController,
                 onLanded = { eventId, exact ->
-                    if (eventId == pendingReplyJumpTargetEventId) {
-                        if (exact) replyJumpSourceEventId = pendingReplyJumpSourceEventId
-                        pendingReplyJumpSourceEventId = null
-                        pendingReplyJumpTargetEventId = null
-                    }
+                    replyJumpStack.onLanded(eventId, exact)
                     jumpToBottomViewVisibilityManager.maybeShowJumpToBottomViewVisibilityWithDelay()
                     timelineViewModel.onJumpToEventLanded(eventId, DiagnosticContext.current())
                 },

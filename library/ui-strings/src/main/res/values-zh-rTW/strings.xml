@@ -3929,4 +3929,6 @@
     <plurals name="compression_frame_rate_fraction">
         <item quantity="other">%1$s • 每 %2$d 格取 1 格</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">記住完整的回覆鏈</string>
+    <string name="settings_jump_back_reply_chain_summary">依序帶您回到每則您跳轉出發的回覆，而不只是最後一則。向下捲動越過某則回覆後會略過它。</string>
 </resources>

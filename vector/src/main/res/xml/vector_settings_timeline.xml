@@ -167,6 +167,13 @@
             android:summary="@string/settings_jump_back_to_reply_source_summary"
             android:title="@string/settings_jump_back_to_reply_source" />
 
+        <im.vector.app.core.preference.VectorSwitchPreference
+            android:defaultValue="false"
+            android:dependency="SETTINGS_JUMP_BACK_TO_REPLY_SOURCE"
+            android:key="SETTINGS_JUMP_BACK_REPLY_CHAIN"
+            android:summary="@string/settings_jump_back_reply_chain_summary"
+            android:title="@string/settings_jump_back_reply_chain" />
+
     </im.vector.app.core.preference.VectorPreferenceCategory>
 
 </androidx.preference.PreferenceScreen>

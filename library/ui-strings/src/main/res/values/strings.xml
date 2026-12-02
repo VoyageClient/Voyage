@@ -3515,6 +3515,8 @@
     <string name="settings_jump_to_bottom_on_send_summary">Scroll to the latest message after sending one.</string>
     <string name="settings_jump_back_to_reply_source">Jump back to reply source</string>
     <string name="settings_jump_back_to_reply_source_summary">After tapping a reply to view the original message, the jump-to-latest button first returns you to the reply you came from.</string>
+    <string name="settings_jump_back_reply_chain">Remember the whole reply chain</string>
+    <string name="settings_jump_back_reply_chain_summary">Return through every reply you jumped from, one at a time, instead of only the last one. Scrolling down past one skips it.</string>
     <string name="room_list_overview_title">Overview</string>
     <string name="normal_priority_header">Rooms</string>
     <string name="room_list_dm_filter">Direct messages</string>

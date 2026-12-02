@@ -3998,4 +3998,6 @@
         <item quantity="one">%1$s • 1 de cada %2$d fotograma</item>
         <item quantity="other">%1$s • 1 de cada %2$d fotogramas</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">Recordar toda la cadena de respuestas</string>
+    <string name="settings_jump_back_reply_chain_summary">Te devuelve a cada respuesta desde la que saltaste, una por una, en lugar de solo a la última. Si te desplazas hacia abajo más allá de una, se omite.</string>
 </resources>

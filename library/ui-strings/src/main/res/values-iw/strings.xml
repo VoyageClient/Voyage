@@ -4141,4 +4141,6 @@
         <item quantity="many">%1$s • פריים 1 מכל %2$d</item>
         <item quantity="other">%1$s • פריים 1 מכל %2$d</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">זכור את כל שרשרת התגובות</string>
+    <string name="settings_jump_back_reply_chain_summary">מחזיר אותך דרך כל תגובה שממנה קפצת, אחת אחרי השנייה, במקום רק לאחרונה. גלילה למטה אל מעבר לאחת מהן מדלגת עליה.</string>
 </resources>

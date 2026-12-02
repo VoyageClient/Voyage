@@ -4009,4 +4009,6 @@
         <item quantity="one">%1$s • 1 von %2$d Bild</item>
         <item quantity="other">%1$s • 1 von %2$d Bildern</item>
     </plurals>
+    <string name="settings_jump_back_reply_chain">Gesamte Antwortkette merken</string>
+    <string name="settings_jump_back_reply_chain_summary">Führt dich nacheinander durch jede Antwort zurück, von der du gesprungen bist, statt nur zur letzten. Scrollst du an einer vorbei nach unten, wird sie übersprungen.</string>
 </resources>
