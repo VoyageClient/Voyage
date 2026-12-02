@@ -1021,14 +1021,25 @@ class TimelineExportTest {
                 val html = source.readText().replace("</head>", "<style>nav{display:none!important}</style></head>")
                 val page = File(directory, "golden-${source.nameWithoutExtension}-$width.html").also { it.writeText(html) }
                 val output = File(directory, "browser-${source.nameWithoutExtension}-$width.png").also { it.delete() }
-                val process = ProcessBuilder(browser!!.path, "--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=1",
-                        "--run-all-compositor-stages-before-draw", "--virtual-time-budget=2000", "--window-size=$width,${maxOf(600, native.height)}", "--screenshot=${output.path}", page.toURI().toString())
-                        .redirectErrorStream(true).redirectOutput(File(directory, "browser-${source.nameWithoutExtension}-$width.log")).start()
-                // Headless Chromium sometimes hangs after writing the screenshot, so a written file counts as success.
-                val exited = process.waitFor(30, java.util.concurrent.TimeUnit.SECONDS)
-                if (!exited) process.destroyForcibly().waitFor()
+                // Headless Chromium now and then hangs on a page it renders in under a second the next
+                // time, with or without having written the screenshot. A written file counts as
+                // success, and a launch that produced nothing is simply made again.
+                var exited = false
+                var exitValue = 0
+                for (attempt in 1..CHROMIUM_ATTEMPTS) {
+                    val process = ProcessBuilder(browser!!.path, "--headless", "--no-sandbox", "--disable-gpu", "--disable-background-networking", "--no-first-run", "--hide-scrollbars", "--force-device-scale-factor=1",
+                            "--run-all-compositor-stages-before-draw", "--virtual-time-budget=2000", "--window-size=$width,${maxOf(600, native.height)}", "--screenshot=${output.path}", page.toURI().toString())
+                            .redirectErrorStream(true).redirectOutput(File(directory, "browser-${source.nameWithoutExtension}-$width.log")).start()
+                    exited = process.waitFor(CHROMIUM_TIMEOUT_SECONDS, java.util.concurrent.TimeUnit.SECONDS)
+                    if (exited) {
+                        exitValue = process.exitValue()
+                    } else {
+                        process.destroyForcibly().waitFor()
+                    }
+                    if (exited || output.length() > 0) break
+                }
                 assertTrue("Chromium timed out", exited || output.length() > 0)
-                if (exited) assertEquals("Chromium failed", 0, process.exitValue())
+                if (exited) assertEquals("Chromium failed", 0, exitValue)
                 val actual = BitmapFactory.decodeFile(output.path)
                 try {
                     assertEquals(width, actual.width)
@@ -2158,5 +2169,10 @@ class TimelineExportTest {
             assertFalse(document.bitmap(path)!!.isRecycled)
             assertTrue(document.failedImages.isEmpty())
         } finally { document.release(); directory.deleteRecursively() }
+    }
+
+    private companion object {
+        const val CHROMIUM_ATTEMPTS = 3
+        const val CHROMIUM_TIMEOUT_SECONDS = 20L
     }
 }
