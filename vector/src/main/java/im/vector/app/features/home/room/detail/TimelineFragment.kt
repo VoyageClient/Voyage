@@ -1255,6 +1255,10 @@ class TimelineFragment :
                 jumpToBottom()
             }
         }
+        views.jumpToBottomView.setOnLongClickListener {
+            jumpToBottom()
+            true
+        }
 
         jumpToBottomViewVisibilityManager = JumpToBottomViewVisibilityManager(
                 views.jumpToBottomView,
