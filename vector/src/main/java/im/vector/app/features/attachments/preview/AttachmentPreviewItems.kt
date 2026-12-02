@@ -292,6 +292,8 @@ abstract class AttachmentBigPreviewItem : AttachmentPreviewItem<AttachmentBigPre
 
     @EpoxyAttribute var waveformHeightPx: Int = 0
 
+    @EpoxyAttribute var frameRate: Int? = null
+
     /** The size the attachment will be sent at, when the sender has chosen one. */
     @EpoxyAttribute var targetSize: Pair<Int, Int>? = null
 
@@ -341,6 +343,7 @@ abstract class AttachmentBigPreviewItem : AttachmentPreviewItem<AttachmentBigPre
         // Before setVideo: a recycled holder still holding the controls would otherwise report the
         // position it is being reset to into a bar that another page owns by now.
         if (!playable) holder.setPlaybackListener(null)
+        holder.setFrameRate(frameRate)
         holder.setTargetSize(targetSize)
         holder.setLooping(loopVideos)
         val durationMs = (attachment.duration ?: 0L).toInt()
@@ -457,6 +460,12 @@ abstract class AttachmentBigPreviewItem : AttachmentPreviewItem<AttachmentBigPre
             val animatable = drawable as? Animatable ?: return
             if (playing == animatable.isRunning) return
             if (playing) animatable.start() else animatable.stop()
+        }
+
+        fun setFrameRate(fps: Int?) {
+            if (bigImageView.frameRate == fps) return
+            bigImageView.frameRate = fps
+            videoRenderer?.setFrameRate(fps)
         }
 
         fun setTargetSize(size: Pair<Int, Int>?) {
@@ -820,7 +829,7 @@ abstract class AttachmentBigPreviewItem : AttachmentPreviewItem<AttachmentBigPre
             videoView.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(texture: SurfaceTexture, width: Int, height: Int) {
                     videoRenderer = VideoPreviewRenderer(
-                            texture, width, height, videoView.contentSizeOverride,
+                            texture, width, height, videoView.contentSizeOverride, bigImageView.frameRate,
                             onReady = { input ->
                                 if (videoView.surfaceTexture === texture) attachPlayerSurface(input)
                             },
@@ -988,6 +997,7 @@ abstract class AttachmentBigPreviewItem : AttachmentPreviewItem<AttachmentBigPre
          * offers nothing better.
          */
         private fun MediaPlayer.seekToPrecise(positionMs: Int) {
+            videoRenderer?.resetFrameTiming()
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 seekTo(positionMs.toLong(), MediaPlayer.SEEK_CLOSEST)
             } else {

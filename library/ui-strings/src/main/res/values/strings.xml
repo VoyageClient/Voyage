@@ -986,8 +986,6 @@
 
     <!-- Media settings -->
     <string name="settings_media">Media</string>
-    <string name="settings_compress_media_by_default">Compress images and videos</string>
-    <string name="settings_compress_media_by_default_summary">Shrink uploaded images and videos by default so they send faster</string>
 
     <!-- Presence settings -->
     <string name="settings_presence">Presence</string>
@@ -4079,13 +4077,53 @@
     <string name="attachment_rasterize">Rasterize</string>
     <string name="attachment_rasterization_title">Rasterization</string>
     <string name="attachment_rasterization_recommended">Recommended: %1$d × %2$d</string>
+    <string name="compression_jpeg_quality">JPEG quality</string>
+    <string name="compression_settings_summary">Choose how photos, animated images and videos are compressed for upload.</string>
+    <string name="compression_photos">Photo compression</string>
+    <string name="compression_animations">Animated image compression</string>
+    <string name="compression_videos">Video compression</string>
+    <string name="compression_bitrate">Bitrate</string>
+    <string name="compression_frame_rate">Frame rate</string>
+    <string name="compression_auto_bitrate">Automatic</string>
+    <string name="compression_video_unsupported">This device sends videos at their original quality.</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">Enter a size of at least 1 px</string>
+    <string name="compression_short_side">Maximum shorter side (px)</string>
+    <!-- Compression presets, from no compression at all to the smallest file -->
+    <string name="compression_preset_original">Original</string>
+    <string name="compression_preset_high">High</string>
+    <string name="compression_preset_balanced">Balanced</string>
+    <string name="compression_preset_small">Small</string>
+    <string name="compression_preset_custom">Custom</string>
+    <!-- Frame-rate choice that keeps the source's frame rate, e.g. "Original (59.94 FPS)" -->
+    <string name="compression_frame_rate_original">Original (%1$s)</string>
+    <!-- A frame rate that keeps every Nth source frame, e.g. "30 FPS • 1 in 2 frames" -->
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • 1 in %2$d frame</item>
+        <item quantity="other">%1$s • 1 in %2$d frames</item>
+    </plurals>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <!-- Unit choice that makes the bitrate field take a target file size in megabytes -->
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">Capped at the source bitrate</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <!-- The size before and after compression, e.g. "48.2 MB → ~18 MB" -->
+    <string name="compression_change">%1$s → %2$s</string>
+    <!-- An estimated size and how much smaller it is than the original, e.g. "~18 MB (−63%)" -->
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">Original, not compressed</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">original frame rate</string>
+    <string name="compression_summary_auto_bitrate">automatic bitrate</string>
+    <string name="compression_summary_quality">%1$d%% quality</string>
     <string name="attachment_compression_title">Compression</string>
     <string name="attachment_compression_quality">Quality</string>
     <string name="attachment_compression_resolution">Resolution</string>
     <string name="attachment_compression_width">Width</string>
     <string name="attachment_compression_height">Height</string>
     <string name="attachment_compression_link">Lock aspect ratio</string>
-    <string name="attachment_compression_source">Original: %1$d × %2$d</string>
     <string name="attachment_compression_reset">Reset</string>
     <!-- Badge on the thumbnail of an attachment that will be sent uncompressed -->
     <string name="attachment_send_original">Original</string>
@@ -4130,7 +4168,7 @@
     <string name="media_info_resolution">Resolution</string>
     <string name="media_info_duration">Duration</string>
     <string name="media_info_frame_rate">Frame rate</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
     <string name="media_info_bitrate">Bitrate</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">Rotation</string>

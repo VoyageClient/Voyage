@@ -667,7 +667,7 @@ class TimelineExportRenderer @Inject constructor(
                 var targetIndex = 0
                 var selected: Bitmap? = null
                 val jobContext = coroutineContext
-                try { AnimatedImageReader.visitFrames(file, onHeader = { width, height, times ->
+                try { AnimatedImageReader.visitFrames(file, onHeader = { width, height, times, _ ->
                     val total = times.sumOf { it.toLong() }.coerceAtLeast(1)
                     var remaining = timeMs.toLong() % total
                     targetIndex = 0

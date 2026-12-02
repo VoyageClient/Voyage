@@ -71,22 +71,25 @@ data class AttachmentsPreviewViewState(
 
     /** [preview] (from [previewOf]) with the choices made on this screen written into its compression fields. */
     fun outgoingOf(preview: ContentAttachmentData, rasterizing: Boolean): ContentAttachmentData {
-        if (preview.getSafeMimeType() == MimeTypes.Svg && !rasterizing) {
-            return preview.copy(compressionQuality = null, compressionWidth = null, compressionHeight = null)
+        val original = isSentOriginal(preview)
+        if (original || (preview.getSafeMimeType() == MimeTypes.Svg && !rasterizing)) {
+            return preview.copy(
+                    keepOriginalSize = original,
+                    compressionQuality = null,
+                    imageEncoderQuality = null,
+                    compressionWidth = null,
+                    compressionHeight = null,
+                    compressionFrameRate = null,
+                    compressionBitrate = null,
+                    compressionShortSide = null,
+            )
         }
-        // Anything non-null in the compression fields would re-encode (and, for video, transcode) it.
-        if (isSentOriginal(preview)) {
-            return preview.copy(keepOriginalSize = true, compressionQuality = null, compressionWidth = null, compressionHeight = null)
-        }
-        // Boxes left at the source size are not a resize request, so they must not make the
-        // attachment look custom-compressed.
-        val sourceWidth = preview.displayWidth?.toInt()
-        val sourceHeight = preview.displayHeight?.toInt()
-        val settings = compressionSettings[stableIdOf(preview)]
-                ?.let { if (!isSvg(preview) && sourceWidth != null && sourceHeight != null) it.withoutRedundantSize(sourceWidth, sourceHeight) else it }
-                ?: return preview
+        val settings = compressionSettings[stableIdOf(preview)] ?: return preview
         return preview.copy(
-                compressionQuality = settings.quality.takeIf { it != CompressionSettings.STANDARD_QUALITY },
+                compressionFrameRate = settings.frameRate,
+                compressionBitrate = settings.bitrate,
+                compressionShortSide = settings.shortSide,
+                imageEncoderQuality = settings.quality,
                 compressionWidth = settings.width,
                 compressionHeight = settings.height,
         )

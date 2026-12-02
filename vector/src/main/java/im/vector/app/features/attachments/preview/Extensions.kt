@@ -9,6 +9,7 @@ package im.vector.app.features.attachments.preview
 
 import android.content.Context
 import im.vector.lib.animatedimage.AnimatedImageFormat
+import im.vector.lib.animatedimage.AnimatedImageReader
 import im.vector.lib.mediatranscode.AudioEditExporter
 import im.vector.lib.mediatranscode.VideoEditExporter
 import org.matrix.android.sdk.api.session.content.ContentAttachmentData
@@ -16,6 +17,8 @@ import org.matrix.android.sdk.api.session.content.queryUriAndroid
 import org.matrix.android.sdk.api.util.MimeTypes
 import org.matrix.android.sdk.api.util.MimeTypes.isMimeTypeImage
 import org.matrix.android.sdk.api.util.MimeTypes.isMimeTypeVideo
+import java.io.File
+import java.io.IOException
 
 /** Exclude GIFs and SVGs because pixel editing would discard animation or vector data. */
 fun ContentAttachmentData.isImageEditable(): Boolean {
@@ -59,3 +62,24 @@ fun ContentAttachmentData.isEditable(animated: Boolean): Boolean =
 fun ContentAttachmentData.isCompressible(): Boolean =
         (type == ContentAttachmentData.Type.IMAGE && getSafeMimeType() != MimeTypes.Svg) ||
                 type == ContentAttachmentData.Type.VIDEO
+
+internal fun ContentAttachmentData.animationRates(context: Context, format: AnimatedImageFormat): AnimatedImageReader.AnimationRates? {
+    val uri = queryUriAndroid
+    return try {
+        if (uri.scheme == "file") return uri.path?.let { AnimatedImageReader.rates(File(it), format) }
+        context.contentResolver.openInputStream(uri)?.use { input ->
+            val file = File.createTempFile("animation-rate", null, context.cacheDir)
+            try {
+                file.outputStream().use { input.copyTo(it) }
+                AnimatedImageReader.rates(file, format)
+            } finally {
+                file.delete()
+            }
+        }
+    } catch (failure: IOException) {
+        null
+    } catch (failure: RuntimeException) {
+        timber.log.Timber.w(failure, "Could not read animation timing")
+        null
+    }
+}

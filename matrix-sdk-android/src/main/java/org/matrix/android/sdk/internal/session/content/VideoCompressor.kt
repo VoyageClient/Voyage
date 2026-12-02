@@ -26,6 +26,7 @@ import im.vector.lib.mediatranscode.VideoEditProgressListener
 import im.vector.lib.mediatranscode.VideoEditSpec
 import kotlinx.coroutines.coroutineScope
 import org.matrix.android.sdk.api.listeners.ProgressListener
+import org.matrix.android.sdk.api.session.content.VideoUploadBitrate
 import org.matrix.android.sdk.internal.util.TemporaryFileCreator
 import timber.log.Timber
 import java.io.File
@@ -57,59 +58,70 @@ internal class VideoCompressor @Inject constructor(
             targetWidth: Int? = null,
             targetHeight: Int? = null,
             targetBitrate: Int? = null,
+            shortSide: Int? = null,
+            frameRate: Int? = null,
             progressListener: ProgressListener?,
     ): VideoCompressionResult = coroutineScope {
         if (!VideoEditExporter.isSupported()) {
             return@coroutineScope VideoCompressionResult.CompressionNotNeeded
         }
         // An explicit request is always honoured; only the automatic pass may decide to skip.
-        val chosenBySender = targetWidth != null || targetHeight != null || targetBitrate != null
+        val chosenBySender = targetWidth != null || targetHeight != null || targetBitrate != null || shortSide != null || frameRate != null
         if (!chosenBySender && skipsTranscode(sourceUri, sourceSize)) {
             Timber.d("Compressing: source already within targets, skipping transcode")
             return@coroutineScope VideoCompressionResult.CompressionNotNeeded
         }
 
-        val source = MediaSourceInfo.probe(context, sourceUri)
-        if (source == null || source.durationUs <= 0) {
+        val source = MediaSourceInfo.probe(context, sourceUri, measureVideoBitrate = true)
+        val sourceRate = source?.bitrateCeiling
+        if (source == null || sourceRate == null || source.durationUs <= 0) {
             Timber.w("Compressing: cannot probe $sourceUri")
             return@coroutineScope VideoCompressionResult.CompressionNotNeeded
         }
-        val size = requestedSize(source, targetWidth, targetHeight) ?: boundedSize(source)
+        val size = requestedSize(source, targetWidth, targetHeight) ?: boundedSize(source, shortSide ?: TARGET_SHORTEST_SIDE)
         val destinationFile = temporaryFileCreator.create()
         progressListener?.onProgress(0, 100)
 
-        val result = runCatching {
-            VideoEditExporter.export(
-                    context,
-                    VideoEditSpec(
-                            sourceUri = sourceUri,
-                            startUs = 0,
-                            endUs = source.durationUs,
-                            crop = null,
-                            rotationDegrees = 0,
-                            muted = false,
-                            outputFile = destinationFile,
-                            targetWidth = size.first,
-                            targetHeight = size.second,
-                            targetBitrate = targetBitrate ?: TARGET_BITRATE,
-                    ),
-                    VideoEditProgressListener { percent -> progressListener?.onProgress(percent, 100) }
-            )
+        val spec = VideoEditSpec(
+                sourceUri = sourceUri,
+                startUs = 0,
+                endUs = source.durationUs,
+                crop = null,
+                rotationDegrees = 0,
+                muted = false,
+                outputFile = destinationFile,
+                targetWidth = size.first,
+                targetHeight = size.second,
+                maxFrameRate = frameRate,
+        )
+        var bitrate = VideoUploadBitrate.forUpload(sourceRate, source.frameRate, targetBitrate, frameRate)
+        for (attempt in 1..2) {
+            val output = try {
+                VideoEditExporter.export(context, spec.copy(targetBitrate = bitrate),
+                        VideoEditProgressListener { percent -> progressListener?.onProgress(percent, 100) })
+            } catch (failure: InterruptedException) {
+                deleteFile(destinationFile)
+                return@coroutineScope VideoCompressionResult.CompressionCancelled
+            } catch (failure: kotlinx.coroutines.CancellationException) {
+                deleteFile(destinationFile)
+                throw failure
+            } catch (failure: Exception) {
+                deleteFile(destinationFile)
+                Timber.w(failure, "Compressing: transcode failed")
+                return@coroutineScope VideoCompressionResult.CompressionFailed(failure)
+            }
+            val encodedRate = MediaSourceInfo.probe(context, Uri.fromFile(destinationFile), measureVideoBitrate = true)?.videoBitrate
+            if (!output.audioDropped && encodedRate != null && encodedRate <= sourceRate) break
+            deleteFile(destinationFile)
+            if (output.audioDropped || encodedRate == null || attempt == 2) {
+                return@coroutineScope VideoCompressionResult.CompressionNotNeeded
+            }
+            // Hardware rate control can overshoot, particularly on short clips.
+            bitrate = (bitrate * (sourceRate.toDouble() / encodedRate) * 0.9).toInt().coerceAtLeast(1)
         }
 
-        result.fold(
-                onSuccess = { progressListener?.onProgress(100, 100) },
-                onFailure = { t ->
-                    // The exporter already removed its own partial file.
-                    if (t is InterruptedException) return@coroutineScope VideoCompressionResult.CompressionCancelled
-                    Timber.w(t, "Compressing: transcode failed")
-                    return@coroutineScope VideoCompressionResult.CompressionFailed(t)
-                }
-        )
-
-        // Keep the original if re-encoding didn't pay off — unless the sender asked for a specific
-        // size, which they still get.
-        if (!chosenBySender && sourceSize > 0 && !savesEnough(sourceSize, destinationFile.length())) {
+        val exactSize = targetWidth != null || targetHeight != null
+        if (!isWorthSending(sourceSize, destinationFile.length(), exactSize, chosenBySender)) {
             Timber.d("Compressing: result ${destinationFile.length()} vs source $sourceSize saves too little, keeping original")
             deleteFile(destinationFile)
             return@coroutineScope VideoCompressionResult.CompressionNotNeeded
@@ -127,16 +139,26 @@ internal class VideoCompressor @Inject constructor(
             targetWidth: Int? = null,
             targetHeight: Int? = null,
             targetBitrate: Int? = null,
+            shortSide: Int? = null,
+            frameRate: Int? = null,
     ): Long {
         if (!VideoEditExporter.isSupported()) return sourceSize
-        val chosenBySender = targetWidth != null || targetHeight != null || targetBitrate != null
+        val chosenBySender = targetWidth != null || targetHeight != null || targetBitrate != null || shortSide != null || frameRate != null
         if (!chosenBySender && skipsTranscode(sourceUri, sourceSize)) return sourceSize
-        val source = MediaSourceInfo.probe(context, sourceUri)
-        if (source == null || source.durationUs <= 0) return sourceSize
-        val audioBitrate = if (source.audioMime != null) ESTIMATED_AUDIO_BITRATE else 0
-        val estimate = (targetBitrate ?: TARGET_BITRATE).plus(audioBitrate).toLong() * source.durationUs / 8_000_000
-        return if (!chosenBySender && sourceSize > 0 && !savesEnough(sourceSize, estimate)) sourceSize else estimate
+        val source = MediaSourceInfo.probe(context, sourceUri, measureVideoBitrate = true)
+        val sourceRate = source?.bitrateCeiling
+        if (source == null || sourceRate == null || source.durationUs <= 0) return sourceSize
+        val audioBitrate = if (source.audioMime != null) source.audioBitrate ?: VideoUploadBitrate.ESTIMATED_AUDIO_BITRATE else 0
+        val estimate = VideoUploadBitrate.estimatedBytes(
+                VideoUploadBitrate.forUpload(sourceRate, source.frameRate, targetBitrate, frameRate), audioBitrate, source.durationUs
+        )
+        val exactSize = targetWidth != null || targetHeight != null
+        return if (isWorthSending(sourceSize, estimate, exactSize, chosenBySender)) estimate else sourceSize
     }
+
+    // The container bitrate includes audio, so it is only a looser ceiling when samples can't be measured.
+    private val MediaSourceInfo.bitrateCeiling: Int?
+        get() = videoBitrate ?: bitrate.takeIf { it > 0 }
 
     // Encoders undershoot their bitrate on simple content, which metadata can't predict; small
     // files are cheap enough to transcode and judge by the actual result.
@@ -154,12 +176,12 @@ internal class VideoCompressor @Inject constructor(
         }
     }
 
-    private fun boundedSize(source: MediaSourceInfo): Pair<Int, Int> {
+    private fun boundedSize(source: MediaSourceInfo, limit: Int): Pair<Int, Int> {
         val width = source.displayWidth
         val height = source.displayHeight
         val shortest = min(width, height)
-        if (shortest <= TARGET_SHORTEST_SIDE) return width to height
-        val scale = TARGET_SHORTEST_SIDE.toFloat() / shortest
+        if (shortest <= limit) return width to height
+        val scale = limit.toFloat() / shortest
         return (width * scale).roundToInt() to (height * scale).roundToInt()
     }
 
@@ -185,12 +207,17 @@ internal class VideoCompressor @Inject constructor(
 
     companion object {
         private const val TARGET_SHORTEST_SIDE = 720
-        private const val TARGET_BITRATE = 2_000_000
+        private const val TARGET_BITRATE = VideoUploadBitrate.DEFAULT_VIDEO_BITRATE
         private const val TRIAL_TRANSCODE_BYTES = 8L * 1024 * 1024
         private const val MIN_SAVINGS_PERCENT = 20
 
-        // The audio track is mostly copied through, and its bitrate isn't probed; typical AAC.
-        private const val ESTIMATED_AUDIO_BITRATE = 128_000
+        // An exact size is sent whatever it weighs. Limits from a compression profile apply to every
+        // video, so they must at least shrink it; the automatic pass must shrink it by enough.
+        internal fun isWorthSending(sourceSize: Long, resultSize: Long, exactSize: Boolean, chosenBySender: Boolean): Boolean = when {
+            exactSize || sourceSize <= 0 -> true
+            chosenBySender -> resultSize < sourceSize
+            else -> savesEnough(sourceSize, resultSize)
+        }
 
         // Small files are transcoded unconditionally, so they must earn the quality loss.
         internal fun savesEnough(sourceSize: Long, resultSize: Long): Boolean =

@@ -3011,7 +3011,6 @@
     <string name="attachment_compression_width">Genişlik</string>
     <string name="attachment_compression_height">Yükseklik</string>
     <string name="attachment_compression_link">En boy oranını kilitle</string>
-    <string name="attachment_compression_source">Orijinal: %1$d × %2$d</string>
     <string name="attachment_compression_reset">Sıfırla</string>
     <string name="message_action_jump_to_relation">İlişkili Mesaja Git</string>
     <string name="settings_classic_composer">Klasik Yazma Alanı</string>
@@ -3043,7 +3042,6 @@
     <string name="media_info_resolution">Çözünürlük</string>
     <string name="media_info_duration">Süre</string>
     <string name="media_info_frame_rate">Kare hızı</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">Bit hızı</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">Döndürme</string>
@@ -3597,8 +3595,6 @@
     <string name="settings_backup_import_device">Cihaz ayarları</string>
     <string name="settings_backup_import_not_signed_in">%1$s (oturum açılmamış)</string>
     <string name="settings_backup_import_action">İçe aktar ve yeniden başlat</string>
-    <string name="settings_compress_media_by_default">Görselleri ve videoları sıkıştır</string>
-    <string name="settings_compress_media_by_default_summary">Yüklenen görselleri ve videoları daha hızlı gönderilmeleri için varsayılan olarak küçült</string>
     <string name="attachment_send_original">Orijinal</string>
     <string name="attachment_compress">Sıkıştır</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3936,4 +3932,40 @@
     <string name="attachment_viewer_search_packs">Görsel paketlerini ara</string>
     <string name="attachment_viewer_preparing_sticker">Çıkartma hazırlanıyor…</string>
     <string name="attachment_viewer_no_editable_packs">Düzenleyebileceğiniz çıkartma paketi yok</string>
+    <string name="compression_jpeg_quality">JPEG kalitesi</string>
+    <string name="compression_settings_summary">Fotoğrafların, hareketli görsellerin ve videoların yüklenirken nasıl sıkıştırılacağını seçin.</string>
+    <string name="compression_photos">Fotoğraf sıkıştırma</string>
+    <string name="compression_animations">Hareketli görsel sıkıştırma</string>
+    <string name="compression_videos">Video sıkıştırma</string>
+    <string name="compression_bitrate">Bit hızı</string>
+    <string name="compression_frame_rate">Kare hızı</string>
+    <string name="compression_auto_bitrate">Otomatik</string>
+    <string name="compression_video_unsupported">Bu cihaz videoları özgün kalitesinde gönderir.</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">En az 1 px boyut girin</string>
+    <string name="compression_short_side">En fazla kısa kenar (px)</string>
+    <string name="compression_preset_original">Orijinal</string>
+    <string name="compression_preset_high">Yüksek</string>
+    <string name="compression_preset_balanced">Dengeli</string>
+    <string name="compression_preset_small">Küçük</string>
+    <string name="compression_preset_custom">Özel</string>
+    <string name="compression_frame_rate_original">Orijinal (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">Kaynağın bit hızıyla sınırlandı</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%%%2$d)</string>
+    <string name="compression_summary_disabled">Orijinal, sıkıştırılmamış</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">özgün kare hızı</string>
+    <string name="compression_summary_auto_bitrate">otomatik bit hızı</string>
+    <string name="compression_summary_quality">%%%1$d kalite</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • her %2$d kareden 1\'i</item>
+        <item quantity="other">%1$s • her %2$d kareden 1\'i</item>
+    </plurals>
 </resources>

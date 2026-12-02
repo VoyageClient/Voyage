@@ -59,7 +59,7 @@ internal class TranscodeExporter(private val context: Context) {
         val timeMap = SpeedTimeMap(spec.startUs, spec.speed)
         // Any geometry change needs the GL stage, and so does re-timing — it is the only place a
         // frame's timestamp can be set. A crop-free resize just keeps the whole frame.
-        val geometry = if (spec.crop == null && spec.targetWidth == null && !spec.isRetimed && !spec.isTilted) {
+        val geometry = if (spec.crop == null && spec.targetWidth == null && spec.maxFrameRate == null && !spec.isRetimed && !spec.isTilted) {
             null
         } else {
             val crop = spec.crop?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) } ?: WHOLE_FRAME
@@ -77,7 +77,8 @@ internal class TranscodeExporter(private val context: Context) {
             val targetFormat = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, outputWidth, outputHeight).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
                 setInteger(MediaFormat.KEY_BIT_RATE, targetBitrate(source, spec, displayWidth, displayHeight, outputWidth, outputHeight))
-                setInteger(MediaFormat.KEY_FRAME_RATE, sourceFormat.getIntOrNull(MediaFormat.KEY_FRAME_RATE) ?: DEFAULT_FRAME_RATE)
+                val fps = source.frameRate.toInt().coerceAtLeast(1)
+                setInteger(MediaFormat.KEY_FRAME_RATE, spec.maxFrameRate?.coerceIn(1, fps) ?: fps)
                 setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_INTERVAL_SECONDS)
             }
             encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).apply {
@@ -104,7 +105,7 @@ internal class TranscodeExporter(private val context: Context) {
             extractor.seekTo(spec.startUs, MediaExtractor.SEEK_TO_PREVIOUS_SYNC)
             val durationUs = runLoop(
                     Pipeline(extractor, decoder, encoder, inputSurface, outputSurface, muxer, audio),
-                    spec, timeMap, progressListener, isActive,
+                    spec, timeMap, source.frameRate * spec.speed, progressListener, isActive,
             )
             audio?.pumpUpTo(Long.MAX_VALUE, muxer)
 
@@ -149,6 +150,7 @@ internal class TranscodeExporter(private val context: Context) {
             pipeline: Pipeline,
             spec: VideoEditSpec,
             timeMap: SpeedTimeMap,
+            sourceFps: Float,
             progressListener: VideoEditProgressListener?,
             isActive: () -> Boolean,
     ): Long {
@@ -168,6 +170,7 @@ internal class TranscodeExporter(private val context: Context) {
 
         var baseUs = -1L
         var lastWrittenUs = 0L
+        var lastFrameSlot = -1L
         var lastRenderedUs = Long.MIN_VALUE
         var inputDone = false
         var decoderDone = false
@@ -239,11 +242,17 @@ internal class TranscodeExporter(private val context: Context) {
                     // Frames before the cut are decoded (later ones reference them) but not rendered.
                     // Some decoders repeat a timestamp; feeding the encoder a non-increasing one
                     // yields a broken stts, so the duplicate goes rather than the ordering.
-                    val render = info.size > 0 && presentationTimeUs >= spec.startUs && !pastEnd &&
+                    val outputPositionUs = timeMap.outputUsFor(presentationTimeUs)
+                    val fps = spec.maxFrameRate
+                    val elapsedUs = if (spec.isRetimed) outputPositionUs else presentationTimeUs - (if (baseUs >= 0) baseUs else presentationTimeUs)
+                    // Timestamps are truncated to the microsecond, so 2/30 s would otherwise fall into slot 1.
+                    val frameSlot = fps?.let { (elapsedUs * it + FRAME_SLOT_SLACK_US * it) / 1_000_000 }
+                    val render = (frameSlot == null || frameSlot > lastFrameSlot) && info.size > 0 && presentationTimeUs >= spec.startUs && !pastEnd &&
                             (outputSurface == null || presentationTimeUs > lastRenderedUs)
                     // Re-timed output is already measured from the cut by the map, so there is
                     // nothing left to rebase — and rebasing it again would undo the map's zero.
                     if (render && baseUs < 0) baseUs = if (spec.isRetimed) 0 else presentationTimeUs
+                    if (render && frameSlot != null) lastFrameSlot = frameSlot
                     decoder.releaseOutputBuffer(outIndex, render)
                     if (render && outputSurface != null && inputSurface != null) {
                         lastRenderedUs = presentationTimeUs
@@ -252,7 +261,14 @@ internal class TranscodeExporter(private val context: Context) {
                         while (drainEncoder(0) && !encoderDone) Unit
                         if (!outputSurface.awaitNewImage()) throw VideoEditException.Stalled()
                         outputSurface.drawImage()
-                        val outputUs = if (spec.isRetimed) timeMap.outputUsFor(presentationTimeUs) else presentationTimeUs
+                        // Muxers infer the last sample duration from the previous interval. An uneven
+                        // source-to-output ratio otherwise stretches the tail by a source frame.
+                        val outputUs = when {
+                            fps != null && frameSlot != null && sourceFps > fps ->
+                                baseUs + frameSlot * 1_000_000 / fps
+                            spec.isRetimed -> outputPositionUs
+                            else -> presentationTimeUs
+                        }
                         inputSurface.setPresentationTime(outputUs * 1000)
                         inputSurface.swapBuffers()
                     }
@@ -292,7 +308,7 @@ internal class TranscodeExporter(private val context: Context) {
             outputWidth: Int,
             outputHeight: Int,
     ): Int {
-        spec.targetBitrate?.let { return it.coerceIn(MIN_BITRATE, MAX_BITRATE) }
+        spec.targetBitrate?.let { return it.coerceIn(1, MAX_BITRATE) }
         val base = if (source.bitrate > 0) source.bitrate.coerceAtMost(MAX_BITRATE) else DEFAULT_BITRATE
         val sourcePixels = (displayWidth.toLong() * displayHeight).coerceAtLeast(1)
         val outputPixels = outputWidth.toLong() * outputHeight
@@ -301,8 +317,8 @@ internal class TranscodeExporter(private val context: Context) {
     }
 
     companion object {
-        private const val DEFAULT_FRAME_RATE = 30
         private const val I_FRAME_INTERVAL_SECONDS = 1
+        private const val FRAME_SLOT_SLACK_US = 500L
         private const val TIMEOUT_US = 10_000L
         private const val MAX_BITRATE = 20_000_000
         private const val DEFAULT_BITRATE = 2_000_000

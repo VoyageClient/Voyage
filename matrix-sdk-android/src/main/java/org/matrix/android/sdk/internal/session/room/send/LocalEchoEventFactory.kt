@@ -657,6 +657,7 @@ internal class LocalEchoEventFactory @Inject constructor(
                         mimeType = attachment.getSafeMimeType(),
                         width = width?.toInt() ?: 0,
                         height = height?.toInt() ?: 0,
+                        localPreviewFps = attachment.compressionFrameRate.takeUnless { attachment.keepOriginalSize },
                         size = attachment.size
                 ),
                 url = attachment.queryUri,

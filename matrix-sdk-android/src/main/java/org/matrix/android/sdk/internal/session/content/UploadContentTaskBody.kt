@@ -213,13 +213,16 @@ internal class UploadContentTaskBody @Inject constructor(
                 if (attachment.type == ContentAttachmentData.Type.IMAGE && compressThisOne && !isVector) {
                     notifyItemPhase(params, 0L, 0L) { contentUploadStateTracker.setCompressingImage(it) }
 
-                    val compressed = media.compressImage(
-                            workingFile(),
-                            attachment.compressionWidth ?: MAX_IMAGE_SIZE,
-                            attachment.compressionHeight ?: MAX_IMAGE_SIZE,
-                            imageQualityFor(attachment.compressionQuality ?: STANDARD_QUALITY),
-                            exactSize = attachment.compressionWidth != null,
-                    )
+                    val working = workingFile()
+                    val compressed = media.compressImage(working, attachment).let { result ->
+                        // Bytes that came back untouched still carry what a re-encode would have dropped.
+                        if (result.file != working || !stripMetadata) {
+                            result
+                        } else {
+                            imageExitTagRemover.stripImageMetadata(working)?.let { CompressedImage(it, result.mimeType) }
+                                    ?: media.reEncodeImageStrippingMetadata(working)
+                        }
+                    }
                     fileToUpload = compressed.file.also { filesToDelete.add(it) }
                     newAttachmentAttributes = measureImageAttributes(fileToUpload, compressed.mimeType)
                 } else if (attachment.type == ContentAttachmentData.Type.VIDEO && compressThisOne) {
@@ -339,7 +342,7 @@ internal class UploadContentTaskBody @Inject constructor(
                 DebugLog.i {
                     "UPLOADPREVIEW prepared events=${params.localEchoIds.map { it.eventId }} type=${attachment.type} " +
                             "source=${attachment.displayWidth}x${attachment.displayHeight} requested=${attachment.compressionWidth}x${attachment.compressionHeight} " +
-                            "actual=${newAttachmentAttributes.newWidth}x${newAttachmentAttributes.newHeight} bytes=${fileToUpload.length()} " +
+                            "actual=${newAttachmentAttributes.newWidth}x${newAttachmentAttributes.newHeight} fpsLimit=${attachment.compressionFrameRate} bytes=${fileToUpload.length()} " +
                             "file=${fileToUpload.path} transcoded=${transcodedVideoFile != null}"
                 }
 
@@ -530,7 +533,7 @@ internal class UploadContentTaskBody @Inject constructor(
                 attachment,
                 targetWidth = attachment.compressionWidth,
                 targetHeight = attachment.compressionHeight,
-                targetBitrate = attachment.compressionQuality?.let { videoBitrateFor(it) },
+                targetBitrate = attachment.uploadVideoBitrate,
                 progressListener = progressListener,
         )
         return when (result) {
@@ -888,6 +891,7 @@ internal class UploadContentTaskBody @Inject constructor(
                             size = newAttachmentAttributes?.newFileSize ?: info.size,
                             mimeType = newMime ?: info.mimeType,
                             blurHash = blurHash ?: info.blurHash,
+                            localPreviewFps = null,
                             isAnimatedStable = newAttachmentAttributes?.newIsAnimated ?: info.isAnimatedStable,
                     )
                 }
@@ -916,6 +920,7 @@ internal class UploadContentTaskBody @Inject constructor(
                             size = newAttachmentAttributes?.newFileSize ?: info.size,
                             mimeType = newMime ?: info.mimeType,
                             blurHash = blurHash ?: info.blurHash,
+                            localPreviewFps = null,
                             isAnimatedStable = newAttachmentAttributes?.newIsAnimated ?: info.isAnimatedStable,
                     )
                 }
@@ -1051,3 +1056,9 @@ internal fun restorePreparedMediaEcho(current: Content?, original: Content?, pre
     }
     return result
 }
+
+internal val ContentAttachmentData.uploadImageQuality: Int
+    get() = imageEncoderQuality ?: UploadContentTaskBody.imageQualityFor(compressionQuality ?: UploadContentTaskBody.STANDARD_QUALITY)
+
+internal val ContentAttachmentData.uploadVideoBitrate: Int?
+    get() = compressionBitrate ?: compressionQuality?.let { UploadContentTaskBody.videoBitrateFor(it) }

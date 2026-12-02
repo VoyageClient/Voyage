@@ -3045,7 +3045,6 @@
     <string name="attachment_compression_width">Largura</string>
     <string name="attachment_compression_height">Altura</string>
     <string name="attachment_compression_link">Travar proporção</string>
-    <string name="attachment_compression_source">Original: %1$d × %2$d</string>
     <string name="attachment_compression_reset">Redefinir</string>
     <string name="message_action_jump_to_relation">Ir para a relação</string>
     <string name="settings_classic_composer">Compositor clássico</string>
@@ -3077,7 +3076,6 @@
     <string name="media_info_resolution">Resolução</string>
     <string name="media_info_duration">Duração</string>
     <string name="media_info_frame_rate">Taxa de quadros</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">Taxa de bits</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">Rotação</string>
@@ -3639,8 +3637,6 @@
     <string name="settings_backup_import_device">Configurações do dispositivo</string>
     <string name="settings_backup_import_not_signed_in">%1$s (não conectada)</string>
     <string name="settings_backup_import_action">Importar e reiniciar</string>
-    <string name="settings_compress_media_by_default">Comprimir imagens e vídeos</string>
-    <string name="settings_compress_media_by_default_summary">Reduzir por padrão as imagens e vídeos enviados para que sejam enviados mais rápido</string>
     <string name="attachment_send_original">Original</string>
     <string name="attachment_compress">Comprimir</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3978,4 +3974,40 @@
     <string name="attachment_viewer_search_packs">Buscar pacotes de imagens</string>
     <string name="attachment_viewer_preparing_sticker">Preparando figurinha…</string>
     <string name="attachment_viewer_no_editable_packs">Nenhum pacote de figurinhas que você possa editar</string>
+    <string name="compression_jpeg_quality">Qualidade JPEG</string>
+    <string name="compression_settings_summary">Escolha como fotos, imagens animadas e vídeos são comprimidos para o envio.</string>
+    <string name="compression_photos">Compressão de fotos</string>
+    <string name="compression_animations">Compressão de imagens animadas</string>
+    <string name="compression_videos">Compressão de vídeos</string>
+    <string name="compression_bitrate">Taxa de bits</string>
+    <string name="compression_frame_rate">Taxa de quadros</string>
+    <string name="compression_auto_bitrate">Automática</string>
+    <string name="compression_video_unsupported">Este dispositivo envia vídeos na qualidade original.</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">Digite um tamanho de pelo menos 1 px</string>
+    <string name="compression_short_side">Lado menor máximo (px)</string>
+    <string name="compression_preset_original">Original</string>
+    <string name="compression_preset_high">Alta</string>
+    <string name="compression_preset_balanced">Equilibrada</string>
+    <string name="compression_preset_small">Pequena</string>
+    <string name="compression_preset_custom">Personal.</string>
+    <string name="compression_frame_rate_original">Original (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">Limitada à taxa de bits da origem</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">Original, sem compressão</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">taxa de quadros original</string>
+    <string name="compression_summary_auto_bitrate">taxa de bits automática</string>
+    <string name="compression_summary_quality">qualidade de %1$d%%</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • 1 a cada %2$d quadro</item>
+        <item quantity="other">%1$s • 1 a cada %2$d quadros</item>
+    </plurals>
 </resources>

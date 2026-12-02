@@ -30,7 +30,9 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import org.matrix.android.sdk.api.MatrixCoroutineDispatchers
+import org.matrix.android.sdk.api.session.content.ContentAttachmentData
 import org.matrix.android.sdk.api.util.JxlSupport
+import org.matrix.android.sdk.api.util.MimeTypes
 import org.matrix.android.sdk.internal.util.TemporaryFileCreator
 import timber.log.Timber
 import java.io.File
@@ -40,6 +42,26 @@ internal class ImageCompressor @Inject constructor(
         private val temporaryFileCreator: TemporaryFileCreator,
         private val coroutineDispatchers: MatrixCoroutineDispatchers
 ) {
+    suspend fun compress(file: File, attachment: ContentAttachmentData): CompressedImage {
+        val exactSize = attachment.compressionWidth != null
+        val compressed = compress(
+                file,
+                attachment.compressionWidth ?: attachment.compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE,
+                attachment.compressionHeight ?: attachment.compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE,
+                attachment.uploadImageQuality,
+                exactSize = exactSize,
+                force = attachment.hasCustomCompression,
+                bitrate = attachment.compressionBitrate,
+                frameRate = attachment.compressionFrameRate,
+        )
+        // Profile limits reach every image, small ones included, and must not make one heavier.
+        // An exact size is sent whatever it weighs, and JPEG XL is always converted.
+        if (exactSize || compressed.file == file || compressed.file.length() < file.length() ||
+                sniffImageFormat(file) == ImageSourceFormat.JXL) return compressed
+        compressed.file.delete()
+        return CompressedImage(file, mimeType = null)
+    }
+
     /**
      * @param exactSize scales to exactly [desiredWidth] x [desiredHeight] rather than bounding the
      * shorter side, for a size the sender typed in themselves.
@@ -50,6 +72,9 @@ internal class ImageCompressor @Inject constructor(
             desiredHeight: Int,
             desiredQuality: Int = 80,
             exactSize: Boolean = false,
+            force: Boolean = exactSize,
+            bitrate: Int? = null,
+            frameRate: Int? = null,
     ): CompressedImage {
         return withContext(coroutineDispatchers.io) {
             val format = sniffImageFormat(imageFile)
@@ -57,16 +82,16 @@ internal class ImageCompressor @Inject constructor(
             // JPEG XL is converted whatever its size: support for it is thin enough elsewhere that
             // sending it on is worse for the recipient than re-encoding, and the sender who wants the
             // original bytes has the "send original" option.
-            if (!exactSize && format != ImageSourceFormat.JXL && imageFile.length() <= SMALL_FILE_PASSTHROUGH_BYTES) {
+            if (!force && format != ImageSourceFormat.JXL && imageFile.length() <= SMALL_FILE_PASSTHROUGH_BYTES) {
                 return@withContext CompressedImage(imageFile, mimeType = null)
             }
 
             when (format) {
-                ImageSourceFormat.GIF -> compressAnimation(imageFile, AnimatedImageFormat.GIF, desiredWidth, desiredHeight, desiredQuality, exactSize)
-                ImageSourceFormat.APNG -> compressAnimation(imageFile, AnimatedImageFormat.APNG, desiredWidth, desiredHeight, desiredQuality, exactSize)
-                ImageSourceFormat.JXL -> compressJxl(imageFile, desiredWidth, desiredHeight, desiredQuality, exactSize)
-                ImageSourceFormat.ANIMATED_WEBP -> if (exactSize) {
-                    compressAnimation(imageFile, AnimatedImageFormat.WEBP, desiredWidth, desiredHeight, desiredQuality, exactSize)
+                ImageSourceFormat.GIF -> compressAnimation(imageFile, AnimatedImageFormat.GIF, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
+                ImageSourceFormat.APNG -> compressAnimation(imageFile, AnimatedImageFormat.APNG, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
+                ImageSourceFormat.JXL -> compressJxl(imageFile, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
+                ImageSourceFormat.ANIMATED_WEBP -> if (force) {
+                    compressAnimation(imageFile, AnimatedImageFormat.WEBP, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
                 } else CompressedImage(imageFile, mimeType = "image/webp")
                 // Platform WebP has no alpha/lossless support before 4.2.1: decoding either fails
                 // or bakes transparency to black, so keep the original bytes there.
@@ -105,44 +130,67 @@ internal class ImageCompressor @Inject constructor(
             desiredQuality: Int,
             exactSize: Boolean = false,
     ): CompressedImage {
+        val bitmap = decodeScaledBitmap(imageFile, desiredWidth, desiredHeight, exactSize)
+                ?: return CompressedImage(imageFile, mimeType = null)
+        return encodeBitmap(imageFile, bitmap, desiredQuality)
+    }
+
+    fun canAdjustPhotoQuality(file: File, attachment: ContentAttachmentData): Boolean {
+        val width = attachment.compressionWidth ?: attachment.compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE
+        val height = attachment.compressionHeight ?: attachment.compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE
+        val exactSize = attachment.compressionWidth != null
+        val bitmap = when (sniffImageFormat(file)) {
+            ImageSourceFormat.JXL -> if (JxlSupport.isAvailable) decodeScaledJxl(file, width, height, exactSize, true) else null
+            ImageSourceFormat.STATIC_WEBP_ALPHA -> if (Build.VERSION.SDK_INT >= 18) decodeScaledBitmap(file, width, height, exactSize) else null
+            ImageSourceFormat.OTHER -> decodeScaledBitmap(file, width, height, exactSize)
+            else -> null
+        } ?: return false
+        return try {
+            !hasTransparency(bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private fun decodeScaledBitmap(imageFile: File, desiredWidth: Int, desiredHeight: Int, exactSize: Boolean): Bitmap? {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         decodeBitmap(imageFile, bounds)
         val srcWidth = bounds.outWidth
         val srcHeight = bounds.outHeight
-        if (srcWidth <= 0 || srcHeight <= 0) {
-            return CompressedImage(imageFile, mimeType = null)
-        }
+        if (srcWidth <= 0 || srcHeight <= 0) return null
         val downsampleOptions = BitmapFactory.Options().apply {
             inSampleSize = calculateInSampleSize(srcWidth, srcHeight, desiredWidth, desiredHeight)
             inJustDecodeBounds = false
         }
         val downsampled = decodeBitmap(imageFile, downsampleOptions)?.let {
             rotateBitmap(imageFile, it)
-        } ?: return CompressedImage(imageFile, mimeType = null)
-        return encodeBitmap(imageFile, downsampled, desiredWidth, desiredHeight, desiredQuality, exactSize)
+        } ?: return null
+        return scaleAndRecycle(downsampled, desiredWidth, desiredHeight, exactSize)
     }
 
-    private suspend fun compressJxl(imageFile: File, desiredWidth: Int, desiredHeight: Int, desiredQuality: Int, exactSize: Boolean): CompressedImage {
+    private suspend fun compressJxl(imageFile: File, desiredWidth: Int, desiredHeight: Int, desiredQuality: Int, exactSize: Boolean, force: Boolean, bitrate: Int?, frameRate: Int?): CompressedImage {
         if (!JxlSupport.isAvailable) return CompressedImage(imageFile, mimeType = null)
         // An animation would otherwise be decoded as its first frame alone and sent as a still.
         if ((JxlImageReader.frameCount(imageFile) ?: 1) > 1) {
-            return compressAnimation(imageFile, AnimatedImageFormat.JXL, desiredWidth, desiredHeight, desiredQuality, exactSize)
+            return compressAnimation(imageFile, AnimatedImageFormat.JXL, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
         }
-        val decoded = JxlImageReader.decode(imageFile, REENCODE_MAX_DIMENSION) ?: return CompressedImage(imageFile, mimeType = null)
-        return encodeBitmap(imageFile, decoded, desiredWidth, desiredHeight, desiredQuality, exactSize)
+        val bitmap = decodeScaledJxl(imageFile, desiredWidth, desiredHeight, exactSize, force)
+                ?: return CompressedImage(imageFile, mimeType = null)
+        return encodeBitmap(imageFile, bitmap, desiredQuality)
     }
 
-    @Suppress("LongParameterList")
-    private suspend fun encodeBitmap(
-            originalFile: File,
-            sourceBitmap: Bitmap,
-            desiredWidth: Int,
-            desiredHeight: Int,
-            desiredQuality: Int,
-            exactSize: Boolean,
-    ): CompressedImage {
-        val compressedBitmap = scaleBitmapToFit(sourceBitmap, desiredWidth, desiredHeight, exactSize)
-        if (compressedBitmap !== sourceBitmap) sourceBitmap.recycle()
+    @androidx.annotation.RequiresApi(21)
+    private fun decodeScaledJxl(imageFile: File, desiredWidth: Int, desiredHeight: Int, exactSize: Boolean, force: Boolean): Bitmap? {
+        val decodeLimit = if (force) maxOf(desiredWidth, desiredHeight) else REENCODE_MAX_DIMENSION
+        val decoded = JxlImageReader.decode(imageFile, decodeLimit, boundShortSide = force && !exactSize)
+                ?: return null
+        return scaleAndRecycle(decoded, desiredWidth, desiredHeight, exactSize)
+    }
+
+    private fun scaleAndRecycle(source: Bitmap, width: Int, height: Int, exactSize: Boolean): Bitmap =
+            scaleBitmapToFit(source, width, height, exactSize).also { if (it !== source) source.recycle() }
+
+    private suspend fun encodeBitmap(originalFile: File, compressedBitmap: Bitmap, desiredQuality: Int): CompressedImage {
         return try {
             val (format, mimeType) = if (hasTransparency(compressedBitmap)) {
                 Bitmap.CompressFormat.PNG to "image/png"
@@ -172,6 +220,9 @@ internal class ImageCompressor @Inject constructor(
             desiredHeight: Int,
             desiredQuality: Int,
             exactSize: Boolean,
+            force: Boolean,
+            bitrate: Int?,
+            frameRate: Int?,
     ): CompressedImage {
         val destination = temporaryFileCreator.create()
         val job = currentCoroutineContext()
@@ -179,16 +230,36 @@ internal class ImageCompressor @Inject constructor(
         var encoded = false
         var unsupportedAlpha = false
         try {
-            val decoded = AnimatedImageReader.visitFrames(originalFile, format) { frame, _, _ ->
+            var durations: IntArray? = null
+            var elapsedMs = 0L
+            var playCount = 0
+            var targetRate = bitrate
+            val decoded = AnimatedImageReader.visitFrames(originalFile, format, onHeader = { width, height, delays, loops ->
+                playCount = loops.coerceIn(0, 65535).toInt()
+                if (bitrate != null) {
+                    val sourceRate = AnimatedImageReader.averageBitrate(originalFile.length(), delays)
+                    if (sourceRate != null) targetRate = minOf(bitrate, (sourceRate * 0.99).toInt().coerceAtLeast(1))
+                }
+                durations = frameRate?.let { cappedFrameDurations(delays, it) }
+                if (exactSize) maxOf(desiredWidth.toFloat() / width, desiredHeight.toFloat() / height).coerceAtMost(1f)
+                else (minOf(desiredWidth, desiredHeight).toFloat() / minOf(width, height)).coerceAtMost(1f)
+            }) { frame, index, _ ->
                 job.ensureActive()
+                val delay = durations?.get(index) ?: frame.durationMs
+                if (delay == 0 && durations != null) return@visitFrames
+                elapsedMs += delay
                 val bitmap = scaleBitmapToFit(frame.bitmap, desiredWidth, desiredHeight, exactSize)
                 try {
                     // The API 14 WebP encoder cannot preserve transparent animation frames.
                     unsupportedAlpha = Build.VERSION.SDK_INT < 18 && hasTransparency(bitmap)
                     check(!unsupportedAlpha)
-                    val output = writer ?: AnimatedWebpEncoder.StreamWriter(destination, bitmap.width, bitmap.height, desiredQuality)
+                    val output = writer ?: AnimatedWebpEncoder.StreamWriter(destination, bitmap.width, bitmap.height, desiredQuality, loopCount = playCount)
                             .also { writer = it }
-                    check(output.append(listOf(AnimatedFrame(bitmap, frame.durationMs))))
+                    val resized = AnimatedFrame(bitmap, delay)
+                    val rate = targetRate
+                    val appended = if (rate == null) output.append(listOf(resized))
+                            else output.appendWithinBudget(resized, (elapsedMs * (rate / 8000.0)).toLong())
+                    check(appended)
                 } finally {
                     if (bitmap !== frame.bitmap) bitmap.recycle()
                 }
@@ -202,7 +273,7 @@ internal class ImageCompressor @Inject constructor(
                 encoded = false
                 Timber.w(it, "Failed to close compressed animation")
             }
-            if (!encoded || (!exactSize && destination.length() >= originalFile.length())) destination.delete()
+            if (!encoded || ((!force || bitrate != null) && destination.length() >= originalFile.length())) destination.delete()
         }
         return if (destination.exists() && encoded) CompressedImage(destination, mimeType = "image/webp")
         else CompressedImage(originalFile, mimeType = null)
@@ -303,7 +374,37 @@ internal class ImageCompressor @Inject constructor(
     }
 
     companion object {
-        private const val SMALL_FILE_PASSTHROUGH_BYTES = 512 * 1024L
+        internal const val SMALL_FILE_PASSTHROUGH_BYTES = 512 * 1024L
         private const val REENCODE_MAX_DIMENSION = 2048
     }
+}
+
+internal fun cappedFrameDurations(durations: IntArray, fps: Int): IntArray {
+    val result = IntArray(durations.size)
+    var elapsedMs = 0L
+    var lastSlot = -1L
+    var kept = 0
+    for ((index, duration) in durations.withIndex()) {
+        val slot = (elapsedMs * fps + fps / 2) / 1000
+        if (slot > lastSlot) {
+            kept = index
+            lastSlot = slot
+        }
+        result[kept] += duration
+        elapsedMs += duration
+    }
+    return result
+}
+
+internal fun ContentAttachmentData.forImageUploadPreview(compressBeforeSending: Boolean): ContentAttachmentData {
+    if (type != ContentAttachmentData.Type.IMAGE || keepOriginalSize || compressionWidth != null || getSafeMimeType() == MimeTypes.Svg) return this
+    if (!hasCustomCompression && (!compressBeforeSending ||
+                    (getSafeMimeType() != MimeTypes.Jxl && size <= ImageCompressor.SMALL_FILE_PASSTHROUGH_BYTES) ||
+                    getSafeMimeType() == MimeTypes.Webp)) return this
+    val w = displayWidth?.takeIf { it > 0 } ?: return this
+    val h = displayHeight?.takeIf { it > 0 } ?: return this
+    val limit = compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE
+    if (minOf(w, h) <= limit) return this
+    val scale = limit.toFloat() / minOf(w, h)
+    return copy(compressionWidth = (w * scale).toInt().coerceAtLeast(1), compressionHeight = (h * scale).toInt().coerceAtLeast(1))
 }

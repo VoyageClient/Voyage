@@ -3019,7 +3019,6 @@
     <string name="attachment_compression_width">Ширина</string>
     <string name="attachment_compression_height">Высота</string>
     <string name="attachment_compression_link">Сохранять пропорции</string>
-    <string name="attachment_compression_source">Оригинал: %1$d × %2$d</string>
     <string name="attachment_compression_reset">Сбросить</string>
     <string name="message_action_jump_to_relation">Перейти к связанному</string>
     <string name="settings_classic_composer">Классическое поле ввода</string>
@@ -3051,7 +3050,6 @@
     <string name="media_info_resolution">Разрешение</string>
     <string name="media_info_duration">Длительность</string>
     <string name="media_info_frame_rate">Частота кадров</string>
-    <string name="media_info_frame_rate_value">%1$s кадр/с</string>
     <string name="media_info_bitrate">Битрейт</string>
     <string name="media_info_bitrate_value">%1$d кбит/с</string>
     <string name="media_info_rotation">Поворот</string>
@@ -3775,8 +3773,6 @@
     <string name="settings_backup_import_device">Настройки устройства</string>
     <string name="settings_backup_import_not_signed_in">%1$s (вход не выполнен)</string>
     <string name="settings_backup_import_action">Импортировать и перезапустить</string>
-    <string name="settings_compress_media_by_default">Сжимать изображения и видео</string>
-    <string name="settings_compress_media_by_default_summary">По умолчанию уменьшать загружаемые изображения и видео, чтобы они отправлялись быстрее</string>
     <string name="attachment_send_original">Оригинал</string>
     <string name="attachment_compress">Сжать</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -4138,4 +4134,42 @@
     <string name="attachment_viewer_search_packs">Поиск наборов изображений</string>
     <string name="attachment_viewer_preparing_sticker">Подготовка стикера…</string>
     <string name="attachment_viewer_no_editable_packs">Нет наборов стикеров, которые вы можете редактировать</string>
+    <string name="compression_jpeg_quality">Качество JPEG</string>
+    <string name="compression_settings_summary">Выберите, как сжимать фото, анимированные изображения и видео при отправке.</string>
+    <string name="compression_photos">Сжатие фото</string>
+    <string name="compression_animations">Сжатие анимированных изображений</string>
+    <string name="compression_videos">Сжатие видео</string>
+    <string name="compression_bitrate">Битрейт</string>
+    <string name="compression_frame_rate">Частота кадров</string>
+    <string name="compression_auto_bitrate">Автоматически</string>
+    <string name="compression_video_unsupported">Это устройство отправляет видео в исходном качестве.</string>
+    <string name="compression_kbps">%1$s кбит/с</string>
+    <string name="compression_mbps">%1$s Мбит/с</string>
+    <string name="compression_positive_size">Введите размер не менее 1 пкс</string>
+    <string name="compression_short_side">Максимальная короткая сторона (пкс)</string>
+    <string name="compression_preset_original">Оригинал</string>
+    <string name="compression_preset_high">Высокое</string>
+    <string name="compression_preset_balanced">Баланс</string>
+    <string name="compression_preset_small">Малый</string>
+    <string name="compression_preset_custom">Свои</string>
+    <string name="compression_frame_rate_original">Исходная (%1$s)</string>
+    <string name="compression_unit_kbps">кбит/с</string>
+    <string name="compression_unit_mbps">Мбит/с</string>
+    <string name="compression_unit_megabytes">МБ</string>
+    <string name="compression_bitrate_capped">Ограничено битрейтом исходника</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d %%)</string>
+    <string name="compression_summary_disabled">Оригинал, без сжатия</string>
+    <string name="compression_summary_short_side">%1$d пкс</string>
+    <string name="compression_summary_original_fps">исходная частота кадров</string>
+    <string name="compression_summary_auto_bitrate">автоматический битрейт</string>
+    <string name="compression_summary_quality">качество %1$d %%</string>
+    <string name="media_info_frame_rate_value">%1$s кадр/с</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • 1 из %2$d кадра</item>
+        <item quantity="few">%1$s • 1 из %2$d кадров</item>
+        <item quantity="many">%1$s • 1 из %2$d кадров</item>
+        <item quantity="other">%1$s • 1 из %2$d кадров</item>
+    </plurals>
 </resources>

@@ -28,6 +28,7 @@ internal class VideoPreviewRenderer(
         private var width: Int,
         private var height: Int,
         private var resolution: Pair<Int, Int>?,
+        private var frameRate: Int?,
         private val onReady: (Surface) -> Unit,
         private val onFailure: (Throwable) -> Unit,
 ) {
@@ -51,6 +52,8 @@ internal class VideoPreviewRenderer(
     private var externalProgram = 0
     private var bitmapProgram = 0
     private var maxTextureSize = 0
+    private var frameOriginNs = -1L
+    private var lastFrameSlot = -1L
     private var hasFrame = false
     private var resizeRevision = 0
     private val surfaceWidth = IntArray(1)
@@ -68,9 +71,18 @@ internal class VideoPreviewRenderer(
             inputTexture = SurfaceTexture(sourceTexture).apply {
                 setOnFrameAvailableListener {
                     if (framePending.compareAndSet(false, true)) {
-                        submit("frame") {
+                        submit("frame") submitFrame@{
                             framePending.set(false)
                             updateTexImage()
+                            val fps = frameRate
+                            if (fps != null && fps > 0) {
+                                val timeNs = timestamp
+                                if (frameOriginNs < 0 || timeNs < frameOriginNs) frameOriginNs = timeNs
+                                // Same half-millisecond slack as the exporter, so the preview drops the same frames.
+                                val slot = ((timeNs - frameOriginNs) / 1000 * fps + 500L * fps) / 1_000_000
+                                if (slot == lastFrameSlot) return@submitFrame
+                                lastFrameSlot = slot
+                            }
                             getTransformMatrix(sourceMatrix)
                             hasFrame = true
                             draw()
@@ -92,6 +104,17 @@ internal class VideoPreviewRenderer(
         draw()
         // EGL can acquire the resized back buffer only after a swap; paused clips need another draw.
         submit("resize-settled") { if (revision == resizeRevision) draw() }
+    }
+
+    fun setFrameRate(value: Int?) = submit {
+        frameRate = value
+        frameOriginNs = -1
+        lastFrameSlot = -1
+    }
+
+    fun resetFrameTiming() = submit {
+        frameOriginNs = -1
+        lastFrameSlot = -1
     }
 
     fun setResolution(value: Pair<Int, Int>?) = submit {

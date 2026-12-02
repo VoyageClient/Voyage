@@ -50,13 +50,13 @@ internal object JxlImageReader {
         }
     }
 
-    /** Decodes bounded by [maxDimension] on the longer side, preserving aspect. */
-    fun decode(file: File, maxDimension: Int): Bitmap? {
+    /** Decodes bounded by [maxDimension], preserving aspect. */
+    fun decode(file: File, maxDimension: Int, boundShortSide: Boolean = false): Bitmap? {
         return try {
             val bytes = file.readBytes()
             val size = JxlCoder.getSize(bytes) ?: return null
-            val longest = maxOf(size.width, size.height)
-            val scale = if (longest > maxDimension) maxDimension.toFloat() / longest else 1f
+            val side = if (boundShortSide) minOf(size.width, size.height) else maxOf(size.width, size.height)
+            val scale = if (side > maxDimension) maxDimension.toFloat() / side else 1f
             JxlCoder.decodeSampled(
                     bytes,
                     (size.width * scale).toInt().coerceAtLeast(1),

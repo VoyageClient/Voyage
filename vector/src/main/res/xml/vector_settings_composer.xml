@@ -63,12 +63,6 @@
         tools:summary="@string/option_always_ask" />
 
     <im.vector.app.core.preference.VectorSwitchPreference
-        android:defaultValue="true"
-        android:key="SETTINGS_COMPRESS_MEDIA_BY_DEFAULT_KEY"
-        android:summary="@string/settings_compress_media_by_default_summary"
-        android:title="@string/settings_compress_media_by_default" />
-
-    <im.vector.app.core.preference.VectorSwitchPreference
         android:defaultValue="false"
         android:key="SETTINGS_JUMP_TO_BOTTOM_ON_SEND"
         android:summary="@string/settings_jump_to_bottom_on_send_summary"

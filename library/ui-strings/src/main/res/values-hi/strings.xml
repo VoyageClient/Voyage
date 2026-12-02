@@ -2942,7 +2942,6 @@
     <string name="attachment_compression_width">चौड़ाई</string>
     <string name="attachment_compression_height">ऊंचाई</string>
     <string name="attachment_compression_link">आस्पेक्ट रेशियो लॉक करें</string>
-    <string name="attachment_compression_source">मूल: %1$d × %2$d</string>
     <string name="attachment_compression_reset">रीसेट करें</string>
     <string name="message_action_jump_to_relation">संबंधित मैसेज पर जाएं</string>
     <string name="settings_classic_composer">क्लासिक कंपोज़र</string>
@@ -2974,7 +2973,6 @@
     <string name="media_info_resolution">रिज़ॉल्यूशन</string>
     <string name="media_info_duration">अवधि</string>
     <string name="media_info_frame_rate">फ़्रेम रेट</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">बिटरेट</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">रोटेशन</string>
@@ -3527,8 +3525,6 @@
     <string name="settings_backup_import_device">डिवाइस सेटिंग</string>
     <string name="settings_backup_import_not_signed_in">%1$s (साइन-इन नहीं है)</string>
     <string name="settings_backup_import_action">इम्पोर्ट करें और रीस्टार्ट करें</string>
-    <string name="settings_compress_media_by_default">छवियाँ और वीडियो कंप्रेस करें</string>
-    <string name="settings_compress_media_by_default_summary">अपलोड की गई छवियों और वीडियो को डिफ़ॉल्ट रूप से छोटा करें ताकि वे जल्दी भेजे जाएँ</string>
     <string name="attachment_send_original">मूल</string>
     <string name="attachment_compress">कंप्रेस करें</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3866,4 +3862,40 @@
     <string name="attachment_viewer_search_packs">इमेज पैक खोजें</string>
     <string name="attachment_viewer_preparing_sticker">स्टिकर तैयार किया जा रहा है…</string>
     <string name="attachment_viewer_no_editable_packs">ऐसा कोई स्टिकर पैक नहीं जिसे आप संपादित कर सकें</string>
+    <string name="compression_jpeg_quality">JPEG क्वालिटी</string>
+    <string name="compression_settings_summary">चुनें कि अपलोड के लिए फ़ोटो, ऐनिमेटेड इमेज और वीडियो कैसे कंप्रेस हों।</string>
+    <string name="compression_photos">फ़ोटो कंप्रेशन</string>
+    <string name="compression_animations">ऐनिमेटेड इमेज कंप्रेशन</string>
+    <string name="compression_videos">वीडियो कंप्रेशन</string>
+    <string name="compression_bitrate">बिटरेट</string>
+    <string name="compression_frame_rate">फ़्रेम रेट</string>
+    <string name="compression_auto_bitrate">अपने-आप</string>
+    <string name="compression_video_unsupported">यह डिवाइस वीडियो को उनकी मूल क्वालिटी में भेजता है।</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">कम से कम 1 px का साइज़ डालें</string>
+    <string name="compression_short_side">छोटी भुजा की अधिकतम सीमा (px)</string>
+    <string name="compression_preset_original">मूल</string>
+    <string name="compression_preset_high">उच्च</string>
+    <string name="compression_preset_balanced">संतुलित</string>
+    <string name="compression_preset_small">छोटा</string>
+    <string name="compression_preset_custom">कस्टम</string>
+    <string name="compression_frame_rate_original">मूल (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">स्रोत के बिटरेट तक सीमित</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">मूल, बिना कंप्रेशन</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">मूल फ़्रेम रेट</string>
+    <string name="compression_summary_auto_bitrate">अपने-आप बिटरेट</string>
+    <string name="compression_summary_quality">%1$d%% क्वालिटी</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • हर %2$d में से 1 फ़्रेम</item>
+        <item quantity="other">%1$s • हर %2$d में से 1 फ़्रेम</item>
+    </plurals>
 </resources>

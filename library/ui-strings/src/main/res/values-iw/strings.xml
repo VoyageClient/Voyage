@@ -3109,7 +3109,6 @@
     <string name="attachment_compression_width">רוחב</string>
     <string name="attachment_compression_height">גובה</string>
     <string name="attachment_compression_link">נעל יחס גובה-רוחב</string>
-    <string name="attachment_compression_source">מקורי: %1$d × %2$d</string>
     <string name="attachment_compression_reset">אפס</string>
     <string name="message_action_jump_to_relation">עבור להודעה הקשורה</string>
     <string name="settings_classic_composer">עורך הודעות קלאסי</string>
@@ -3141,7 +3140,6 @@
     <string name="media_info_resolution">רזולוציה</string>
     <string name="media_info_duration">משך</string>
     <string name="media_info_frame_rate">קצב פריימים</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">קצב סיביות</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">סיבוב</string>
@@ -3744,8 +3742,6 @@
     <string name="settings_backup_import_device">הגדרות המכשיר</string>
     <string name="settings_backup_import_not_signed_in">%1$s (לא מחובר)</string>
     <string name="settings_backup_import_action">ייבוא והפעלה מחדש</string>
-    <string name="settings_compress_media_by_default">דחיסת תמונות וסרטונים</string>
-    <string name="settings_compress_media_by_default_summary">הקטנת תמונות וסרטונים שמועלים כברירת מחדל כדי שיישלחו מהר יותר</string>
     <string name="attachment_send_original">מקורי</string>
     <string name="attachment_compress">דחיסה</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -4107,4 +4103,42 @@
     <string name="attachment_viewer_search_packs">חפש חבילות תמונות</string>
     <string name="attachment_viewer_preparing_sticker">המדבקה בהכנה…</string>
     <string name="attachment_viewer_no_editable_packs">אין חבילות מדבקות שבאפשרותך לערוך</string>
+    <string name="compression_jpeg_quality">איכות JPEG</string>
+    <string name="compression_settings_summary">בחירת אופן הדחיסה של תמונות, תמונות מונפשות וסרטונים בעת ההעלאה.</string>
+    <string name="compression_photos">דחיסת תמונות</string>
+    <string name="compression_animations">דחיסת תמונות מונפשות</string>
+    <string name="compression_videos">דחיסת סרטונים</string>
+    <string name="compression_bitrate">קצב סיביות</string>
+    <string name="compression_frame_rate">קצב פריימים</string>
+    <string name="compression_auto_bitrate">אוטומטי</string>
+    <string name="compression_video_unsupported">מכשיר זה שולח סרטונים באיכות המקורית.</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">יש להזין גודל של 1 px לפחות</string>
+    <string name="compression_short_side">צלע קצרה מרבית (px)</string>
+    <string name="compression_preset_original">מקורי</string>
+    <string name="compression_preset_high">גבוה</string>
+    <string name="compression_preset_balanced">מאוזן</string>
+    <string name="compression_preset_small">קטן</string>
+    <string name="compression_preset_custom">מותאם</string>
+    <string name="compression_frame_rate_original">מקורי (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">מוגבל לקצב הסיביות של המקור</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s ← %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">מקורי, ללא דחיסה</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">קצב פריימים מקורי</string>
+    <string name="compression_summary_auto_bitrate">קצב סיביות אוטומטי</string>
+    <string name="compression_summary_quality">איכות %1$d%%</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • פריים 1 מכל %2$d</item>
+        <item quantity="two">%1$s • פריים 1 מכל %2$d</item>
+        <item quantity="many">%1$s • פריים 1 מכל %2$d</item>
+        <item quantity="other">%1$s • פריים 1 מכל %2$d</item>
+    </plurals>
 </resources>

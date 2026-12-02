@@ -21,6 +21,7 @@ import androidx.core.view.updateLayoutParams
 import androidx.core.widget.ImageViewCompat
 import im.vector.app.R
 import im.vector.app.core.epoxy.onClick
+import im.vector.app.core.files.isLocalMediaUri
 import im.vector.app.core.ui.views.GalleryGridLayout
 import im.vector.app.core.ui.views.RoundedCornerImageView
 import im.vector.app.features.media.ImageContentRenderer
@@ -99,6 +100,7 @@ fun galleryTileThumbnailData(
             width = thumbnailInfo?.width ?: video?.videoInfo?.width ?: imageInfo?.width,
             maxWidth = maxWidth,
             allowNonMxcUrls = allowNonMxcUrls,
+            localPreviewFps = imageInfo?.localPreviewFps.takeIf { allowNonMxcUrls && item.getFileUrl().isLocalMediaUri() },
             blurHash = imageInfo?.blurHash ?: video?.videoInfo?.blurHash,
     )
 }

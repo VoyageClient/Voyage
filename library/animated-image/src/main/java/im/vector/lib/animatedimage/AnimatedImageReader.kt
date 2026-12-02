@@ -24,12 +24,29 @@ object AnimatedImageReader {
         }
     }
 
+    data class AnimationRates(val bitrate: Int, val fps: Float, val durationMs: Long)
+
+    fun rates(file: File, format: AnimatedImageFormat): AnimationRates? {
+        var rates: AnimationRates? = null
+        visitFrames(file, format, onHeader = { _, _, durations, _ ->
+            val durationMs = durations.sumOf(Int::toLong)
+            if (durationMs > 0) rates = AnimationRates((file.length() * 8000.0 / durationMs).toInt(), durations.size * 1000f / durationMs, durationMs)
+            1f
+        }, onFrame = null)
+        return rates
+    }
+
+    fun averageBitrate(bytes: Long, durations: IntArray): Int? {
+        val durationMs = durations.sumOf(Int::toLong)
+        return if (durationMs > 0) (bytes * 8000.0 / durationMs).toInt().takeIf { it > 0 } else null
+    }
+
     // The bitmap belongs to the reader and is only valid during the callback.
     fun visitFrames(
             file: File,
             format: AnimatedImageFormat? = null,
             onHeader: FrameHeader? = null,
-            onFrame: (AnimatedFrame, Int, Int) -> Unit,
+            onFrame: ((AnimatedFrame, Int, Int) -> Unit)?,
     ): Boolean =
             when (format ?: AnimatedImageFormat.detect(file)) {
                 AnimatedImageFormat.GIF -> GifFrameReader.visitFrames(file, onHeader, onFrame)
@@ -45,7 +62,7 @@ object AnimatedImageReader {
  * will report it. The reader may then decode frames down to the returned fraction of the canvas, so
  * they need not be canvas-sized.
  */
-typealias FrameHeader = (width: Int, height: Int, durationsMs: IntArray) -> Float
+typealias FrameHeader = (width: Int, height: Int, durationsMs: IntArray, playCount: Long) -> Float
 
 /** The largest power of two that shrinks no further than [scale]; GIF decoders only subsample by those. */
 internal fun sampleSizeFor(scale: Float): Int =

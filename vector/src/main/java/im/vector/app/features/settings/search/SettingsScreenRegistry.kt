@@ -14,6 +14,7 @@ import im.vector.app.features.settings.VectorSettingsAnonymizationFragment
 import im.vector.app.features.settings.VectorSettingsAppearanceFragment
 import im.vector.app.features.settings.VectorSettingsBubbleAppearanceFragment
 import im.vector.app.features.settings.VectorSettingsComposerFragment
+import im.vector.app.features.settings.VectorSettingsCompressionFragment
 import im.vector.app.features.settings.VectorSettingsEmojiFragment
 import im.vector.app.features.settings.VectorSettingsGeneralFragment
 import im.vector.app.features.settings.VectorSettingsHelpAboutFragment
@@ -48,6 +49,7 @@ object SettingsScreenRegistry {
             VectorSettingsAppearanceFragment::class.java.name to R.xml.vector_settings_appearance,
             VectorSettingsBubbleAppearanceFragment::class.java.name to R.xml.vector_settings_bubble_appearance,
             VectorSettingsEmojiFragment::class.java.name to R.xml.vector_settings_emoji,
+            VectorSettingsCompressionFragment::class.java.name to R.xml.vector_settings_compression,
             VectorSettingsComposerFragment::class.java.name to R.xml.vector_settings_composer,
             VectorSettingsTimelineFragment::class.java.name to R.xml.vector_settings_timeline,
             VectorSettingsSwipeActionsFragment::class.java.name to R.xml.vector_settings_swipe_actions,

@@ -155,6 +155,8 @@ interface FileService {
      */
     suspend fun estimateUploadSize(attachment: ContentAttachmentData): Long? = null
 
+    suspend fun canAdjustPhotoQuality(attachment: ContentAttachmentData): Boolean = false
+
     /**
      * Clears all the files downloaded by the service, including decrypted files.
      */

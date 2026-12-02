@@ -62,8 +62,8 @@ internal class AndroidAttachmentMediaProcessor @Inject constructor(
         }
     }
 
-    override suspend fun compressImage(file: File, width: Int, height: Int, quality: Int, exactSize: Boolean): CompressedImage =
-            imageCompressLock.withPermit { imageCompressor.compress(file, width, height, quality, exactSize) }
+    override suspend fun compressImage(file: File, attachment: ContentAttachmentData): CompressedImage =
+            imageCompressLock.withPermit { imageCompressor.compress(file, attachment) }
 
     override suspend fun reEncodeImageStrippingMetadata(file: File): CompressedImage =
             imageCompressor.reEncodeStrippingMetadata(file)
@@ -83,6 +83,8 @@ internal class AndroidAttachmentMediaProcessor @Inject constructor(
         videoCompressor.compress(
                 attachment.queryUriAndroid,
                 attachment.size,
+                frameRate = attachment.compressionFrameRate,
+                shortSide = attachment.compressionShortSide,
                 targetWidth = targetWidth,
                 targetHeight = targetHeight,
                 targetBitrate = targetBitrate,

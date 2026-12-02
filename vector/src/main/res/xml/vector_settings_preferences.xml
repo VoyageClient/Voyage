@@ -24,6 +24,11 @@
         app:fragment="im.vector.app.features.settings.VectorSettingsComposerFragment" />
 
     <im.vector.app.core.preference.VectorPreference
+        android:summary="@string/compression_settings_summary"
+        android:title="@string/attachment_compression_title"
+        app:fragment="im.vector.app.features.settings.VectorSettingsCompressionFragment" />
+
+    <im.vector.app.core.preference.VectorPreference
         android:summary="@string/settings_timeline_summary"
         android:title="@string/settings_category_timeline"
         app:fragment="im.vector.app.features.settings.VectorSettingsTimelineFragment" />

@@ -29,7 +29,7 @@ object ApngFrameReader {
     fun readFrames(file: File): List<AnimatedFrame>? = collectFrames { visitFrames(file, null, it) }
 
     /** Frames blend onto the whole canvas, so the scale [onHeader] returns is never applied. */
-    fun visitFrames(file: File, onHeader: FrameHeader?, onFrame: (AnimatedFrame, Int, Int) -> Unit): Boolean {
+    fun visitFrames(file: File, onHeader: FrameHeader?, onFrame: ((AnimatedFrame, Int, Int) -> Unit)?): Boolean {
         val parsed = try {
             parseChunks(file.readBytes())
         } catch (error: Throwable) {
@@ -37,7 +37,8 @@ object ApngFrameReader {
             null
         } ?: return false
         if (parsed.frames.isEmpty()) return false
-        onHeader?.invoke(parsed.canvasWidth, parsed.canvasHeight, IntArray(parsed.frames.size) { parsed.frames[it].delayMs })
+        onHeader?.invoke(parsed.canvasWidth, parsed.canvasHeight, IntArray(parsed.frames.size) { parsed.frames[it].delayMs }, parsed.playCount)
+        if (onFrame == null) return true
         return composeFrames(parsed, onFrame)
     }
 
@@ -55,6 +56,7 @@ object ApngFrameReader {
     private data class ParsedApng(
             val canvasWidth: Int,
             val canvasHeight: Int,
+            val playCount: Long,
             val ihdrPayload: ByteArray,
             val ancillaries: List<Pair<String, ByteArray>>,
             val frames: List<FrameChunk>,
@@ -67,6 +69,8 @@ object ApngFrameReader {
         val frames = mutableListOf<FrameChunk>()
         var pendingFrame: FrameChunk? = null
         var sawFcTLBeforeIdat = false
+        var playCount = 0L
+        var roundingErrorMs = 0.0
         var canvasW = 0
         var canvasH = 0
 
@@ -83,7 +87,7 @@ object ApngFrameReader {
                     canvasW = readUInt32BE(payload, 0)
                     canvasH = readUInt32BE(payload, 4)
                 }
-                "acTL" -> Unit // total frame count — we just count fcTLs
+                "acTL" -> playCount = readUInt32BE(payload, 4).toLong() and 0xffffffffL
                 "fcTL" -> {
                     pendingFrame?.let { frames.add(it) }
                     sawFcTLBeforeIdat = true
@@ -95,7 +99,12 @@ object ApngFrameReader {
                             delayMs = run {
                                 val num = readUInt16BE(payload, 20)
                                 val den = readUInt16BE(payload, 22).let { if (it == 0) 100 else it }
-                                ((num.toLong() * 1000L) / den.toLong()).toInt().coerceAtLeast(MIN_FRAME_DELAY_MS)
+                                if (num == 0) frameDelayMs(0) else {
+                                    val exact = num * 1000.0 / den + roundingErrorMs
+                                    val rounded = kotlin.math.round(exact).toInt().coerceAtLeast(1)
+                                    roundingErrorMs = (exact - rounded).coerceIn(-0.5, 0.5)
+                                    rounded
+                                }
                             },
                             disposeOp = payload[24].toInt() and 0xFF,
                             blendOp = payload[25].toInt() and 0xFF,
@@ -114,7 +123,7 @@ object ApngFrameReader {
                 }
                 "IEND" -> {
                     pendingFrame?.let { frames.add(it) }
-                    return ParsedApng(canvasW, canvasH, ihdrPayload ?: return null, ancillaries, frames)
+                    return ParsedApng(canvasW, canvasH, playCount, ihdrPayload ?: return null, ancillaries, frames)
                 }
                 "PLTE", "tRNS", "gAMA", "cHRM", "sRGB", "iCCP", "sBIT", "bKGD", "pHYs" -> {
                     ancillaries.add(type to payload)

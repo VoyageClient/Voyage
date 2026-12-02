@@ -67,6 +67,7 @@ import org.matrix.android.sdk.internal.session.content.DefaultContentUploadState
 import org.matrix.android.sdk.internal.session.content.FailedMediaUploadRecovery
 import org.matrix.android.sdk.internal.session.content.PendingMediaUploadRegistry
 import org.matrix.android.sdk.internal.session.content.UploadContentWorkerParams
+import org.matrix.android.sdk.internal.session.content.forImageUploadPreview
 import org.matrix.android.sdk.internal.session.media.LinkPreviewPrefetcher
 import org.matrix.android.sdk.internal.session.room.send.queue.EventSenderProcessor
 import org.matrix.android.sdk.internal.task.TaskExecutor
@@ -454,7 +455,7 @@ internal class DefaultSendService @AssistedInject constructor(
         val allLocalEchoes = allRoomIds.map {
             localEchoEventFactory.createGalleryEvent(
                     roomId = it,
-                    attachments = attachments,
+                    attachments = attachments.map { attachment -> attachment.forImageUploadPreview(compressBeforeSending) },
                     rootThreadEventId = rootThreadForFactory,
                     relatesTo = effectiveRelatesTo,
                     additionalContent = additionalContent,
@@ -554,7 +555,7 @@ internal class DefaultSendService @AssistedInject constructor(
         val allLocalEchoes = allRoomIds.map {
             localEchoEventFactory.createMediaEvent(
                     roomId = it,
-                    attachment = attachment,
+                    attachment = attachment.forImageUploadPreview(compressBeforeSending),
                     rootThreadEventId = rootThreadForFactory,
                     relatesTo = effectiveRelatesTo,
                     additionalContent = additionalContent,
@@ -587,7 +588,7 @@ internal class DefaultSendService @AssistedInject constructor(
         val localEcho = localEchoEventFactory.createMediaReplaceEvent(
                 roomId = roomId,
                 targetEvent = targetEvent,
-                attachment = attachment,
+                attachment = attachment.forImageUploadPreview(compressBeforeSending),
                 captionText = captionText,
                 captionFormattedText = captionFormattedText,
                 autoMarkdown = autoMarkdown,

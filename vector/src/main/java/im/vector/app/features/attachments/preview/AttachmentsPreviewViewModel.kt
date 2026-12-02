@@ -114,7 +114,11 @@ class AttachmentsPreviewViewModel(initialState: AttachmentsPreviewViewState) :
 
     private fun handleApplyCompressionDefault(action: AttachmentsPreviewAction.ApplyCompressionDefault) = setState {
         if (compressionDefaultApplied) return@setState this
-        copy(compressionDefaultApplied = true, keepOriginalSize = if (action.compress) keepOriginalSize else allSendableOriginal())
+        copy(
+                compressionDefaultApplied = true,
+                keepOriginalSize = action.profiles.filterValues { !it.enabled }.keys,
+                compressionSettings = action.profiles.filterValues { !it.settings.isDefault }.mapValues { it.value.settings },
+        )
     }
 
     private fun AttachmentsPreviewViewState.allSendableOriginal() = attachments.filter { canSendOriginal(it) }.map { stableIdOf(it) }.toSet()
@@ -129,13 +133,7 @@ class AttachmentsPreviewViewModel(initialState: AttachmentsPreviewViewState) :
         val current = it.attachments.getOrNull(it.currentAttachmentIndex) ?: return@withState
         val key = it.stableIdOf(current)
         setState {
-            copy(
-                    compressionSettings = if (action.settings.isDefault) {
-                        compressionSettings - key
-                    } else {
-                        compressionSettings + (key to action.settings)
-                    }
-            )
+            copy(compressionSettings = compressionSettings + (key to action.settings))
         }
     }
 
@@ -204,7 +202,10 @@ class AttachmentsPreviewViewModel(initialState: AttachmentsPreviewViewState) :
                         editRecords = editRecords,
                         stableIdAliases = stableIdAliases + (action.newUri.toString() to replacedId),
                         // Chosen for the old media; a video's bitrate and size mean nothing to a still.
-                        compressionSettings = compressionSettings - replacedId,
+                        keepOriginalSize = if (action.replacementProfile?.enabled == false) keepOriginalSize + replacedId else keepOriginalSize - replacedId,
+                        compressionSettings = (compressionSettings - replacedId).let { previous ->
+                            action.replacementProfile?.let { previous + (replacedId to it.settings) } ?: previous
+                        },
                 )
             }
         }

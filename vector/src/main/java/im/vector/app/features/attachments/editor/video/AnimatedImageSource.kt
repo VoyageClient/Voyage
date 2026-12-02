@@ -108,7 +108,7 @@ class AnimatedImageSource private constructor(
             var scale = 1f
             val startedAt = SystemClock.elapsedRealtime()
             var firstFrameMs = 0L
-            val onHeader = { width: Int, height: Int, durationsMs: IntArray ->
+            val onHeader = { width: Int, height: Int, durationsMs: IntArray, _: Long ->
                 if (width <= 0 || height <= 0 || durationsMs.isEmpty()) throw IllegalStateException("Empty animation")
                 scale = previewScale(durationsMs.size, width, height)
                 var startUs = 0L

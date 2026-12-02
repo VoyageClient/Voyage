@@ -67,6 +67,9 @@ data class ImageInfo(
          * Element Web still only writes the unstable name, so keep reading it.
          */
         @Json(name = "org.matrix.msc4230.is_animated") val isAnimatedUnstable: Boolean? = null,
+
+        /** Used while a local echo still points to the source animation. */
+        @Json(name = "im.voyage.local_preview_fps") val localPreviewFps: Int? = null,
 ) {
     val isAnimated: Boolean? = isAnimatedStable ?: isAnimatedUnstable
 }

@@ -37,7 +37,7 @@ internal object JxlFrameReader {
 
     fun readFrames(file: File): List<AnimatedFrame>? = collectFrames { visitFrames(file, null, it) }
 
-    fun visitFrames(file: File, onHeader: FrameHeader?, onFrame: (AnimatedFrame, Int, Int) -> Unit): Boolean {
+    fun visitFrames(file: File, onHeader: FrameHeader?, onFrame: ((AnimatedFrame, Int, Int) -> Unit)?): Boolean {
         if (!isAvailable) return false
         val animation = try {
             open(file.readBytes())
@@ -50,8 +50,9 @@ internal object JxlFrameReader {
             if (count <= 0) return false
             val width = it.getWidth()
             val height = it.getHeight()
-            val durations = IntArray(count) { index -> it.getFrameDuration(index).coerceAtLeast(MIN_FRAME_DELAY_MS) }
-            val scale = onHeader?.invoke(width, height, durations)?.takeIf { scale -> scale < 1f }
+            val durations = IntArray(count) { index -> frameDelayMs(it.getFrameDuration(index)) }
+            val scale = onHeader?.invoke(width, height, durations, it.loopsCount.toLong() and 0xffffffffL)?.takeIf { scale -> scale < 1f }
+            if (onFrame == null) return true
             // 0 x 0 asks for the frame at its own size.
             val frameWidth = scale?.let { s -> (width * s).toInt().coerceAtLeast(1) } ?: 0
             val frameHeight = scale?.let { s -> (height * s).toInt().coerceAtLeast(1) } ?: 0

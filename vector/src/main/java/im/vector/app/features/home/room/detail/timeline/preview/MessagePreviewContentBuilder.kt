@@ -11,6 +11,7 @@ import android.os.Build
 import dagger.Lazy
 import im.vector.app.core.di.ActiveSessionHolder
 import im.vector.app.core.extensions.getVectorLastMessageContent
+import im.vector.app.core.files.allowsLocalMediaUrl
 import im.vector.app.core.resources.StringProvider
 import im.vector.app.core.utils.DimensionConverter
 import im.vector.app.features.home.room.detail.timeline.factory.PollItemViewStateFactory
@@ -71,7 +72,9 @@ import org.matrix.android.sdk.api.session.room.model.message.MessageWithAttachme
 import org.matrix.android.sdk.api.session.room.model.message.galleryCaption
 import org.matrix.android.sdk.api.session.room.model.message.getCaption
 import org.matrix.android.sdk.api.session.room.model.message.getFileName
+import org.matrix.android.sdk.api.session.room.model.message.getFileUrl
 import org.matrix.android.sdk.api.session.room.model.message.getFormattedCaption
+import org.matrix.android.sdk.api.session.room.model.message.getThumbnailUrl
 import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
 import org.matrix.android.sdk.api.session.room.timeline.hasBeenEdited
 import org.matrix.android.sdk.api.session.room.timeline.isReply
@@ -312,7 +315,12 @@ class MessagePreviewContentBuilder @Inject constructor(
     private fun buildMedia(event: TimelineEvent, content: MessageContent, options: Options): Media? {
         if (content is MessageGalleryContent) {
             return Media.Gallery(
-                    content.toGalleryTiles(event.eventId, event.timelineStableId(), options.galleryMaxWidth, options.galleryMaxHeight),
+                    content.toGalleryTiles(event.eventId, event.timelineStableId(), options.galleryMaxWidth, options.galleryMaxHeight,
+                            allowNonMxcUrls = event.root.sendState.allowsLocalMediaUrl(
+                                    *content.galleryItems()
+                                            .flatMap { listOf(it.getFileUrl(), (it as? MessageVideoContent)?.videoInfo?.getThumbnailUrl()) }
+                                            .toTypedArray()
+                            )),
                     options.galleryMaxWidth,
             ).takeIf { it.tiles.isNotEmpty() }
         }

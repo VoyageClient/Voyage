@@ -78,6 +78,7 @@ object AnimatedWebpEncoder {
             private val height: Int,
             private val quality: Int,
             reversed: Boolean = false,
+            loopCount: Int = 0,
     ) : Closeable {
         private val output = FileOutputStream(file)
         private val spoolFile = if (reversed) File(file.path + ".frames") else null
@@ -90,7 +91,7 @@ object AnimatedWebpEncoder {
             writeUInt32LE(output, 0)
             output.write(ASCII_WEBP)
             writeVP8XChunk(output, width, height, animated = true, hasAlpha = true)
-            writeAnimChunk(output, 0, 0)
+            writeAnimChunk(output, 0, loopCount)
         }
 
         fun append(frames: List<AnimatedFrame>): Boolean {
@@ -108,6 +109,28 @@ object AnimatedWebpEncoder {
                 }
             }
             frameCount += encoded.size
+            return true
+        }
+
+        fun appendWithinBudget(frame: AnimatedFrame, totalBytes: Long): Boolean {
+            check(spool == null)
+            val available = totalBytes - output.channel.position() - 24
+            var low = 0
+            var high = 100
+            var best: FrameEncoded? = null
+            while (low <= high) {
+                val q = (low + high) / 2
+                val candidate = encodeFrame(frame, q) ?: return false
+                if (candidate.imagePayload.size <= available) {
+                    best = candidate
+                    low = q + 1
+                } else {
+                    high = q - 1
+                    if (q == 0 && best == null) best = candidate
+                }
+            }
+            writeAnmfChunk(output, best ?: return false)
+            frameCount++
             return true
         }
 
@@ -218,6 +241,7 @@ object AnimatedWebpEncoder {
     }
 
     private fun writeAnimChunk(out: OutputStream, backgroundBgra: Int, loopCount: Int) {
+        require(loopCount in 0..65535)
         out.write(ASCII_ANIM)
         writeUInt32LE(out, 6)
         // Background color BGRA (little endian as 4 bytes).

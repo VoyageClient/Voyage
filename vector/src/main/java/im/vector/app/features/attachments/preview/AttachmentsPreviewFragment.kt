@@ -7,7 +7,10 @@
 
 package im.vector.app.features.attachments.preview
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
+import android.animation.ValueAnimator
 import android.app.Activity.RESULT_CANCELED
 import android.app.Activity.RESULT_OK
 import android.content.Intent
@@ -36,13 +39,16 @@ import android.view.MenuItem
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewTreeObserver
+import android.view.animation.DecelerateInterpolator
 import android.view.animation.LinearInterpolator
 import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.result.ActivityResult
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.view.ContextThemeWrapper
 import androidx.appcompat.widget.PopupMenu
+import androidx.core.graphics.ColorUtils
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.isVisible
@@ -93,9 +99,15 @@ import im.vector.app.features.settings.VectorPreferences
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.animatedimage.AnimatedImageFormat
 import im.vector.lib.core.utils.text.neutralizeDirectionOverridesInput
+import im.vector.lib.mediatranscode.MediaSourceInfo
+import im.vector.lib.mediatranscode.VideoEditExporter
 import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -104,6 +116,7 @@ import kotlinx.parcelize.Parcelize
 import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.extensions.orFalse
 import org.matrix.android.sdk.api.session.content.ContentAttachmentData
+import org.matrix.android.sdk.api.session.content.VideoUploadBitrate
 import org.matrix.android.sdk.api.session.content.queryUriAndroid
 import org.matrix.android.sdk.api.util.MimeTypes
 import org.matrix.android.sdk.api.util.MimeTypes.isMimeTypeVideo
@@ -111,6 +124,7 @@ import timber.log.Timber
 import javax.inject.Inject
 import kotlin.math.ceil
 import kotlin.math.roundToInt
+import kotlin.math.roundToLong
 
 @Parcelize
 data class AttachmentsPreviewArgs(
@@ -143,11 +157,15 @@ class AttachmentsPreviewFragment :
     /** True while the checkbox is being set from state, so its listener knows it was not a tap. */
     private var bindingKeepOriginalSize = false
 
-    /** Keyed by [estimateKey]; a null value is an estimate that could not be made. */
-    private val sizeEstimates = mutableMapOf<String, Long?>()
-    private val estimatesInFlight = mutableSetOf<String>()
+    private data class CompressionControls(val media: CompressionMedia, val showQuality: Boolean = true, val source: CompressionSource? = null)
+    private val controlProbes = mutableMapOf<ContentAttachmentData, Deferred<CompressionControls>>()
+    private var openingCompressionSheet: Job? = null
+
+    private val sizeEstimates = mutableMapOf<ContentAttachmentData, Long?>()
+    private val estimatesInFlight = mutableSetOf<ContentAttachmentData>()
     private val estimateLock = Mutex()
-    private var displayedEstimateKey: String? = null
+    private var displayedEstimateKey: ContentAttachmentData? = null
+    private val estimateDensity = mutableMapOf<String, Double>()
     private val sizeLineColor by lazy {
         ThemeUtils.getColorFromContextTheme(requireContext(), im.vector.lib.ui.styles.R.attr.vctr_notice_secondary)
     }
@@ -172,6 +190,11 @@ class AttachmentsPreviewFragment :
 
     private var scrubbingVideo = false
     private var seekBarAnimator: ObjectAnimator? = null
+    private var videoControlsAnimator: ValueAnimator? = null
+    private var videoControlsShown = false
+
+    // Off until the user leaves the attachment the previewer opened on; growing the bar there is redundant.
+    private var animateVideoControls = false
     private var bigListSnapListener: SnapOnScrollListener? = null
 
     override fun getBinding(inflater: LayoutInflater, container: ViewGroup?): FragmentAttachmentsPreviewBinding {
@@ -185,6 +208,8 @@ class AttachmentsPreviewFragment :
         applyOrientationSizing()
         views.appBarLayout.flattenAsScrim(TOP_BAR_DIM)
         setupRecyclerViews()
+        // The screen runs the black theme; its menus match the media viewer's, which use the app theme.
+        views.attachmentPreviewerToolbar.popupTheme = ThemeUtils.getApplicationThemeRes(requireContext())
         setupToolbar(views.attachmentPreviewerToolbar)
         // Touches nothing else claimed (toolbar gaps, dead space above/below the page) still drive
         // an audio page's waveform, so play/pause and scrubbing work from anywhere on the screen.
@@ -193,7 +218,7 @@ class AttachmentsPreviewFragment :
         views.attachmentPreviewerSendButton.debouncedClicks {
             setResultAndFinish()
         }
-        viewModel.handle(AttachmentsPreviewAction.ApplyCompressionDefault(vectorPreferences.compressMediaByDefault()))
+        applyCompressionProfiles()
         // A gallery event has one body, so its items cannot caption themselves separately.
         viewModel.handle(AttachmentsPreviewAction.SetSharesOneCaption(
                 vectorPreferences.sendMediaGalleries() && fragmentArgs.attachments.size >= 2
@@ -212,6 +237,29 @@ class AttachmentsPreviewFragment :
         ImageViewCompat.setImageTintList(views.attachmentPreviewerSendButton, ColorStateList.valueOf(onFill))
         setupCompressToggle(accent)
         setupVideoControls(accent)
+    }
+
+    private fun ContentAttachmentData.supportsUploadCompression() = type != ContentAttachmentData.Type.VIDEO || VideoEditExporter.isSupported()
+
+    private fun applyCompressionProfiles() = withState(viewModel) { state ->
+        if (state.compressionDefaultApplied) return@withState
+        val profiles = CompressionMedia.values().associateWith { vectorPreferences.compressionProfile(it) }
+        val context = requireContext().applicationContext
+        viewLifecycleOwner.lifecycleScope.launch {
+            val selected = withContext(Dispatchers.IO) {
+                state.attachments.filter { state.canSendOriginal(it) }.associate { attachment ->
+                    val media = when {
+                        attachment.type == ContentAttachmentData.Type.VIDEO -> CompressionMedia.VIDEO
+                        profiles[CompressionMedia.PHOTO] != profiles[CompressionMedia.ANIMATION] &&
+                                attachment.animatedImageFormat(context) != null -> CompressionMedia.ANIMATION
+                        else -> CompressionMedia.PHOTO
+                    }
+                    val profile = if (attachment.supportsUploadCompression()) profiles.getValue(media) else CompressionProfile(false, CompressionSettings())
+                    state.stableIdOf(attachment) to profile
+                }
+            }
+            viewModel.handle(AttachmentsPreviewAction.ApplyCompressionDefault(selected))
+        }
     }
 
     private fun setupCompressToggle(accent: Int) {
@@ -308,9 +356,59 @@ class AttachmentsPreviewFragment :
      */
     private fun refreshVideoControlsVisibility() {
         val bar = views.attachmentPreviewerVideoControls
-        bar.post {
-            if (!isAdded) return@post
-            bar.isVisible = videoControls != null
+        bar.removeCallbacks(applyVideoControlsVisibility)
+        // Swiping between two videos releases one before the next binds; a short wait keeps the bar from dipping.
+        if (videoControls == null) bar.postDelayed(applyVideoControlsVisibility, VIDEO_CONTROLS_HIDE_DELAY_MS) else bar.post(applyVideoControlsVisibility)
+    }
+
+    private val applyVideoControlsVisibility = Runnable {
+        if (view == null) return@Runnable
+        val bar = views.attachmentPreviewerVideoControls
+        val show = videoControls != null
+        if (show == videoControlsShown) return@Runnable
+        videoControlsShown = show
+        videoControlsAnimator?.cancel()
+        if (!animateVideoControls) {
+            bar.isVisible = show
+            bar.alpha = 1f
+            bar.layoutParams = bar.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+            return@Runnable
+        }
+        // Grows and fades rather than popping, so the thumbnails above it slide instead of jumping.
+        val parent = bar.parent as View
+        bar.measure(
+                View.MeasureSpec.makeMeasureSpec(parent.width - parent.paddingLeft - parent.paddingRight, View.MeasureSpec.EXACTLY),
+                View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED)
+        )
+        val fullHeight = bar.measuredHeight
+        val fromHeight = if (bar.isVisible) bar.height else 0
+        val fromAlpha = if (bar.isVisible) bar.alpha else 0f
+        val toHeight = if (show) fullHeight else 0
+        val toAlpha = if (show) 1f else 0f
+        bar.isVisible = true
+        bar.layoutParams = bar.layoutParams.apply { height = fromHeight }
+        bar.alpha = fromAlpha
+        videoControlsAnimator = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = VIDEO_CONTROLS_ANIMATION_MS
+            interpolator = DecelerateInterpolator()
+            addUpdateListener {
+                val fraction = it.animatedValue as Float
+                bar.layoutParams = bar.layoutParams.apply { height = (fromHeight + (toHeight - fromHeight) * fraction).roundToInt() }
+                bar.alpha = fromAlpha + (toAlpha - fromAlpha) * fraction
+            }
+            addListener(object : AnimatorListenerAdapter() {
+                private var cancelled = false
+                override fun onAnimationCancel(animation: Animator) {
+                    cancelled = true
+                }
+
+                override fun onAnimationEnd(animation: Animator) {
+                    if (cancelled) return
+                    bar.isVisible = show
+                    bar.layoutParams = bar.layoutParams.apply { height = ViewGroup.LayoutParams.WRAP_CONTENT }
+                }
+            })
+            start()
         }
     }
 
@@ -373,6 +471,11 @@ class AttachmentsPreviewFragment :
                                 editRecord = pendingEditOriginal
                                         ?.takeUnless { output.isCapturedFrame || output.isExtractedAudio || output.isConvertedToAnimation }
                                         ?.let { EditRecord(it, output.edits) },
+                                replacementProfile = when {
+                                    output.isCapturedFrame -> vectorPreferences.compressionProfile(CompressionMedia.PHOTO)
+                                    output.isConvertedToAnimation -> vectorPreferences.compressionProfile(CompressionMedia.ANIMATION)
+                                    else -> null
+                                },
                                 replacementType = when {
                                     output.isCapturedFrame || output.isConvertedToAnimation -> ContentAttachmentData.Type.IMAGE
                                     output.isExtractedAudio -> ContentAttachmentData.Type.AUDIO
@@ -495,9 +598,8 @@ class AttachmentsPreviewFragment :
                 icon?.mutate()?.alpha = if (isEnabled) 255 else 80
             }
             menu.findItem(R.id.attachmentsPreviewCompressionAction).apply {
-                isVisible = isSvg || current?.isCompressible().orFalse()
-                // An original goes out untouched, so there is nothing to tune.
-                isEnabled = (!isSvg || rasterizing) && current?.let { state.isSentOriginal(it) } != true
+                isVisible = isSvg || current?.let { it.isCompressible() && it.supportsUploadCompression() } == true
+                isEnabled = !isSvg || rasterizing
                 setTitle(if (isSvg) CommonStrings.attachment_rasterization_title else CommonStrings.attachment_compression_title)
                 icon?.mutate()?.alpha = if (isEnabled) 255 else 80
             }
@@ -525,15 +627,89 @@ class AttachmentsPreviewFragment :
         return animatedFormats[key]
     }
 
-    /**
-     * Compression belongs to the preview rather than an editor: it is about the upload, not the
-     * picture, and the SDK's own compressors act on it at send time.
-     */
+    private fun mediaOf(current: ContentAttachmentData, isSvg: Boolean) = when {
+        current.type == ContentAttachmentData.Type.VIDEO -> CompressionMedia.VIDEO
+        !isSvg && animatedFormatOf(current) != null -> CompressionMedia.ANIMATION
+        else -> CompressionMedia.PHOTO
+    }
+
+    private fun compressionControls(current: ContentAttachmentData, settings: CompressionSettings, isSvg: Boolean): Deferred<CompressionControls> {
+        val animation = if (isSvg) null else animatedFormatOf(current)
+        val media = mediaOf(current, isSvg)
+        val key = if (media == CompressionMedia.PHOTO) {
+            current.copy(compressionWidth = settings.width, compressionHeight = settings.height, compressionShortSide = settings.shortSide)
+        } else current
+        return controlProbes.getOrPut(key) {
+            val context = requireContext().applicationContext
+            val files = activeSessionHolder.getSafeActiveSession()?.fileService()
+            viewLifecycleOwner.lifecycleScope.async {
+                when {
+                    isSvg -> CompressionControls(media)
+                    // Not under estimateLock: the sheet would wait for a whole size estimate to finish.
+                    media == CompressionMedia.PHOTO -> CompressionControls(media, showQuality = files?.canAdjustPhotoQuality(key) == true)
+                    else -> withContext(Dispatchers.IO) {
+                        when {
+                            animation != null -> current.animationRates(context, animation)?.let {
+                                CompressionControls(media, source = CompressionSource(
+                                        width = current.displayWidth?.toInt() ?: 0,
+                                        height = current.displayHeight?.toInt() ?: 0,
+                                        fps = it.fps,
+                                        bitrate = it.bitrate.takeIf { rate -> rate > 0 },
+                                        durationUs = it.durationMs * 1000,
+                                ))
+                            }
+                            VideoEditExporter.isSupported() -> MediaSourceInfo.probe(context, current.queryUriAndroid, measureVideoBitrate = true)?.let {
+                                CompressionControls(media, source = CompressionSource(
+                                        width = it.displayWidth,
+                                        height = it.displayHeight,
+                                        fps = it.frameRate,
+                                        bitrate = it.videoBitrate ?: it.bitrate.takeIf { rate -> rate > 0 },
+                                        durationUs = it.durationUs,
+                                        audioBitrate = if (it.audioMime != null) it.audioBitrate ?: VideoUploadBitrate.ESTIMATED_AUDIO_BITRATE else 0,
+                                ))
+                            }
+                            else -> null
+                        } ?: CompressionControls(media)
+                    }
+                }
+            }
+        }
+    }
+
     private fun showCompressionSheet() = withState(viewModel) { state ->
         val current = state.attachments.getOrNull(state.currentAttachmentIndex) ?: return@withState
         val isSvg = state.isSvg(current)
         if (isSvg && !state.rasterize.contains(state.stableIdOf(current))) return@withState
-        if (state.isSentOriginal(current)) return@withState
+        openingCompressionSheet?.cancel()
+        val settings = state.compressionSettings[state.stableIdOf(current)] ?: CompressionSettings()
+        val probe = compressionControls(current, settings, isSvg)
+        openingCompressionSheet = viewLifecycleOwner.lifecycleScope.launch {
+            var waiting: AlertDialog? = null
+            val showWaiting = launch {
+                delay(COMPRESSION_PROBE_NOTICE_MS)
+                waiting = showLoadingDialog()
+            }
+            val controls = try {
+                probe.await()
+            } finally {
+                showWaiting.cancel()
+                waiting?.dismiss()
+            }
+            withState(viewModel) { latest ->
+                if (latest.attachments.getOrNull(latest.currentAttachmentIndex) == current &&
+                        (!isSvg || latest.stableIdOf(current) in latest.rasterize)) {
+                    displayCompressionSheet(latest, current, isSvg, controls)
+                }
+            }
+        }
+    }
+
+    private fun displayCompressionSheet(
+            state: AttachmentsPreviewViewState,
+            current: ContentAttachmentData,
+            isSvg: Boolean,
+            controls: CompressionControls,
+    ) {
         // This screen's own theme has no accent variant, so ?colorAccent inside it is always the
         // default green. Hosting the sheet in the configured application theme fixes every widget
         // at once — seek bar, buttons, the text cursor and its selection handles — rather than
@@ -548,17 +724,38 @@ class AttachmentsPreviewFragment :
         val sourceHeight = current.displayHeight?.toInt() ?: 0
         val recommended = CompressionSettings.recommendedRasterization(sourceWidth, sourceHeight)
         val aspect = if (sourceWidth > 0 && sourceHeight > 0) sourceWidth.toFloat() / sourceHeight else 1f
-        // Seeded with the source size so the model always holds what the boxes show: tracking only
-        // the box the user typed in left the other null, and a half-specified size does nothing.
-        var settings = state.compressionSettings[state.stableIdOf(current)]
-                ?: if (isSvg) recommended else CompressionSettings(width = sourceWidth.takeIf { it > 0 }, height = sourceHeight.takeIf { it > 0 })
+        val media = controls.media
+        val defaults = if (isSvg) recommended else vectorPreferences.compressionProfile(media).settings
+        var settings = state.compressionSettings[state.stableIdOf(current)] ?: defaults
+        val id = state.stableIdOf(current)
 
         // Writing the linked dimension back into its field would otherwise re-enter this watcher.
         var updating = false
+        var estimateJob: Job? = null
+        lateinit var sheetControls: CompressionSheetControls
+        fun showQuality(visible: Boolean) = sheetControls.showQuality(visible)
+        var photoProbe: Job? = null
+        var lastSize = Triple(settings.width, settings.height, settings.shortSide)
+        fun updatePhotoControls() {
+            if (media != CompressionMedia.PHOTO || isSvg) return
+            val size = Triple(settings.width, settings.height, settings.shortSide)
+            if (size == lastSize) return
+            lastSize = size
+            photoProbe?.cancel()
+            val chosen = settings
+            photoProbe = viewLifecycleOwner.lifecycleScope.launch {
+                delay(150)
+                showQuality(compressionControls(current, chosen, false).await().showQuality)
+            }
+        }
+
         fun render(fields: Boolean) {
             updating = true
-            binding.compressionQualityValue.text = getString(CommonStrings.attachment_compression_percent, settings.quality)
-            binding.compressionQualitySeekBar.progress = settings.quality
+            updatePhotoControls()
+            val editable = !sheetControls.original
+            binding.compressionWidth.isEnabled = editable
+            binding.compressionHeight.isEnabled = editable
+            binding.compressionLinkToggle.isEnabled = editable
             binding.compressionLinkToggle.setImageDrawable(AppCompatResources.getDrawable(
                     themedContext, if (settings.linked) R.drawable.ic_aspect_linked else R.drawable.ic_aspect_unlinked
             ))
@@ -575,36 +772,135 @@ class AttachmentsPreviewFragment :
                     ColorStateList.valueOf(ThemeUtils.getColorFromContextTheme(themedContext, toggleAttribute))
             )
             if (fields) {
-                // Prefilled with the source size, so it is edited from rather than typed from scratch.
-                binding.compressionWidth.setText((settings.width ?: sourceWidth).takeIf { it > 0 }?.toString().orEmpty())
-                binding.compressionHeight.setText((settings.height ?: sourceHeight).takeIf { it > 0 }?.toString().orEmpty())
+                val limit = settings.shortSide ?: media.defaultShortSide
+                val scale = minOf(1.0, limit.toDouble() / minOf(sourceWidth, sourceHeight).coerceAtLeast(1))
+                binding.compressionWidth.hint = (sourceWidth * scale).roundToInt().takeIf { it > 0 }?.toString()
+                        ?: getString(CommonStrings.attachment_compression_width)
+                binding.compressionHeight.hint = (sourceHeight * scale).roundToInt().takeIf { it > 0 }?.toString()
+                        ?: getString(CommonStrings.attachment_compression_height)
+                binding.compressionWidth.setText(settings.width?.toString().orEmpty())
+                binding.compressionHeight.setText(settings.height?.toString().orEmpty())
             }
             updating = false
         }
 
-        binding.compressionSourceLabel.isVisible = isSvg || (sourceWidth > 0 && sourceHeight > 0)
         binding.compressionTitle.setText(if (isSvg) CommonStrings.attachment_rasterization_title else CommonStrings.attachment_compression_title)
-        binding.compressionSourceLabel.text = if (isSvg) {
-            getString(CommonStrings.attachment_rasterization_recommended, recommended.width, recommended.height)
-        } else {
-            getString(CommonStrings.attachment_compression_source, sourceWidth, sourceHeight)
+        if (isSvg) {
+            binding.compressionSourceLabel.text = getString(CommonStrings.attachment_rasterization_recommended, recommended.width, recommended.height)
         }
-        render(fields = true)
+        fun previewFrameRate() {
+            if (media == CompressionMedia.PHOTO) return
+            attachmentBigPreviewController.editingFrameRate = id to settings.frameRate.takeUnless { sheetControls.original }
+            withState(viewModel) { attachmentBigPreviewController.setData(it) }
+        }
 
-        binding.compressionQualitySeekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar, progress: Int, fromUser: Boolean) {
-                settings = settings.copy(quality = progress)
-                binding.compressionQualityValue.text = getString(CommonStrings.attachment_compression_percent, progress)
+        val pendingColor = ThemeUtils.getColorFromContextTheme(themedContext, im.vector.lib.ui.styles.R.attr.vctr_content_tertiary)
+        fun updateEstimate() {
+            estimateJob?.cancel()
+            binding.compressionEstimate.isVisible = !isSvg
+            if (isSvg) return
+            val originalBytes = current.size.takeIf { it > 0 }
+            val originalSize = originalBytes?.let { TextUtils.formatFileSize(themedContext, it, true) }
+
+            // The estimate fades while it is still being measured.
+            fun show(parts: List<String>, bytes: Long?, pending: Boolean = false) {
+                val estimate = bytes?.let {
+                    val size = getString(CommonStrings.attachment_estimated_size, TextUtils.formatFileSize(themedContext, it, true))
+                    val saved = originalBytes?.let { original -> ((original - it) * 100 / original).toInt() }?.takeIf { percent -> percent > 0 }
+                    saved?.let { percent -> getString(CommonStrings.compression_size_saving, size, percent) } ?: size
+                }
+                binding.compressionEstimate.isVisible = estimate != null || originalSize != null
+                binding.compressionEstimate.text = when {
+                    estimate == null -> originalSize
+                    originalSize == null -> estimate
+                    else -> SpannableStringBuilder(getString(CommonStrings.compression_change, originalSize, estimate)).apply {
+                        val start = lastIndexOf(estimate)
+                        if (pending && start >= 0) setSpan(ForegroundColorSpan(pendingColor), start, start + estimate.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                    }
+                }
+                binding.compressionSourceLabel.text = parts.joinToString(" • ")
+                binding.compressionSourceLabel.isVisible = parts.isNotEmpty()
             }
+            if (sheetControls.original) {
+                val source = controls.source
+                show(listOfNotNull(
+                        getString(CommonStrings.compression_dimensions, sourceWidth, sourceHeight).takeIf { sourceWidth > 0 && sourceHeight > 0 },
+                        source?.fps?.takeIf { media != CompressionMedia.PHOTO && it > 0 }?.let { formatFrameRate(themedContext, it) },
+                        source?.bitrate?.takeIf { media != CompressionMedia.PHOTO && it > 0 }?.let { formatBitrate(themedContext, it) },
+                ), null)
+                return
+            }
+            val parts = mutableListOf<String>()
+            val (width, height) = outputSizeOf(current, settings.width, settings.height, settings.shortSide, media)
+            if (width > 0 && height > 0) parts += getString(CommonStrings.compression_dimensions, width, height)
+            if (media != CompressionMedia.PHOTO) {
+                sheetControls.effectiveFrameRate()?.let { parts += formatFrameRate(themedContext, it) }
+                sheetControls.effectiveBitrate()?.let { parts += formatBitrate(themedContext, it) }
+            }
+            val direct = sheetControls.estimatedBytes()
+            if (direct != null) {
+                show(parts, current.size.takeIf { it > 0 }?.let { minOf(it, direct) } ?: direct)
+                return
+            }
+            // Photos and quality-driven animations are only known by really compressing them.
+            val outgoing = state.copy(
+                    compressionSettings = state.compressionSettings + (id to settings),
+                    keepOriginalSize = state.keepOriginalSize - id,
+            ).outgoingOf(state.previewOf(current), false)
+            if (sizeEstimates.containsKey(outgoing)) {
+                show(parts, sizeEstimates[outgoing])
+                return
+            }
+            val files = activeSessionHolder.getSafeActiveSession()?.fileService()
+            show(parts, provisionalUploadSize(current, id, outgoing, media), pending = files != null)
+            files ?: return
+            estimateJob = viewLifecycleOwner.lifecycleScope.launch {
+                delay(400)
+                val bytes = estimateLock.withLock {
+                    try {
+                        files.estimateUploadSize(outgoing)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (failure: Throwable) {
+                        Timber.w(failure, "Upload size estimate failed")
+                        null
+                    }
+                }
+                sizeEstimates[outgoing] = bytes
+                recordEstimate(current, id, outgoing, media, bytes)
+                show(parts, bytes)
+            }
+        }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar) = Unit
-            override fun onStopTrackingTouch(seekBar: SeekBar) = Unit
-        })
+        fun applySettings(value: CompressionSettings) {
+            settings = value
+            sheetControls.update(value)
+            updatePhotoControls()
+            updateEstimate()
+        }
+
+        sheetControls = CompressionSheetControls(
+                binding,
+                media,
+                controls.source,
+                showPresets = !isSvg,
+                allowOriginal = state.canSendOriginal(current),
+        ) { fromPreset ->
+            settings = sheetControls.settings
+            if (fromPreset) render(fields = true) else updatePhotoControls()
+            previewFrameRate()
+            updateEstimate()
+        }
+        sheetControls.bind(settings, original = state.isSentOriginal(current))
+        settings = sheetControls.settings
+        showQuality(controls.showQuality)
+        render(fields = true)
+        updateEstimate()
 
         binding.compressionWidth.doAfterTextChanged {
             if (updating) return@doAfterTextChanged
             val value = it?.toString()?.toIntOrNull()?.takeIf { typed -> typed > 0 } ?: return@doAfterTextChanged
-            settings = settings.withWidth(value, aspect)
+            applySettings(settings.withWidth(value, aspect))
             if (settings.linked) {
                 updating = true
                 binding.compressionHeight.setText(settings.height?.toString().orEmpty())
@@ -614,7 +910,7 @@ class AttachmentsPreviewFragment :
         binding.compressionHeight.doAfterTextChanged {
             if (updating) return@doAfterTextChanged
             val value = it?.toString()?.toIntOrNull()?.takeIf { typed -> typed > 0 } ?: return@doAfterTextChanged
-            settings = settings.withHeight(value, aspect)
+            applySettings(settings.withHeight(value, aspect))
             if (settings.linked) {
                 updating = true
                 binding.compressionWidth.setText(settings.width?.toString().orEmpty())
@@ -623,22 +919,49 @@ class AttachmentsPreviewFragment :
         }
 
         binding.compressionLinkToggle.setOnClickListener {
-            settings = settings.copy(linked = !settings.linked)
+            var next = settings
+            if (next.linked && next.width == null && sourceWidth > 0 && sourceHeight > 0) {
+                next = next.copy(width = binding.compressionWidth.hint.toString().toIntOrNull(),
+                        height = binding.compressionHeight.hint.toString().toIntOrNull())
+            }
+            next = next.copy(linked = !next.linked)
             // Re-linking pulls the height back onto the source's shape straight away.
-            settings.width?.takeIf { settings.linked }?.let { settings = settings.withWidth(it, aspect) }
-            render(fields = settings.linked)
-        }
-        binding.compressionReset.setOnClickListener {
-            settings = if (isSvg) recommended else CompressionSettings(
-                    width = sourceWidth.takeIf { it > 0 },
-                    height = sourceHeight.takeIf { it > 0 }
-            )
+            next.width?.takeIf { next.linked }?.let { next = next.withWidth(it, aspect) }
+            applySettings(next)
             render(fields = true)
         }
-        binding.compressionDone.setOnClickListener { dialog.dismiss() }
+        binding.compressionReset.setOnClickListener {
+            sheetControls.bind(defaults, original = false)
+            settings = sheetControls.settings
+            previewFrameRate()
+            render(fields = true)
+            updateEstimate()
+        }
+        binding.compressionDone.setOnClickListener {
+            if (sheetControls.original) {
+                viewModel.handle(AttachmentsPreviewAction.SetKeepOriginalSize(true))
+                dialog.dismiss()
+                return@setOnClickListener
+            }
+            val fields = listOf(binding.compressionWidth, binding.compressionHeight)
+            if (!isSvg && fields.all { it.text.isEmpty() }) {
+                settings = settings.copy(width = null, height = null)
+            } else {
+                val invalid = fields.firstOrNull { (it.text.toString().toIntOrNull() ?: 0) <= 0 }
+                if (invalid != null) {
+                    invalid.error = getString(CommonStrings.compression_positive_size)
+                    return@setOnClickListener
+                }
+            }
+            viewModel.handle(AttachmentsPreviewAction.SetCompression(settings))
+            if (state.isSentOriginal(current)) viewModel.handle(AttachmentsPreviewAction.SetKeepOriginalSize(false))
+            dialog.dismiss()
+        }
         dialog.setOnDismissListener {
-            val chosen = if (isSvg) settings else settings.withoutRedundantSize(sourceWidth, sourceHeight)
-            viewModel.handle(AttachmentsPreviewAction.SetCompression(chosen))
+            photoProbe?.cancel()
+            estimateJob?.cancel()
+            attachmentBigPreviewController.editingFrameRate = null
+            if (view != null) withState(viewModel) { attachmentBigPreviewController.setData(it) }
         }
         dialog.show()
     }
@@ -651,11 +974,14 @@ class AttachmentsPreviewFragment :
     }
 
     override fun onPause() {
+        openingCompressionSheet?.cancel()
         super.onPause()
         attachmentBigPreviewController.playbackAllowed = false
     }
 
     override fun onDestroyView() {
+        controlProbes.clear()
+        attachmentBigPreviewController.editingFrameRate = null
         EditorPreviewHandoff.cancel(editorHandoffToken)
         editorHandoffToken = null
         keyboardLayoutListener?.let { listener ->
@@ -677,11 +1003,17 @@ class AttachmentsPreviewFragment :
         attachmentBigPreviewController.playbackListener = null
         attachmentBigPreviewController.previewReadyListener = null
         videoControls = null
+        views.attachmentPreviewerVideoControls.removeCallbacks(applyVideoControlsVisibility)
+        videoControlsAnimator?.cancel()
+        videoControlsAnimator = null
+        videoControlsShown = false
         bigListSnapListener = null
         super.onDestroyView()
     }
 
     override fun invalidate() = withState(viewModel) { state ->
+        views.root.visibility = if (state.compressionDefaultApplied) View.VISIBLE else View.INVISIBLE
+        if (!state.compressionDefaultApplied) return@withState
         invalidateOptionsMenu()
         if (state.attachments.isEmpty()) {
             requireActivity().setResult(RESULT_CANCELED)
@@ -692,6 +1024,7 @@ class AttachmentsPreviewFragment :
             // Scrolling on every state emission would yank the pager out from under an in-progress
             // swipe, now that playback changes also re-emit state.
             if (state.currentAttachmentIndex != lastScrolledIndex) {
+                if (lastScrolledIndex != -1) animateVideoControls = true
                 lastScrolledIndex = state.currentAttachmentIndex
                 views.attachmentPreviewerBigList.scrollToPosition(state.currentAttachmentIndex)
                 bigListSnapListener?.onScrolledProgrammatically(state.currentAttachmentIndex)
@@ -744,33 +1077,36 @@ class AttachmentsPreviewFragment :
         val toggle = views.attachmentPreviewerCompressToggle
         val preview = state.previewOf(current)
         val rasterizing = preview.getSafeMimeType() == MimeTypes.Svg && state.rasterize.contains(state.stableIdOf(current))
-        val choosable = state.canSendOriginal(current)
+        val choosable = state.canSendOriginal(current) && current.supportsUploadCompression()
         val original = if (choosable) state.isSentOriginal(current) else !rasterizing
         val outgoing = state.outgoingOf(preview, rasterizing)
+        var pending = false
         val sizeLine = if (original) {
             displayedEstimateKey = null
             outgoing.size.takeIf { it > 0 }?.let { TextUtils.formatFileSize(requireContext(), it, true) }
         } else {
-            val key = estimateKey(outgoing)
-            displayedEstimateKey = key
-            when {
-                sizeEstimates.containsKey(key) -> sizeEstimates[key]?.let {
-                    getString(CommonStrings.attachment_estimated_size, TextUtils.formatFileSize(requireContext(), it, true))
-                }
+            val isSvg = state.isSvg(current)
+            compressionControls(current, state.compressionSettings[state.stableIdOf(current)] ?: CompressionSettings(), isSvg)
+            displayedEstimateKey = outgoing
+            val bytes = when {
+                sizeEstimates.containsKey(outgoing) -> sizeEstimates[outgoing]
                 rasterizing -> null
                 else -> {
-                    startEstimate(key, outgoing)
-                    "…"
+                    startEstimate(current, state.stableIdOf(current), outgoing, mediaOf(current, isSvg))
+                    pending = true
+                    provisionalUploadSize(current, state.stableIdOf(current), outgoing, mediaOf(current, isSvg))
                 }
             }
+            bytes?.let { getString(CommonStrings.attachment_estimated_size, TextUtils.formatFileSize(requireContext(), it, true)) }
         }
         toggle.text = SpannableStringBuilder(getString(CommonStrings.attachment_compress)).apply {
             if (sizeLine == null) return@apply
             append('\n')
             val start = length
             append(sizeLine)
+            val color = if (pending) ColorUtils.setAlphaComponent(sizeLineColor, Color.alpha(sizeLineColor) / 2) else sizeLineColor
             setSpan(RelativeSizeSpan(SIZE_LINE_SCALE), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-            setSpan(ForegroundColorSpan(sizeLineColor), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            setSpan(ForegroundColorSpan(color), start, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
         }
         toggle.isEnabled = choosable
         toggle.alpha = if (choosable) 1f else DISABLED_TOGGLE_ALPHA
@@ -780,23 +1116,19 @@ class AttachmentsPreviewFragment :
         bindingKeepOriginalSize = false
     }
 
-    private fun estimateKey(outgoing: ContentAttachmentData) = with(outgoing) {
-        "$queryUri|$size|$keepOriginalSize|$compressionQuality|${compressionWidth}x$compressionHeight"
-    }
-
     /** Images are estimated by really compressing them, so one at a time, and only while still on show. */
-    private fun startEstimate(key: String, outgoing: ContentAttachmentData) {
-        if (!estimatesInFlight.add(key)) return
+    private fun startEstimate(current: ContentAttachmentData, id: String, outgoing: ContentAttachmentData, media: CompressionMedia) {
+        if (!estimatesInFlight.add(outgoing)) return
         val fileService = activeSessionHolder.getSafeActiveSession()?.fileService()
         if (fileService == null) {
-            estimatesInFlight.remove(key)
+            estimatesInFlight.remove(outgoing)
             return
         }
         viewLifecycleOwner.lifecycleScope.launch {
             try {
                 val bytes = estimateLock.withLock {
                     // Swiped past before its turn: it is asked for again if it comes back on show.
-                    if (displayedEstimateKey != key) return@launch
+                    if (displayedEstimateKey != outgoing) return@launch
                     try {
                         fileService.estimateUploadSize(outgoing)
                     } catch (e: CancellationException) {
@@ -806,12 +1138,44 @@ class AttachmentsPreviewFragment :
                         null
                     }
                 }
-                sizeEstimates[key] = bytes
-                if (displayedEstimateKey == key) withState(viewModel) { renderCompressToggle(it) }
+                sizeEstimates[outgoing] = bytes
+                recordEstimate(current, id, outgoing, media, bytes)
+                if (displayedEstimateKey == outgoing) withState(viewModel) { renderCompressToggle(it) }
             } finally {
-                estimatesInFlight.remove(key)
+                estimatesInFlight.remove(outgoing)
             }
         }
+    }
+
+    private fun outputSizeOf(current: ContentAttachmentData, width: Int?, height: Int?, shortSide: Int?, media: CompressionMedia): Pair<Int, Int> {
+        if (width != null && height != null) return width to height
+        val sourceWidth = current.displayWidth?.toInt() ?: 0
+        val sourceHeight = current.displayHeight?.toInt() ?: 0
+        val scale = minOf(1.0, (shortSide ?: media.defaultShortSide).toDouble() / minOf(sourceWidth, sourceHeight).coerceAtLeast(1))
+        return (sourceWidth * scale).roundToInt() to (sourceHeight * scale).roundToInt()
+    }
+
+    private fun outputPixelsOf(current: ContentAttachmentData, outgoing: ContentAttachmentData, media: CompressionMedia): Long {
+        val (width, height) = outputSizeOf(current, outgoing.compressionWidth, outgoing.compressionHeight, outgoing.compressionShortSide, media)
+        return width.toLong() * height
+    }
+
+    /**
+     * A guess shown while the real estimate runs: the attachment's last measured bytes per pixel,
+     * or the source file's before any, applied to the new output size.
+     */
+    private fun provisionalUploadSize(current: ContentAttachmentData, id: String, outgoing: ContentAttachmentData, media: CompressionMedia): Long? {
+        val pixels = outputPixelsOf(current, outgoing, media).takeIf { it > 0 } ?: return null
+        val sourceBytes = current.size.takeIf { it > 0 }
+        val sourcePixels = (current.displayWidth ?: 0) * (current.displayHeight ?: 0)
+        val density = estimateDensity[id] ?: sourceBytes?.takeIf { sourcePixels > 0 }?.let { it.toDouble() / sourcePixels } ?: return null
+        val guess = (density * pixels).roundToLong()
+        return sourceBytes?.let { minOf(it, guess) } ?: guess
+    }
+
+    private fun recordEstimate(current: ContentAttachmentData, id: String, outgoing: ContentAttachmentData, media: CompressionMedia, bytes: Long?) {
+        val pixels = outputPixelsOf(current, outgoing, media)
+        if (bytes != null && pixels > 0) estimateDensity[id] = bytes.toDouble() / pixels
     }
 
     /** Each attachment keeps its own caption, unless they are all going out as one gallery event. */
@@ -830,7 +1194,7 @@ class AttachmentsPreviewFragment :
     }
 
     private fun setResultAndFinish() = withState(viewModel) { state ->
-        if (preparingSend || editorPreviewPending) return@withState
+        if (!state.compressionDefaultApplied || preparingSend || editorPreviewPending) return@withState
         val previews = state.attachments.map { state.previewOf(it).withPreviewedWaveform() }
         val rasterizing = previews.indices.filter { index ->
             previews[index].getSafeMimeType() == MimeTypes.Svg && state.rasterize.contains(state.stableIdOf(state.attachments[index]))
@@ -1158,6 +1522,9 @@ class AttachmentsPreviewFragment :
         private const val TOGGLE_CORNER_DP = 4
         private const val DISABLED_TOGGLE_ALPHA = 0.5f
         private const val SIZE_LINE_SCALE = 10f / 12f
+        private const val VIDEO_CONTROLS_ANIMATION_MS = 200L
+        private const val VIDEO_CONTROLS_HIDE_DELAY_MS = 150L
+        private const val COMPRESSION_PROBE_NOTICE_MS = 250L
         private val SIZE_WIDTH_SAMPLES = listOf(8_880_000L, 88_800_000L, 888_800_000L, 8_880_000_000L)
     }
 }

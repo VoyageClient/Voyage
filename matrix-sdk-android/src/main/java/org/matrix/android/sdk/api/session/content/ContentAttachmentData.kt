@@ -35,22 +35,24 @@ data class ContentAttachmentData(
         val mimeType: String?,
         val type: Type,
         val waveform: List<Int>? = null,
-        /**
-         * How hard the sender asked for this to be squeezed, chosen in the attachment preview.
-         * Null leaves the automatic behaviour alone. [compressionQuality] is 0..100.
-         */
         /** The sender asked for this one untouched, whatever the send was told to do with the rest. */
         val keepOriginalSize: Boolean = false,
         /** Whether to take the identifying metadata off it, or null to follow the account setting. */
         val stripMetadata: Boolean? = null,
+        /** Legacy 0–100 slider shared by image quality and video bitrate. */
         val compressionQuality: Int? = null,
         val compressionWidth: Int? = null,
         val compressionHeight: Int? = null,
+        val imageEncoderQuality: Int? = null,
+        val compressionBitrate: Int? = null,
+        val compressionFrameRate: Int? = null,
+        val compressionShortSide: Int? = null,
 ) : Serializable {
 
     /** True when the sender asked for something the automatic pass would not have done. */
     val hasCustomCompression: Boolean
-        get() = compressionQuality != null || compressionWidth != null
+        get() = compressionWidth != null || compressionHeight != null || compressionShortSide != null || compressionQuality != null ||
+                imageEncoderQuality != null || compressionBitrate != null || compressionFrameRate != null
 
     /** The size this will be sent at, so a local echo is laid out at its final shape. */
     val outputWidth: Long? get() = compressionWidth?.toLong() ?: width

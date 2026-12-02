@@ -42,4 +42,16 @@ class VideoCompressorSavingsTest {
     fun `drops a transcode that grew a file above the trial size`() {
         assertFalse(VideoCompressor.savesEnough(sourceSize = 10_000_000, resultSize = 10_000_000))
     }
+
+    @Test
+    fun `profile limits only replace the original with something smaller`() {
+        assertTrue(VideoCompressor.isWorthSending(1_000_000, 900_000, exactSize = false, chosenBySender = true))
+        assertFalse(VideoCompressor.isWorthSending(1_000_000, 1_000_000, exactSize = false, chosenBySender = true))
+        assertFalse(VideoCompressor.isWorthSending(1_000_000, 900_000, exactSize = false, chosenBySender = false))
+    }
+
+    @Test
+    fun `an exact size is sent even when it grew`() {
+        assertTrue(VideoCompressor.isWorthSending(1_000_000, 1_200_000, exactSize = true, chosenBySender = true))
+    }
 }

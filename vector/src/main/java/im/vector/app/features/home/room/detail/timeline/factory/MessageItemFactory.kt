@@ -706,6 +706,7 @@ class MessageItemFactory @Inject constructor(
                 allowNonMxcUrls = informationData.sendState.allowsLocalMediaUrl(messageContent.getFileUrl()),
                 blurHash = messageContent.info?.blurHash,
                 preservedFile = preservedMedia,
+                localPreviewFps = messageContent.info?.localPreviewFps.takeIf { informationData.sendState.isSending() },
         )
 
         // MSC4230 settles it outright; otherwise only a GIF mimetype is a firm enough signal, while

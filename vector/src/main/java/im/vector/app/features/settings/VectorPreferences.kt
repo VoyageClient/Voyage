@@ -23,6 +23,9 @@ import im.vector.app.core.ui.colorpicker.ColorPalette
 import im.vector.app.core.ui.views.RoomBadgeConfig
 import im.vector.app.core.utils.DeviceCapabilities
 import im.vector.app.features.VectorFeatures
+import im.vector.app.features.attachments.preview.CompressionMedia
+import im.vector.app.features.attachments.preview.CompressionProfile
+import im.vector.app.features.attachments.preview.CompressionSettings
 import im.vector.app.features.home.ShortcutsHandler
 import im.vector.app.features.home.avatar.DefaultAvatarStyle
 import im.vector.app.features.home.avatar.effect.AvatarEffect
@@ -313,6 +316,7 @@ class VectorPreferences @Inject constructor(
         const val SETTINGS_NOTIFICATION_RINGTONE_SELECTION_PREFERENCE_KEY = "SETTINGS_NOTIFICATION_RINGTONE_SELECTION_PREFERENCE_KEY"
 
         // media
+        private const val COMPRESSION_PROFILE_PREFIX = "upload_compression_"
         private const val SETTINGS_COMPRESS_MEDIA_BY_DEFAULT_KEY = "SETTINGS_COMPRESS_MEDIA_BY_DEFAULT_KEY"
 
         // background sync
@@ -502,8 +506,8 @@ class VectorPreferences @Inject constructor(
 
         // remove the one to keep
         keys.removeAll(keysToKeep)
-        // User-Agent spoofing config is a device choice, not account data
-        keys.removeAll { it.startsWith(UserAgentSettings.KEY_PREFIX) }
+        // These preferences belong to the device across sign-ins.
+        keys.removeAll { it.startsWith(UserAgentSettings.KEY_PREFIX) || it.startsWith(COMPRESSION_PROFILE_PREFIX) }
 
         defaultPrefs.edit {
             for (key in keys) {
@@ -920,8 +924,31 @@ class VectorPreferences @Inject constructor(
         return defaultPrefs.getBoolean(SETTINGS_ROOM_DIRECTORY_SHOW_ALL_PUBLIC_ROOMS, true)
     }
 
-    /** Whether images and videos start out compressed in the attachment preview. */
-    fun compressMediaByDefault(): Boolean {
+    fun compressionProfile(media: CompressionMedia): CompressionProfile {
+        val prefix = "${COMPRESSION_PROFILE_PREFIX}${media.name}_"
+        return CompressionProfile(
+                defaultPrefs.getBoolean(prefix + "enabled", compressMediaByDefault()),
+                CompressionSettings(
+                        quality = defaultPrefs.getInt(prefix + "quality", -1).takeIf { it in 0..100 },
+                        frameRate = defaultPrefs.getInt(prefix + "fps", 0).takeIf { it > 0 },
+                        bitrate = defaultPrefs.getInt(prefix + "bitrate", 0).takeIf { it > 0 },
+                        shortSide = defaultPrefs.getInt(prefix + "short_side", 0).takeIf { it > 0 },
+                ),
+        )
+    }
+
+    fun setCompressionProfile(media: CompressionMedia, profile: CompressionProfile) {
+        val prefix = "${COMPRESSION_PROFILE_PREFIX}${media.name}_"
+        defaultPrefs.edit {
+            putBoolean(prefix + "enabled", profile.enabled)
+            putInt(prefix + "quality", profile.settings.quality ?: -1)
+            putInt(prefix + "fps", profile.settings.frameRate ?: 0)
+            putInt(prefix + "bitrate", profile.settings.bitrate ?: 0)
+            putInt(prefix + "short_side", profile.settings.shortSide ?: 0)
+        }
+    }
+
+    private fun compressMediaByDefault(): Boolean {
         return defaultPrefs.getBoolean(SETTINGS_COMPRESS_MEDIA_BY_DEFAULT_KEY, true)
     }
 

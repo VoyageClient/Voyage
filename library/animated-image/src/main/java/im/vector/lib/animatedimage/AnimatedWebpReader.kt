@@ -30,18 +30,20 @@ object AnimatedWebpReader {
     fun readFrames(file: File): List<AnimatedFrame>? = collectFrames { visitFrames(file, null, it) }
 
     /** Frames blend onto the whole canvas, so the scale [onHeader] returns is never applied. */
-    fun visitFrames(file: File, onHeader: FrameHeader?, onFrame: (AnimatedFrame, Int, Int) -> Unit): Boolean {
+    fun visitFrames(file: File, onHeader: FrameHeader?, onFrame: ((AnimatedFrame, Int, Int) -> Unit)?): Boolean {
+        val data: ByteArray
         val image = try {
-            WebpImage.create(file.readBytes())
+            data = file.readBytes()
+            WebpImage.create(data)
         } catch (error: Throwable) {
             Timber.w(error, "WebP: cannot open source")
             return false
         }
         try {
             if (image.frameCount <= 0 || image.width <= 0 || image.height <= 0) return false
-            val reported = image.frameDurations
-            val durations = IntArray(image.frameCount) { (reported?.getOrNull(it) ?: 0).coerceAtLeast(MIN_FRAME_DELAY_MS) }
-            onHeader?.invoke(image.width, image.height, durations)
+            val durations = rawDelays(data, image.frameCount) ?: return false
+            onHeader?.invoke(image.width, image.height, durations, image.loopCount.toLong())
+            if (onFrame == null) return true
             val bitmap = Bitmap.createBitmap(image.width, image.height, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             val clear = Paint().apply { xfermode = PorterDuffXfermode(PorterDuff.Mode.CLEAR) }
@@ -64,6 +66,27 @@ object AnimatedWebpReader {
         } finally {
             image.dispose()
         }
+    }
+
+    // WebpImage replaces every delay below 11 ms with 100 ms when it opens the file.
+    private fun rawDelays(data: ByteArray, count: Int): IntArray? {
+        fun byte(i: Int) = data[i].toInt() and 255
+        var pos = 12
+        var frame = 0
+        val durations = IntArray(count)
+        while (data.size - pos >= 8 && frame < count) {
+            val length = byte(pos + 4) or (byte(pos + 5) shl 8) or (byte(pos + 6) shl 16) or (byte(pos + 7) shl 24)
+            val tag = String(data, pos, 4, Charsets.US_ASCII)
+            pos += 8
+            if (length < 0 || length > data.size - pos) return null
+            if (tag == "ANMF") {
+                if (length < 16) return null
+                durations[frame++] = frameDelayMs(byte(pos + 12) or (byte(pos + 13) shl 8) or (byte(pos + 14) shl 16))
+            }
+            pos += length
+            if (length and 1 != 0 && pos < data.size) pos++
+        }
+        return durations.takeIf { frame == count }
     }
 
     private fun WebpFrame.drawOnto(canvas: Canvas) {

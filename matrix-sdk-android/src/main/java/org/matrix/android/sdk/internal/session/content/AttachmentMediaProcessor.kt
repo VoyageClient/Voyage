@@ -28,7 +28,7 @@ internal interface AttachmentMediaProcessor {
     /** Voice messages are recorded into a scratch location the SDK owns once sent. */
     fun deleteSource(attachment: ContentAttachmentData)
 
-    suspend fun compressImage(file: File, width: Int, height: Int, quality: Int, exactSize: Boolean): CompressedImage
+    suspend fun compressImage(file: File, attachment: ContentAttachmentData): CompressedImage
 
     suspend fun reEncodeImageStrippingMetadata(file: File): CompressedImage
 

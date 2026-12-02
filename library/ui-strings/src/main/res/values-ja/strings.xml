@@ -2991,7 +2991,6 @@
     <string name="attachment_compression_width">幅</string>
     <string name="attachment_compression_height">高さ</string>
     <string name="attachment_compression_link">縦横比を固定</string>
-    <string name="attachment_compression_source">元のサイズ：%1$d × %2$d</string>
     <string name="attachment_compression_reset">リセット</string>
     <string name="message_action_jump_to_relation">関連先へ移動</string>
     <string name="settings_classic_composer">クラシックな入力欄</string>
@@ -3023,7 +3022,6 @@
     <string name="media_info_resolution">解像度</string>
     <string name="media_info_duration">長さ</string>
     <string name="media_info_frame_rate">フレームレート</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">ビットレート</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">回転</string>
@@ -3567,8 +3565,6 @@
     <string name="settings_backup_import_device">端末の設定</string>
     <string name="settings_backup_import_not_signed_in">%1$s（未サインイン）</string>
     <string name="settings_backup_import_action">インポートして再起動</string>
-    <string name="settings_compress_media_by_default">画像と動画を圧縮</string>
-    <string name="settings_compress_media_by_default_summary">アップロードする画像と動画をデフォルトで縮小し、より速く送信します</string>
     <string name="attachment_send_original">オリジナル</string>
     <string name="attachment_compress">圧縮</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3894,4 +3890,39 @@
     <string name="attachment_viewer_search_packs">画像パックを検索</string>
     <string name="attachment_viewer_preparing_sticker">ステッカーを準備中…</string>
     <string name="attachment_viewer_no_editable_packs">編集できるステッカーパックがありません</string>
+    <string name="compression_jpeg_quality">JPEG 画質</string>
+    <string name="compression_settings_summary">写真、アニメーション画像、動画をアップロード時にどのように圧縮するかを選択します。</string>
+    <string name="compression_photos">写真の圧縮</string>
+    <string name="compression_animations">アニメーション画像の圧縮</string>
+    <string name="compression_videos">動画の圧縮</string>
+    <string name="compression_bitrate">ビットレート</string>
+    <string name="compression_frame_rate">フレームレート</string>
+    <string name="compression_auto_bitrate">自動</string>
+    <string name="compression_video_unsupported">この端末では動画は元の画質で送信されます。</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">1 px 以上のサイズを入力してください</string>
+    <string name="compression_short_side">短辺の最大値 (px)</string>
+    <string name="compression_preset_original">オリジナル</string>
+    <string name="compression_preset_high">高</string>
+    <string name="compression_preset_balanced">標準</string>
+    <string name="compression_preset_small">小</string>
+    <string name="compression_preset_custom">カスタム</string>
+    <string name="compression_frame_rate_original">オリジナル (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">元のビットレートが上限です</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">オリジナル（圧縮なし）</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">元のフレームレート</string>
+    <string name="compression_summary_auto_bitrate">ビットレート自動</string>
+    <string name="compression_summary_quality">画質 %1$d%%</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="other">%1$s • %2$d フレームごとに 1 枚</item>
+    </plurals>
 </resources>

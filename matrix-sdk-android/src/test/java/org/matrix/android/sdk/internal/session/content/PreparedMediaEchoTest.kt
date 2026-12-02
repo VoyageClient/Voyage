@@ -82,6 +82,21 @@ class PreparedMediaEchoTest {
         assertPreparedBeforeUpload(ContentAttachmentData.Type.IMAGE)
     }
 
+    @Test
+    fun `local echo uses the requested shorter side in display orientation`() {
+        val photo = ContentAttachmentData(queryUri = "file:///photo.jpg", mimeType = "image/jpeg", type = ContentAttachmentData.Type.IMAGE,
+                width = 3000, height = 2000, exifOrientation = 6, size = 2_000_000)
+        assertEquals(photo, photo.forImageUploadPreview(false))
+        val small = photo.copy(size = 1000)
+        assertEquals(small, small.forImageUploadPreview(true))
+        val automatic = photo.forImageUploadPreview(true)
+        assertEquals(800, automatic.compressionWidth)
+        assertEquals(1200, automatic.compressionHeight)
+        val custom = photo.copy(compressionShortSide = 120).forImageUploadPreview(true)
+        assertEquals(120, custom.compressionWidth)
+        assertEquals(180, custom.compressionHeight)
+    }
+
     private fun assertPreparedBeforeUpload(type: ContentAttachmentData.Type) = runBlocking {
         val video = type == ContentAttachmentData.Type.VIDEO
         val compressed = temporaryFolder.newFile().apply { writeBytes(ByteArray(8)) }
@@ -89,7 +104,8 @@ class PreparedMediaEchoTest {
         val echo = EventEntity(eventId = "\$local.upload", roomId = "!room:example.org", type = EventType.MESSAGE).apply {
             content = ContentMapper.map(mapOf(
                     "msgtype" to if (video) "m.video" else "m.image", "body" to if (video) "clip.mp4" else "photo.jpg", "url" to sourceUrl,
-                    "info" to mapOf("w" to 1920, "h" to 1080, "size" to 1000, "mimetype" to if (video) "video/mp4" else "image/jpeg"),
+                    "info" to (mapOf("w" to 1920, "h" to 1080, "size" to 1000, "mimetype" to if (video) "video/mp4" else "image/jpeg") +
+                            (if (video) emptyMap() else mapOf("im.voyage.local_preview_fps" to 5))),
             ))
         }
         val before = ContentMapper.map(echo.content, castJsonNumbers = true)
@@ -97,7 +113,7 @@ class PreparedMediaEchoTest {
         coEvery { repository.updateEcho(echo.eventId, any()) } answers { secondArg<(EventEntity) -> Unit>()(echo) }
         val media = mockk<AttachmentMediaProcessor>(relaxed = true)
         coEvery { media.compressVideo(any(), any(), any(), any(), any()) } returns VideoCompressionResult.Success(compressed)
-        coEvery { media.compressImage(any(), any(), any(), any(), any()) } returns CompressedImage(compressed, "image/jpeg")
+        coEvery { media.compressImage(any(), any()) } returns CompressedImage(compressed, "image/jpeg")
         every { media.readVideoSize(compressed) } returns (320 to 176)
         every { media.readImageSize(compressed) } returns (320 to 176)
         every { media.openSource(any()) } answers { ByteArray(8).inputStream() }
@@ -129,6 +145,7 @@ class PreparedMediaEchoTest {
         val prepared = checkNotNull(observed)
         assertEquals(compressed.toURI().path, android.net.Uri.parse(prepared["url"] as String).path)
         val info = prepared["info"] as Map<*, *>
+        assertFalse(info.containsKey("im.voyage.local_preview_fps"))
         assertEquals(320L, info["w"])
         assertEquals(176L, info["h"])
         if (video) {

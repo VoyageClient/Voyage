@@ -8,17 +8,26 @@
 package im.vector.app.core.ui.views
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Outline
+import android.graphics.Paint
 import android.graphics.Path
+import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.drawable.Animatable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.TransitionDrawable
 import android.os.Build
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewOutlineProvider
 import androidx.appcompat.widget.AppCompatImageView
 import im.vector.app.R
+import im.vector.app.core.ui.model.Size
 import im.vector.app.features.home.room.detail.timeline.render.TimelineRenderingScope
 import im.vector.app.features.media.MediaDebug
 import org.matrix.android.sdk.api.debug.DebugLog
@@ -164,7 +173,78 @@ class RoundedCornerImageView @JvmOverloads constructor(
         }
     }
 
+    private var previewFps: Int? = null
+    private var previewSize: Size? = null
+    private val frameDestination = Rect()
+    private val framePaint = Paint(Paint.FILTER_BITMAP_FLAG)
+    private var previewFrame: Bitmap? = null
+    private var frameSlot = -1L
+
+    fun setUploadPreview(fps: Int?, size: Size?) {
+        if (previewFps == fps && previewSize == size) return
+        previewFps = fps
+        previewSize = size
+        previewFrame = null
+        DebugLog.i { "UPLOADPREVIEW timeline limits fps=$fps size=$size" }
+        invalidate()
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        // Glide keeps the transition as the view's drawable after the fade finishes.
+        var picture = drawable
+        while (picture is TransitionDrawable && picture.numberOfLayers > 0) {
+            picture = picture.getDrawable(picture.numberOfLayers - 1)
+        }
+        val animation = picture as? Animatable
+        val fps = previewFps?.takeIf { it > 0 && animation != null }
+        val bufferWidth = minOf(width, previewSize?.width ?: width)
+        val bufferHeight = minOf(height, previewSize?.height ?: height)
+        if ((fps == null && bufferWidth == width && bufferHeight == height) || bufferWidth <= 0 || bufferHeight <= 0 ||
+                (animation == null && picture !is BitmapDrawable) || drawable.hasHardwareBitmap()) {
+            super.onDraw(canvas)
+            return
+        }
+        val now = SystemClock.uptimeMillis()
+        val slot = fps?.let { now * it / 1000 }
+        var frame = previewFrame
+        if (frame == null || frame.width != bufferWidth || frame.height != bufferHeight) {
+            frame = Bitmap.createBitmap(bufferWidth, bufferHeight, Bitmap.Config.ARGB_8888)
+            frame.density = resources.displayMetrics.densityDpi
+            previewFrame = frame
+            frameSlot = -1
+            DebugLog.i { "UPLOADPREVIEW timeline buffer=${bufferWidth}x$bufferHeight fps=$fps drawable=${picture?.javaClass?.simpleName}" }
+        }
+        if (slot == null || frameSlot != slot) {
+            frame.eraseColor(Color.TRANSPARENT)
+            val target = Canvas(frame)
+            target.scale(bufferWidth.toFloat() / width, bufferHeight.toFloat() / height)
+            super.onDraw(target)
+            frameSlot = slot ?: -1
+        }
+        frameDestination.set(0, 0, width, height)
+        canvas.drawBitmap(frame, null, frameDestination, framePaint)
+        if (animation?.isRunning == true) {
+            postInvalidateDelayed(if (fps != null && slot != null) ((slot + 1) * 1000 + fps - 1) / fps - now else 16L)
+        }
+    }
+
+    // A picture kept from the previous bind can be a hardware bitmap, which a software canvas cannot draw.
+    private fun Drawable?.hasHardwareBitmap(): Boolean {
+        if (Build.VERSION.SDK_INT < 26) return false
+        return when (this) {
+            is BitmapDrawable -> bitmap?.config == Bitmap.Config.HARDWARE
+            is TransitionDrawable -> (0 until numberOfLayers).any { getDrawable(it).hasHardwareBitmap() }
+            else -> false
+        }
+    }
+
+    override fun onDetachedFromWindow() {
+        previewFrame = null
+        super.onDetachedFromWindow()
+    }
+
     override fun setImageDrawable(drawable: Drawable?) {
+        previewFrame = null
         if (DebugLog.enabled && getTag(R.id.image_renderer_render_token) != null) {
             DebugLog.i { "MEDIADBG view ${MediaDebug.id(this)} drawable ${MediaDebug.drawable(getDrawable())} -> " +
                             "${MediaDebug.drawable(drawable)} by ${MediaDebug.callers(6)}" }

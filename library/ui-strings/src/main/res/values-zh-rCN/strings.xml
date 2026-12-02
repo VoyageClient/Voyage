@@ -2992,7 +2992,6 @@
     <string name="attachment_compression_width">宽度</string>
     <string name="attachment_compression_height">高度</string>
     <string name="attachment_compression_link">锁定宽高比</string>
-    <string name="attachment_compression_source">原始：%1$d × %2$d</string>
     <string name="attachment_compression_reset">重置</string>
     <string name="message_action_jump_to_relation">跳转到关联消息</string>
     <string name="settings_classic_composer">经典输入框</string>
@@ -3024,7 +3023,6 @@
     <string name="media_info_resolution">分辨率</string>
     <string name="media_info_duration">时长</string>
     <string name="media_info_frame_rate">帧率</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">比特率</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">旋转</string>
@@ -3569,8 +3567,6 @@
     <string name="settings_backup_import_device">设备设置</string>
     <string name="settings_backup_import_not_signed_in">%1$s（未登录）</string>
     <string name="settings_backup_import_action">导入并重启</string>
-    <string name="settings_compress_media_by_default">压缩图片和视频</string>
-    <string name="settings_compress_media_by_default_summary">默认缩小上传的图片和视频，以便更快发送</string>
     <string name="attachment_send_original">原图</string>
     <string name="attachment_compress">压缩</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3896,4 +3892,39 @@
     <string name="attachment_viewer_search_packs">搜索图片包</string>
     <string name="attachment_viewer_preparing_sticker">正在准备贴纸…</string>
     <string name="attachment_viewer_no_editable_packs">没有可编辑的贴纸包</string>
+    <string name="compression_jpeg_quality">JPEG 质量</string>
+    <string name="compression_settings_summary">选择上传时如何压缩照片、动图和视频。</string>
+    <string name="compression_photos">照片压缩</string>
+    <string name="compression_animations">动图压缩</string>
+    <string name="compression_videos">视频压缩</string>
+    <string name="compression_bitrate">比特率</string>
+    <string name="compression_frame_rate">帧率</string>
+    <string name="compression_auto_bitrate">自动</string>
+    <string name="compression_video_unsupported">此设备以原始质量发送视频。</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">请输入至少 1 px 的尺寸</string>
+    <string name="compression_short_side">短边上限 (px)</string>
+    <string name="compression_preset_original">原始</string>
+    <string name="compression_preset_high">高</string>
+    <string name="compression_preset_balanced">均衡</string>
+    <string name="compression_preset_small">小</string>
+    <string name="compression_preset_custom">自定义</string>
+    <string name="compression_frame_rate_original">原始 (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">已限制为源比特率</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">原始，不压缩</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">原始帧率</string>
+    <string name="compression_summary_auto_bitrate">自动比特率</string>
+    <string name="compression_summary_quality">质量 %1$d%%</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="other">%1$s • 每 %2$d 帧取 1 帧</item>
+    </plurals>
 </resources>

@@ -47,9 +47,9 @@ import org.matrix.android.sdk.internal.di.SessionDownloadsDirectory
 import org.matrix.android.sdk.internal.di.UnauthenticatedWithCertificateWithProgress
 import org.matrix.android.sdk.internal.network.httpclient.addAuthenticationHeader
 import org.matrix.android.sdk.internal.network.token.AccessTokenProvider
-import org.matrix.android.sdk.internal.session.content.UploadContentTaskBody
 import org.matrix.android.sdk.internal.session.content.UploadedMediaCache
 import org.matrix.android.sdk.internal.session.content.VideoCompressor
+import org.matrix.android.sdk.internal.session.content.uploadVideoBitrate
 import org.matrix.android.sdk.internal.session.download.DownloadProgressInterceptor.Companion.DOWNLOAD_PROGRESS_INTERCEPTOR_HEADER
 import org.matrix.android.sdk.internal.util.file.AtomicFileCreator
 import org.matrix.android.sdk.internal.util.file.safeFileName
@@ -134,37 +134,53 @@ internal class DefaultFileService @Inject constructor(
         // Mirrors UploadContentTaskBody's compressThisOne for a send that compresses.
         if (attachment.keepOriginalSize && !attachment.hasCustomCompression) return@withContext sourceSize
         when (attachment.type) {
-            ContentAttachmentData.Type.IMAGE -> if (attachment.getSafeMimeType() == MimeTypes.Svg) null else estimateImageUploadSize(attachment)
+            ContentAttachmentData.Type.IMAGE -> if (attachment.getSafeMimeType() == MimeTypes.Svg) null else withImageSource(attachment) { workingFile ->
+                val compressed = imageCompressor.compress(workingFile, attachment)
+                compressed.file.length().also { if (compressed.file != workingFile) StorageDiagnostics.delete(compressed.file, "compression-discard") }
+            }
             ContentAttachmentData.Type.VIDEO -> videoCompressor.estimateSize(
                     Uri.parse(attachment.queryUri),
                     attachment.size,
+                    frameRate = attachment.compressionFrameRate,
+                    shortSide = attachment.compressionShortSide,
                     targetWidth = attachment.compressionWidth,
                     targetHeight = attachment.compressionHeight,
-                    targetBitrate = attachment.compressionQuality?.let { UploadContentTaskBody.videoBitrateFor(it) },
+                    targetBitrate = attachment.uploadVideoBitrate,
             ).takeIf { it > 0 }
             else -> sourceSize
         }
     }
 
-    private suspend fun estimateImageUploadSize(attachment: ContentAttachmentData): Long? {
-        val workingFile = File.createTempFile("estimate", null, context.cacheDir)
+    override suspend fun canAdjustPhotoQuality(attachment: ContentAttachmentData): Boolean = withContext(coroutineDispatchers.io) {
+        if (attachment.getSafeMimeType() == MimeTypes.Jpeg) {
+            val isJpeg = try {
+                context.contentResolver.openInputStream(Uri.parse(attachment.queryUri))?.use {
+                    it.read() == 0xff && it.read() == 0xd8 && it.read() == 0xff
+                }
+            } catch (e: java.io.IOException) {
+                false
+            } catch (e: SecurityException) {
+                false
+            }
+            if (isJpeg == true) return@withContext true
+        }
+        withImageSource(attachment) { imageCompressor.canAdjustPhotoQuality(it, attachment) } ?: false
+    }
+
+    private suspend fun <T> withImageSource(attachment: ContentAttachmentData, block: suspend (File) -> T): T? {
+        var workingFile: File? = null
         return try {
+            workingFile = File.createTempFile("estimate", null, context.cacheDir)
             context.contentResolver.openInputStream(Uri.parse(attachment.queryUri))?.use { input ->
                 workingFile.outputStream().use { input.copyTo(it) }
             } ?: return null
-            val compressed = imageCompressor.compress(
-                    workingFile,
-                    attachment.compressionWidth ?: UploadContentTaskBody.MAX_IMAGE_SIZE,
-                    attachment.compressionHeight ?: UploadContentTaskBody.MAX_IMAGE_SIZE,
-                    UploadContentTaskBody.imageQualityFor(attachment.compressionQuality ?: UploadContentTaskBody.STANDARD_QUALITY),
-                    exactSize = attachment.compressionWidth != null,
-            )
-            compressed.file.length().also { if (compressed.file != workingFile) StorageDiagnostics.delete(compressed.file, "compression-discard") }
+            block(workingFile)
         } catch (failure: Throwable) {
-            Timber.w(failure, "Could not estimate the upload size")
+            if (failure is kotlinx.coroutines.CancellationException) throw failure
+            Timber.w(failure, "Could not inspect the upload image")
             null
         } finally {
-            StorageDiagnostics.delete(workingFile, "compression-source")
+            workingFile?.let { StorageDiagnostics.delete(it, "compression-source") }
         }
     }
 

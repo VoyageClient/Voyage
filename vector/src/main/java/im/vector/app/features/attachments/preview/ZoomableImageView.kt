@@ -16,6 +16,7 @@ import android.graphics.Paint
 import android.graphics.PorterDuff
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.Drawable
+import android.os.SystemClock
 import android.util.AttributeSet
 import android.view.MotionEvent
 import androidx.appcompat.widget.AppCompatImageView
@@ -63,6 +64,16 @@ class ZoomableImageView @JvmOverloads constructor(
             invalidate()
         }
 
+    var frameRate: Int? = null
+        set(value) {
+            if (field == value) return
+            field = value
+            clearResolutionBuffer()
+            invalidate()
+        }
+
+    private var lastFrameSlot = -1L
+
     private fun applyScaleType() {
         scaleType = if (zoomEnabled || contentSizeOverride != null) ScaleType.MATRIX else ScaleType.FIT_CENTER
     }
@@ -85,7 +96,7 @@ class ZoomableImageView @JvmOverloads constructor(
     }
 
     override fun setImageDrawable(drawable: Drawable?) {
-        removeCallbacks(animationFrame)
+        clearResolutionBuffer()
         super.setImageDrawable(drawable)
         gesture.reset()
         updateBaseMatrix()
@@ -102,8 +113,12 @@ class ZoomableImageView @JvmOverloads constructor(
     }
 
     override fun onDraw(canvas: Canvas) {
-        val size = contentSizeOverride
         val image = drawable
+        val fps = frameRate?.takeIf { it > 0 && image is Animatable }
+        val size = contentSizeOverride ?: if (fps != null && image != null) {
+            val scale = minOf(1f, maxOf(width, height, 1).toFloat() / maxOf(image.bounds.width(), image.bounds.height(), 1))
+            (image.bounds.width() * scale).toInt().coerceAtLeast(1) to (image.bounds.height() * scale).toInt().coerceAtLeast(1)
+        } else null
         if (size == null || size.first <= 0 || size.second <= 0 || image == null || image.bounds.isEmpty) {
             super.onDraw(canvas)
             return
@@ -122,14 +137,19 @@ class ZoomableImageView @JvmOverloads constructor(
             DebugLog.i { "UPLOADPREVIEW image buffer=${bufferWidth}x$bufferHeight target=${size.first}x${size.second} drawable=${image.javaClass.simpleName}" }
         }
         val target = resolutionCanvas ?: return
-        target.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
-        val savedTarget = target.save()
-        target.scale(bufferWidth.toFloat() / image.bounds.width(), bufferHeight.toFloat() / image.bounds.height())
-        target.translate(-image.bounds.left.toFloat(), -image.bounds.top.toFloat())
-        try {
-            image.draw(target)
-        } finally {
-            target.restoreToCount(savedTarget)
+        val now = SystemClock.uptimeMillis()
+        val slot = fps?.let { now * it / 1000 }
+        if (slot == null || slot != lastFrameSlot) {
+            lastFrameSlot = slot ?: -1L
+            target.drawColor(Color.TRANSPARENT, PorterDuff.Mode.CLEAR)
+            val savedTarget = target.save()
+            target.scale(bufferWidth.toFloat() / image.bounds.width(), bufferHeight.toFloat() / image.bounds.height())
+            target.translate(-image.bounds.left.toFloat(), -image.bounds.top.toFloat())
+            try {
+                image.draw(target)
+            } finally {
+                target.restoreToCount(savedTarget)
+            }
         }
         canvas.withTranslation(paddingLeft.toFloat(), paddingTop.toFloat()) {
             concat(imageMatrix)
@@ -138,7 +158,7 @@ class ZoomableImageView @JvmOverloads constructor(
         removeCallbacks(animationFrame)
         if ((image as? Animatable)?.isRunning == true) {
             // Native GIFs normally redraw on RenderThread; a bitmap preview needs UI-thread redraws.
-            postDelayed(animationFrame, ANIMATION_FRAME_MS)
+            postDelayed(animationFrame, if (fps != null && slot != null) ((slot + 1) * 1000 + fps - 1) / fps - now else ANIMATION_FRAME_MS)
             if (++renderedFrames % 60 == 0) {
                 DebugLog.i { "UPLOADPREVIEW animation frames=$renderedFrames drawable=${image.javaClass.simpleName} running=true" }
             }
@@ -146,6 +166,7 @@ class ZoomableImageView @JvmOverloads constructor(
     }
 
     private fun clearResolutionBuffer() {
+        lastFrameSlot = -1
         removeCallbacks(animationFrame)
         resolutionCanvas?.setBitmap(null)
         resolutionCanvas = null

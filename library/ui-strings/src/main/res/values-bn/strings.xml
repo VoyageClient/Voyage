@@ -3001,7 +3001,6 @@
     <string name="attachment_compression_width">প্রস্থ</string>
     <string name="attachment_compression_height">উচ্চতা</string>
     <string name="attachment_compression_link">আকার অনুপাত লক করুন</string>
-    <string name="attachment_compression_source">মূল: %1$d × %2$d</string>
     <string name="attachment_compression_reset">রিসেট করুন</string>
     <string name="message_action_jump_to_relation">সম্পর্কিত বার্তায় যান</string>
     <string name="settings_classic_composer">ক্লাসিক কম্পোজার</string>
@@ -3033,7 +3032,6 @@
     <string name="media_info_resolution">রেজোলিউশন</string>
     <string name="media_info_duration">সময়কাল</string>
     <string name="media_info_frame_rate">ফ্রেম রেট</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">বিটরেট</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">ঘূর্ণন</string>
@@ -3599,8 +3597,6 @@
     <string name="settings_backup_import_device">ডিভাইস সেটিংস</string>
     <string name="settings_backup_import_not_signed_in">%1$s (সাইন-ইন করা নেই)</string>
     <string name="settings_backup_import_action">ইম্পোর্ট ও রিস্টার্ট</string>
-    <string name="settings_compress_media_by_default">ছবি ও ভিডিও সংকুচিত করুন</string>
-    <string name="settings_compress_media_by_default_summary">দ্রুত পাঠানোর জন্য আপলোড করা ছবি ও ভিডিও ডিফল্টভাবে ছোট করুন</string>
     <string name="attachment_send_original">আসল</string>
     <string name="attachment_compress">সংকুচিত</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3938,4 +3934,40 @@
     <string name="attachment_viewer_search_packs">ইমেজ প্যাক খুঁজুন</string>
     <string name="attachment_viewer_preparing_sticker">স্টিকার প্রস্তুত করা হচ্ছে…</string>
     <string name="attachment_viewer_no_editable_packs">সম্পাদনা করতে পারবেন এমন কোনো স্টিকার প্যাক নেই</string>
+    <string name="compression_jpeg_quality">JPEG গুণমান</string>
+    <string name="compression_settings_summary">আপলোডের জন্য ছবি, অ্যানিমেটেড ছবি ও ভিডিও কীভাবে সংকুচিত হবে তা বেছে নিন।</string>
+    <string name="compression_photos">ছবি সংকোচন</string>
+    <string name="compression_animations">অ্যানিমেটেড ছবি সংকোচন</string>
+    <string name="compression_videos">ভিডিও সংকোচন</string>
+    <string name="compression_bitrate">বিটরেট</string>
+    <string name="compression_frame_rate">ফ্রেম রেট</string>
+    <string name="compression_auto_bitrate">স্বয়ংক্রিয়</string>
+    <string name="compression_video_unsupported">এই ডিভাইস ভিডিও আসল গুণমানেই পাঠায়।</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">অন্তত 1 px আকার লিখুন</string>
+    <string name="compression_short_side">ছোট বাহুর সর্বোচ্চ মাপ (px)</string>
+    <string name="compression_preset_original">আসল</string>
+    <string name="compression_preset_high">উচ্চ</string>
+    <string name="compression_preset_balanced">সুষম</string>
+    <string name="compression_preset_small">ছোট</string>
+    <string name="compression_preset_custom">কাস্টম</string>
+    <string name="compression_frame_rate_original">আসল (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">উৎসের বিটরেটে সীমাবদ্ধ</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">আসল, সংকুচিত নয়</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">আসল ফ্রেম রেট</string>
+    <string name="compression_summary_auto_bitrate">স্বয়ংক্রিয় বিটরেট</string>
+    <string name="compression_summary_quality">%1$d%% গুণমান</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • প্রতি %2$dটি ফ্রেমে ১টি</item>
+        <item quantity="other">%1$s • প্রতি %2$dটি ফ্রেমে ১টি</item>
+    </plurals>
 </resources>

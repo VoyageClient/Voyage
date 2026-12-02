@@ -18,6 +18,7 @@ class AttachmentBigPreviewController @Inject constructor() : TypedEpoxyControlle
     var playbackListener: VideoPlaybackListener? = null
     var previewReadyListener: ((String) -> Unit)? = null
     var loopVideos: Boolean = false
+    var editingFrameRate: Pair<String, Int?>? = null
 
     /** Orientation-dependent sizing; the screen keeps its views across a rotation, so it is pushed. */
     var showInlineArt: Boolean = true
@@ -46,9 +47,12 @@ class AttachmentBigPreviewController @Inject constructor() : TypedEpoxyControlle
     override fun buildModels(data: AttachmentsPreviewViewState) {
         val host = this
         data.attachments.forEachIndexed { index, contentAttachmentData ->
-            val settings = data.compressionSettings[data.stableIdOf(contentAttachmentData)]
-                    .takeIf { !data.isSvg(contentAttachmentData) || data.rasterize.contains(data.stableIdOf(contentAttachmentData)) }
+            val id = data.stableIdOf(contentAttachmentData)
+            val settings = data.compressionSettings[id]
+                    .takeIf { !data.isSvg(contentAttachmentData) || id in data.rasterize }
                     ?.takeUnless { data.isSentOriginal(contentAttachmentData) }
+            val editingRate = editingFrameRate
+            val previewFps = if (editingRate != null && editingRate.first == id) editingRate.second else settings?.frameRate
             val requestedSize = settings?.width?.let { width -> settings.height?.let { width to it } }
             val targetSize = if (contentAttachmentData.type == ContentAttachmentData.Type.VIDEO && requestedSize != null) {
                 // Older devices upload the original video because their platform cannot transcode it.
@@ -63,7 +67,7 @@ class AttachmentBigPreviewController @Inject constructor() : TypedEpoxyControlle
                         "requested=$requestedSize preview=$targetSize original=${data.isSentOriginal(contentAttachmentData)}"
             }
             attachmentBigPreviewItem {
-                id(data.stableIdOf(contentAttachmentData))
+                id(id)
                 attachment(data.previewOf(contentAttachmentData))
                 activePage(data.currentAttachmentIndex == index)
                 playbackAllowed(host.playbackAllowed)
@@ -73,6 +77,7 @@ class AttachmentBigPreviewController @Inject constructor() : TypedEpoxyControlle
                 showInlineArt(host.showInlineArt)
                 waveformHeightPx(host.waveformHeightPx)
                 targetSize(targetSize)
+                frameRate(previewFps.takeIf { contentAttachmentData.type != ContentAttachmentData.Type.VIDEO || VideoEditExporter.isSupported() })
             }
         }
     }

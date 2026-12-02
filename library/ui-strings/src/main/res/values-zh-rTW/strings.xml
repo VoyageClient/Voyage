@@ -2994,7 +2994,6 @@
     <string name="attachment_compression_width">寬度</string>
     <string name="attachment_compression_height">高度</string>
     <string name="attachment_compression_link">鎖定長寬比</string>
-    <string name="attachment_compression_source">原始：%1$d × %2$d</string>
     <string name="attachment_compression_reset">重設</string>
     <string name="message_action_jump_to_relation">跳到關聯訊息</string>
     <string name="settings_classic_composer">傳統訊息編輯器</string>
@@ -3026,7 +3025,6 @@
     <string name="media_info_resolution">解析度</string>
     <string name="media_info_duration">長度</string>
     <string name="media_info_frame_rate">影格速率</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">位元率</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">旋轉</string>
@@ -3571,8 +3569,6 @@
     <string name="settings_backup_import_device">裝置設定</string>
     <string name="settings_backup_import_not_signed_in">%1$s（未登入）</string>
     <string name="settings_backup_import_action">匯入並重新啟動</string>
-    <string name="settings_compress_media_by_default">壓縮圖片和影片</string>
-    <string name="settings_compress_media_by_default_summary">預設縮小上傳的圖片和影片，以便更快傳送</string>
     <string name="attachment_send_original">原始檔</string>
     <string name="attachment_compress">壓縮</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3898,4 +3894,39 @@
     <string name="attachment_viewer_search_packs">搜尋圖片包</string>
     <string name="attachment_viewer_preparing_sticker">正在準備貼圖…</string>
     <string name="attachment_viewer_no_editable_packs">沒有可編輯的貼圖包</string>
+    <string name="compression_jpeg_quality">JPEG 品質</string>
+    <string name="compression_settings_summary">選擇上傳時如何壓縮相片、動態圖片和影片。</string>
+    <string name="compression_photos">相片壓縮</string>
+    <string name="compression_animations">動態圖片壓縮</string>
+    <string name="compression_videos">影片壓縮</string>
+    <string name="compression_bitrate">位元率</string>
+    <string name="compression_frame_rate">影格速率</string>
+    <string name="compression_auto_bitrate">自動</string>
+    <string name="compression_video_unsupported">此裝置會以原始品質傳送影片。</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">請輸入至少 1 px 的尺寸</string>
+    <string name="compression_short_side">短邊上限 (px)</string>
+    <string name="compression_preset_original">原始</string>
+    <string name="compression_preset_high">高</string>
+    <string name="compression_preset_balanced">平衡</string>
+    <string name="compression_preset_small">小</string>
+    <string name="compression_preset_custom">自訂</string>
+    <string name="compression_frame_rate_original">原始 (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">已限制為來源位元率</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">原始，不壓縮</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">原始影格速率</string>
+    <string name="compression_summary_auto_bitrate">自動位元率</string>
+    <string name="compression_summary_quality">品質 %1$d%%</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="other">%1$s • 每 %2$d 格取 1 格</item>
+    </plurals>
 </resources>

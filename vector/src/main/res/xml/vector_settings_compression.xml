@@ -1,0 +1,26 @@
+<!--
+/*
+ * Copyright 2026 Voyage Client
+ *
+ * SPDX-License-Identifier: AGPL-3.0-only
+ * Please see LICENSE files in the repository root for full details.
+ */
+-->
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <im.vector.app.core.preference.VectorPreference
+        android:key="compression_photo"
+        android:persistent="false"
+        android:title="@string/compression_photos" />
+
+    <im.vector.app.core.preference.VectorPreference
+        android:key="compression_animation"
+        android:persistent="false"
+        android:title="@string/compression_animations" />
+
+    <im.vector.app.core.preference.VectorPreference
+        android:key="compression_video"
+        android:persistent="false"
+        android:title="@string/compression_videos" />
+
+</androidx.preference.PreferenceScreen>

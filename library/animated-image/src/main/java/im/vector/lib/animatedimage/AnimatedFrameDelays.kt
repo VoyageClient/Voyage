@@ -7,11 +7,5 @@
 
 package im.vector.lib.animatedimage
 
-/**
- * Shared by every reader, so the same animation runs at the same speed whichever format it arrived
- * in — a round trip through the editor turns one into another.
- *
- * Browsers clamp a zero or near-zero frame delay rather than racing through it; 20ms is the floor
- * they settle on, and the value the GIF and APNG specs' own "as fast as possible" maps to.
- */
-internal const val MIN_FRAME_DELAY_MS = 20
+// A zero delay has no portable playback speed; anything else is kept as authored.
+internal fun frameDelayMs(duration: Int): Int = if (duration > 0) duration else 20

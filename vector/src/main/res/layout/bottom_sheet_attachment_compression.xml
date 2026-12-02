@@ -1,142 +1,288 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
-    android:layout_height="wrap_content"
-    android:orientation="vertical"
-    android:paddingLeft="24dp"
-    android:paddingTop="20dp"
-    android:paddingRight="24dp"
-    android:paddingBottom="24dp">
-
-    <TextView
-        android:id="@+id/compressionTitle"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:text="@string/attachment_compression_title"
-        android:textColor="?vctr_content_primary"
-        android:textSize="18sp"
-        android:textStyle="bold" />
-
-    <TextView
-        android:id="@+id/compressionSourceLabel"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textColor="?vctr_content_secondary"
-        android:textSize="13sp"
-        tools:text="Original: 1920 × 1080" />
+    android:layout_height="wrap_content">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:orientation="horizontal">
+        android:orientation="vertical"
+        android:paddingLeft="24dp"
+        android:paddingTop="20dp"
+        android:paddingRight="24dp"
+        android:paddingBottom="24dp">
 
         <TextView
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/attachment_compression_quality"
-            android:textColor="?vctr_content_primary" />
-
-        <TextView
-            android:id="@+id/compressionQualityValue"
+            android:id="@+id/compressionTitle"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:text="@string/attachment_compression_title"
+            android:textColor="?vctr_content_primary"
+            android:textSize="18sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/compressionSourceLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
             android:textColor="?vctr_content_secondary"
-            tools:text="100%" />
-
-    </LinearLayout>
-
-    <SeekBar
-        android:id="@+id/compressionQualitySeekBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:max="100" />
-
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
-        android:text="@string/attachment_compression_resolution"
-        android:textColor="?vctr_content_primary" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <EditText
-            android:id="@+id/compressionWidth"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/attachment_compression_width"
-            android:importantForAutofill="no"
-            android:inputType="number"
-            android:maxLength="5"
-            android:textColor="?vctr_content_primary"
-            tools:ignore="LabelFor,UnusedAttribute" />
+            android:textSize="13sp"
+            tools:text="1280 × 720 • 30 FPS • 2 Mbps" />
 
         <TextView
+            android:id="@+id/compressionEstimate"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginLeft="8dp"
-            android:layout_marginRight="8dp"
-            android:text="@string/attachment_compression_by"
-            android:textColor="?vctr_content_secondary" />
+            android:layout_marginTop="2dp"
+            android:textColor="?vctr_content_secondary"
+            android:textSize="13sp"
+            android:visibility="gone"
+            tools:text="48.2 MB → ~18 MB (−63%)"
+            tools:visibility="visible" />
 
-        <EditText
-            android:id="@+id/compressionHeight"
-            android:layout_width="0dp"
+        <!-- One button per preset, added in code. -->
+        <LinearLayout
+            android:id="@+id/compressionPresets"
+            android:layout_width="match_parent"
+            android:layout_height="40dp"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal"
+            android:visibility="gone"
+            tools:visibility="visible" />
+
+        <!-- The fine-grained controls, shown for Custom. -->
+        <LinearLayout
+            android:id="@+id/compressionDetails"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:hint="@string/attachment_compression_height"
-            android:importantForAutofill="no"
-            android:inputType="number"
-            android:maxLength="5"
-            android:textColor="?vctr_content_primary"
-            tools:ignore="LabelFor,UnusedAttribute" />
+            android:orientation="vertical">
 
-        <ImageButton
-            android:id="@+id/compressionLinkToggle"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
-            android:layout_marginLeft="4dp"
-            android:background="?selectableItemBackgroundBorderless"
-            android:contentDescription="@string/attachment_compression_link"
-            app:srcCompat="@drawable/ic_aspect_linked"
-            tools:ignore="MissingPrefix" />
+            <LinearLayout
+                android:id="@+id/compressionQualityHeading"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/compressionQualityLabel"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="@string/attachment_compression_quality"
+                    android:textColor="?vctr_content_primary" />
+
+                <TextView
+                    android:id="@+id/compressionQualityValue"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:textColor="?vctr_content_secondary"
+                    tools:text="100%" />
+
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/compressionQualitySeekBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/attachment_compression_quality"
+                android:max="100" />
+
+            <TextView
+                android:id="@+id/compressionFrameRateHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/compression_frame_rate"
+                android:textColor="?vctr_content_primary" />
+
+            <!-- Laid out like the playback speed sheet's step row. -->
+            <LinearLayout
+                android:id="@+id/compressionFrameRateRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/compressionFrameRateDown"
+                    android:layout_width="64dp"
+                    android:layout_height="32dp"
+                    android:background="?selectableItemBackground"
+                    android:gravity="center"
+                    android:textColor="?vctr_content_primary"
+                    android:textStyle="bold"
+                    tools:text="−5 FPS" />
+
+                <TextView
+                    android:id="@+id/compressionFrameRateValue"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:textColor="?vctr_content_primary"
+                    android:textSize="16sp"
+                    android:textStyle="bold"
+                    tools:text="30 FPS • 1 in 2 frames" />
+
+                <TextView
+                    android:id="@+id/compressionFrameRateUp"
+                    android:layout_width="64dp"
+                    android:layout_height="32dp"
+                    android:background="?selectableItemBackground"
+                    android:gravity="center"
+                    android:textColor="?vctr_content_primary"
+                    android:textStyle="bold"
+                    tools:text="+5 FPS" />
+
+            </LinearLayout>
+
+            <SeekBar
+                android:id="@+id/compressionFrameRateSeekBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:contentDescription="@string/compression_frame_rate" />
+
+            <TextView
+                android:id="@+id/compressionBitrateHeading"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:text="@string/compression_bitrate"
+                android:textColor="?vctr_content_primary" />
+
+            <SeekBar
+                android:id="@+id/compressionBitrateSeekBar"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:contentDescription="@string/compression_bitrate"
+                android:max="1000" />
+
+            <LinearLayout
+                android:id="@+id/compressionBitrateRow"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/compressionBitrateField"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/compression_auto_bitrate"
+                    android:importantForAutofill="no"
+                    android:inputType="numberDecimal"
+                    android:maxLength="9"
+                    android:textColor="?vctr_content_primary"
+                    tools:ignore="LabelFor,UnusedAttribute" />
+
+                <TextView
+                    android:id="@+id/compressionBitrateUnit"
+                    android:layout_width="wrap_content"
+                    android:layout_height="48dp"
+                    android:gravity="center"
+                    android:paddingLeft="8dp"
+                    android:paddingRight="8dp"
+                    android:textColor="?colorAccent"
+                    app:drawableEndCompat="@drawable/ic_expand_more"
+                    app:drawableTint="?colorAccent"
+                    tools:text="Mbps" />
+
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/compressionResolutionLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="12dp"
+                android:text="@string/attachment_compression_resolution"
+                android:textColor="?vctr_content_primary" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/compressionWidth"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/attachment_compression_width"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="5"
+                    android:textColor="?vctr_content_primary"
+                    tools:ignore="LabelFor,UnusedAttribute" />
+
+                <TextView
+                    android:id="@+id/compressionSeparator"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginLeft="8dp"
+                    android:layout_marginRight="8dp"
+                    android:text="@string/attachment_compression_by"
+                    android:textColor="?vctr_content_secondary" />
+
+                <EditText
+                    android:id="@+id/compressionHeight"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:hint="@string/attachment_compression_height"
+                    android:importantForAutofill="no"
+                    android:inputType="number"
+                    android:maxLength="5"
+                    android:textColor="?vctr_content_primary"
+                    tools:ignore="LabelFor,UnusedAttribute" />
+
+                <ImageButton
+                    android:id="@+id/compressionLinkToggle"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
+                    android:layout_marginLeft="4dp"
+                    android:background="?selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/attachment_compression_link"
+                    app:srcCompat="@drawable/ic_aspect_linked"
+                    tools:ignore="MissingPrefix" />
+
+            </LinearLayout>
+
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/compressionReset"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/attachment_compression_reset"
+                android:textColor="?vctr_content_secondary" />
+
+            <Button
+                android:id="@+id/compressionDone"
+                style="?android:attr/borderlessButtonStyle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="@string/ok"
+                android:textColor="?vctr_content_primary" />
+
+        </LinearLayout>
 
     </LinearLayout>
 
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
-        android:gravity="end"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/compressionReset"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/attachment_compression_reset"
-            android:textColor="?vctr_content_secondary" />
-
-        <Button
-            android:id="@+id/compressionDone"
-            style="?android:attr/borderlessButtonStyle"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:text="@string/ok"
-            android:textColor="?vctr_content_primary" />
-
-    </LinearLayout>
-
-</LinearLayout>
+</androidx.core.widget.NestedScrollView>

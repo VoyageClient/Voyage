@@ -8,6 +8,7 @@
 package im.vector.app.features.home.room.detail.timeline.image
 
 import im.vector.app.core.extensions.getVectorLastMessageContent
+import im.vector.app.core.files.allowsLocalMediaUrl
 import im.vector.app.features.home.room.detail.timeline.helper.timelineStableId
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.galleryPageId
@@ -70,7 +71,8 @@ private fun <T> TimelineEvent.imageRendererData(
             maxHeight = maxHeight,
             width = content.info?.width,
             maxWidth = maxWidth,
-            allowNonMxcUrls = false,
+            allowNonMxcUrls = root.sendState.allowsLocalMediaUrl(content.getFileUrl()),
+            localPreviewFps = content.info?.localPreviewFps.takeIf { root.sendState.isSending() },
             blurHash = content.info?.blurHash,
     )
 }

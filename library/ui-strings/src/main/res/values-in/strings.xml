@@ -2991,7 +2991,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="attachment_compression_width">Lebar</string>
     <string name="attachment_compression_height">Tinggi</string>
     <string name="attachment_compression_link">Kunci rasio aspek</string>
-    <string name="attachment_compression_source">Asli: %1$d × %2$d</string>
     <string name="attachment_compression_reset">Setel ulang</string>
     <string name="message_action_jump_to_relation">Lompat ke Relasi</string>
     <string name="settings_classic_composer">Penyusun Klasik</string>
@@ -3023,7 +3022,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="media_info_resolution">Resolusi</string>
     <string name="media_info_duration">Durasi</string>
     <string name="media_info_frame_rate">Laju bingkai</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">Bitrate</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">Rotasi</string>
@@ -3569,8 +3567,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="settings_backup_import_device">Pengaturan perangkat</string>
     <string name="settings_backup_import_not_signed_in">%1$s (belum masuk)</string>
     <string name="settings_backup_import_action">Impor dan mulai ulang</string>
-    <string name="settings_compress_media_by_default">Kompres gambar dan video</string>
-    <string name="settings_compress_media_by_default_summary">Perkecil gambar dan video yang diunggah secara bawaan agar terkirim lebih cepat</string>
     <string name="attachment_send_original">Asli</string>
     <string name="attachment_compress">Kompres</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3896,4 +3892,39 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="attachment_viewer_search_packs">Cari paket gambar</string>
     <string name="attachment_viewer_preparing_sticker">Menyiapkan stiker…</string>
     <string name="attachment_viewer_no_editable_packs">Tidak ada paket stiker yang dapat Anda edit</string>
+    <string name="compression_jpeg_quality">Kualitas JPEG</string>
+    <string name="compression_settings_summary">Pilih cara foto, gambar animasi, dan video dikompres saat diunggah.</string>
+    <string name="compression_photos">Kompresi foto</string>
+    <string name="compression_animations">Kompresi gambar animasi</string>
+    <string name="compression_videos">Kompresi video</string>
+    <string name="compression_bitrate">Bitrate</string>
+    <string name="compression_frame_rate">Laju bingkai</string>
+    <string name="compression_auto_bitrate">Otomatis</string>
+    <string name="compression_video_unsupported">Perangkat ini mengirim video dengan kualitas aslinya.</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">Masukkan ukuran minimal 1 px</string>
+    <string name="compression_short_side">Sisi pendek maksimum (px)</string>
+    <string name="compression_preset_original">Asli</string>
+    <string name="compression_preset_high">Tinggi</string>
+    <string name="compression_preset_balanced">Seimbang</string>
+    <string name="compression_preset_small">Kecil</string>
+    <string name="compression_preset_custom">Kustom</string>
+    <string name="compression_frame_rate_original">Asli (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">Dibatasi pada bitrate sumber</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s → %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">Asli, tidak dikompres</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">laju bingkai asli</string>
+    <string name="compression_summary_auto_bitrate">bitrate otomatis</string>
+    <string name="compression_summary_quality">kualitas %1$d%%</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="other">%1$s • 1 dari %2$d bingkai</item>
+    </plurals>
 </resources>

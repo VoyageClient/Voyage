@@ -25,6 +25,7 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 import org.matrix.android.sdk.api.MatrixCoroutineDispatchers
+import org.matrix.android.sdk.api.session.content.ContentAttachmentData
 import org.matrix.android.sdk.api.util.MimeTypes
 import org.matrix.android.sdk.internal.util.TemporaryFileCreator
 import org.robolectric.RobolectricTestRunner
@@ -115,6 +116,17 @@ class ImageCompressorFormatTest {
             unmockkObject(AnimatedImageReader)
             frame.recycle()
         }
+    }
+
+    @Test
+    fun `a profile limit that would make a small image heavier leaves it alone`() = runBlocking {
+        val source = png(Color.RED)
+        val photo = ContentAttachmentData(queryUri = source.toURI().toString(), mimeType = "image/png", type = ContentAttachmentData.Type.IMAGE)
+
+        val result = compressor.compress(source, photo.copy(imageEncoderQuality = 100))
+
+        assertEquals(source, result.file)
+        assertEquals("image/jpeg", compressor.compress(source, photo.copy(compressionWidth = 30, compressionHeight = 20)).mimeType)
     }
 
     private fun gif() = temporaryFolder.newFile().apply {

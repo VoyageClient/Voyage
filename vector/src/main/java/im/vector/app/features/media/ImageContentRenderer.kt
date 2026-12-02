@@ -50,6 +50,7 @@ import im.vector.app.core.glide.RestartAnimationListener
 import im.vector.app.core.glide.ViewerDownsample
 import im.vector.app.core.ui.PerformanceMode
 import im.vector.app.core.ui.model.Size
+import im.vector.app.core.ui.views.RoundedCornerImageView
 import im.vector.app.core.utils.DimensionConverter
 import im.vector.app.features.home.room.detail.timeline.render.TimelineRenderingScope
 import im.vector.app.features.home.room.detail.timeline.render.staticTimelineHost
@@ -124,6 +125,7 @@ class ImageContentRenderer @Inject constructor(
             override val senderName: String? = null,
             override val timestampMs: Long? = null,
             val preservedVideo: File? = null,
+            val localPreviewFps: Int? = null,
     ) : AttachmentData
 
     enum class Mode {
@@ -235,6 +237,7 @@ class ImageContentRenderer @Inject constructor(
                 return
             }
         }
+        applyUploadPreview(data, imageView)
         // renderFailed leaves FIT_XY behind, which would stretch the picture a later load draws here.
         imageView.scaleType = ImageView.ScaleType.CENTER_CROP
         // Same keep-the-drawn-picture rule as render(data, mode, …).
@@ -493,6 +496,13 @@ class ImageContentRenderer @Inject constructor(
                         "bounds=${resource.bounds} callback=${resource.callback?.javaClass?.simpleName} view=${System.identityHashCode(this)}" }
     }
 
+    private fun applyUploadPreview(data: Data, imageView: ImageView) {
+        if (imageView !is RoundedCornerImageView) return
+        val local = data.isLocalContent
+        val size = if (local && data.width != null && data.width > 0 && data.height != null && data.height > 0) Size(data.width, data.height) else null
+        imageView.setUploadPreview(data.localPreviewFps.takeIf { local }, size)
+    }
+
     private val Data.isLocalContent get() = allowNonMxcUrls && url.isLocalMediaUri()
 
     /**
@@ -532,6 +542,7 @@ class ImageContentRenderer @Inject constructor(
             // Anything drawing a play badge over the thumbnail has no room for a second symbol.
             showFailureGlyph: Boolean = true,
     ) {
+        applyUploadPreview(data, imageView)
         val size = processSize(data, mode)
         imageView.timelineHost()?.let { host ->
             val offline = host.resolveMedia(data, imageView)
@@ -894,6 +905,7 @@ class ImageContentRenderer @Inject constructor(
      * placeholder, so nothing is fetched until the user reveals it.
      */
     fun renderHidden(data: Data, mode: Mode, imageView: ImageView, forceSolidColor: Boolean) {
+        (imageView as? RoundedCornerImageView)?.setUploadPreview(null, null)
         DebugLog.i { "MEDIADBG renderHidden event=${data.eventId} view=${viewId(imageView)} url=${data.url}" }
         imageView.startRender()
         val size = processSize(data, mode)
@@ -963,6 +975,7 @@ class ImageContentRenderer @Inject constructor(
     }
 
     fun clear(imageView: ImageView) {
+        (imageView as? RoundedCornerImageView)?.setUploadPreview(null, null)
         DebugLog.i { "MEDIADBG clear view=${viewId(imageView)} caller=${MediaDebug.callers(2)} " +
                         "last=${imageView.lastRender()?.let { "(event=${it.data.eventId} completed=${it.completed})" }} " +
                         "drawable=${MediaDebug.drawable(imageView.drawable)} request=${MediaDebug.request(imageView)}" }
@@ -1144,12 +1157,14 @@ class ImageContentRenderer @Inject constructor(
             // otherwise differs, so the poster visibly jumps when the server thumbnail swaps in.
             glideRequests
                     .load(android.net.Uri.parse(data.url))
+                    .disallowHardwareConfig()
                     .frame(0)
                     .diskCacheStrategy(DiskCacheStrategy.NONE)
         } else if (usesDataLoader) {
             // ByteBuffer decoding preserves animation; the SDK also gives pending uploads stable cache files.
             glideRequests
                     .load(ImageContentRendererDataLoader.Model(data))
+                    .let { if (isLocalUri) it.disallowHardwareConfig() else it }
                     .diskCacheStrategy(DiskCacheStrategy.NONE)
         } else {
             // Clear image

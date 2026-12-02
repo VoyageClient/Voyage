@@ -34,6 +34,10 @@ class AttachmentsPreviewOriginalTest {
             height = 3000,
     )
 
+    private fun originals(vararg attachments: ContentAttachmentData) = AttachmentsPreviewAction.ApplyCompressionDefault(
+            attachments.associate { it.queryUri to CompressionProfile(false, CompressionSettings()) },
+    )
+
     private fun state(vararg attachments: ContentAttachmentData) = AttachmentsPreviewViewState(AttachmentsPreviewArgs(attachments.toList()))
 
     @Test
@@ -59,17 +63,36 @@ class AttachmentsPreviewOriginalTest {
         val outgoing = state.outgoingOf(photo, rasterizing = false)
 
         outgoing.keepOriginalSize shouldBe false
-        outgoing.compressionQuality shouldBeEqualTo 30
+        outgoing.imageEncoderQuality shouldBeEqualTo 30
         outgoing.compressionWidth shouldBeEqualTo 800
     }
 
     @Test
-    fun `boxes left at the source size are not a resize`() {
+    fun `an explicitly requested source size survives automatic downsizing`() {
         val state = state(photo).copy(
                 compressionSettings = mapOf(photo.queryUri to CompressionSettings(width = 4000, height = 3000)),
         )
 
-        state.outgoingOf(photo, rasterizing = false).hasCustomCompression shouldBe false
+        state.outgoingOf(photo, rasterizing = false).compressionWidth shouldBeEqualTo 4000
+    }
+
+    @Test
+    fun `a mixed selection keeps separate profiles when compression is toggled`() {
+        val model = AttachmentsPreviewViewModel(state(video, photo))
+        model.handle(AttachmentsPreviewAction.ApplyCompressionDefault(mapOf(
+                video.queryUri to CompressionProfile(false, CompressionSettings(bitrate = 6_000_000, shortSide = 1080)),
+                photo.queryUri to CompressionProfile(true, CompressionSettings(quality = 90)),
+        )))
+        withState(model) {
+            it.outgoingOf(video, false).hasCustomCompression shouldBe false
+            it.outgoingOf(photo, false).imageEncoderQuality shouldBeEqualTo 90
+        }
+        model.handle(AttachmentsPreviewAction.SetKeepOriginalSize(false))
+        withState(model) {
+            val outgoing = it.outgoingOf(video, false)
+            outgoing.compressionBitrate shouldBeEqualTo 6_000_000
+            outgoing.compressionShortSide shouldBeEqualTo 1080
+        }
     }
 
     @Test
@@ -87,7 +110,7 @@ class AttachmentsPreviewOriginalTest {
     fun `compression off by default starts compressible items as originals`() {
         val viewModel = AttachmentsPreviewViewModel(state(photo, document))
 
-        viewModel.handle(AttachmentsPreviewAction.ApplyCompressionDefault(compress = false))
+        viewModel.handle(originals(photo))
 
         withState(viewModel) { state ->
             state.keepOriginalSize shouldBeEqualTo setOf(photo.queryUri)
@@ -97,10 +120,10 @@ class AttachmentsPreviewOriginalTest {
     @Test
     fun `the default is only applied once, so a recreated view keeps the choices made`() {
         val viewModel = AttachmentsPreviewViewModel(state(photo, video))
-        viewModel.handle(AttachmentsPreviewAction.ApplyCompressionDefault(compress = false))
+        viewModel.handle(originals(photo, video))
         viewModel.handle(AttachmentsPreviewAction.SetKeepOriginalSize(false))
 
-        viewModel.handle(AttachmentsPreviewAction.ApplyCompressionDefault(compress = false))
+        viewModel.handle(originals(photo, video))
 
         withState(viewModel) { state ->
             state.keepOriginalSize shouldBeEqualTo setOf(video.queryUri)

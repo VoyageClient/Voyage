@@ -2954,7 +2954,6 @@
     <string name="attachment_compression_width">چوڑائی</string>
     <string name="attachment_compression_height">اونچائی</string>
     <string name="attachment_compression_link">تناسبِ ابعاد مقفل کریں</string>
-    <string name="attachment_compression_source">اصل: %1$d × %2$d</string>
     <string name="attachment_compression_reset">دوبارہ ترتیب دیں</string>
     <string name="message_action_jump_to_relation">متعلقہ پیغام پر جائیں</string>
     <string name="settings_classic_composer">روایتی کمپوزر</string>
@@ -2986,7 +2985,6 @@
     <string name="media_info_resolution">ریزولوشن</string>
     <string name="media_info_duration">دورانیہ</string>
     <string name="media_info_frame_rate">فریم ریٹ</string>
-    <string name="media_info_frame_rate_value">%1$s fps</string>
     <string name="media_info_bitrate">بٹ ریٹ</string>
     <string name="media_info_bitrate_value">%1$d kbps</string>
     <string name="media_info_rotation">گردش</string>
@@ -3539,8 +3537,6 @@
     <string name="settings_backup_import_device">آلے کی ترتیبات</string>
     <string name="settings_backup_import_not_signed_in">%1$s (سائن اِن نہیں)</string>
     <string name="settings_backup_import_action">درآمد کریں اور دوبارہ شروع کریں</string>
-    <string name="settings_compress_media_by_default">تصاویر اور ویڈیوز کمپریس کریں</string>
-    <string name="settings_compress_media_by_default_summary">اپ لوڈ کی گئی تصاویر اور ویڈیوز کو بطور ڈیفالٹ چھوٹا کریں تاکہ وہ جلدی بھیجی جائیں</string>
     <string name="attachment_send_original">اصل</string>
     <string name="attachment_compress">کمپریس</string>
     <string name="attachment_estimated_size">~%1$s</string>
@@ -3878,4 +3874,40 @@
     <string name="attachment_viewer_search_packs">تصویری بستے تلاش کریں</string>
     <string name="attachment_viewer_preparing_sticker">اسٹیکر تیار ہو رہا ہے…</string>
     <string name="attachment_viewer_no_editable_packs">کوئی اسٹیکر بستہ نہیں جسے آپ ترمیم کر سکیں</string>
+    <string name="compression_jpeg_quality">JPEG معیار</string>
+    <string name="compression_settings_summary">منتخب کریں کہ اپ لوڈ کے لیے تصاویر، متحرک تصاویر اور ویڈیوز کو کیسے کمپریس کیا جائے۔</string>
+    <string name="compression_photos">تصویر کا دباؤ</string>
+    <string name="compression_animations">متحرک تصویر کا دباؤ</string>
+    <string name="compression_videos">ویڈیو کا دباؤ</string>
+    <string name="compression_bitrate">بٹ ریٹ</string>
+    <string name="compression_frame_rate">فریم ریٹ</string>
+    <string name="compression_auto_bitrate">خودکار</string>
+    <string name="compression_video_unsupported">یہ آلہ ویڈیوز کو ان کے اصل معیار میں بھیجتا ہے۔</string>
+    <string name="compression_kbps">%1$s kbps</string>
+    <string name="compression_mbps">%1$s Mbps</string>
+    <string name="compression_positive_size">کم از کم 1 px کا سائز درج کریں</string>
+    <string name="compression_short_side">چھوٹے ضلع کی زیادہ سے زیادہ حد (px)</string>
+    <string name="compression_preset_original">اصل</string>
+    <string name="compression_preset_high">اعلیٰ</string>
+    <string name="compression_preset_balanced">متوازن</string>
+    <string name="compression_preset_small">چھوٹا</string>
+    <string name="compression_preset_custom">حسبِ ضرورت</string>
+    <string name="compression_frame_rate_original">اصل (%1$s)</string>
+    <string name="compression_unit_kbps">kbps</string>
+    <string name="compression_unit_mbps">Mbps</string>
+    <string name="compression_unit_megabytes">MB</string>
+    <string name="compression_bitrate_capped">ماخذ کے بٹ ریٹ تک محدود</string>
+    <string name="compression_dimensions">%1$d × %2$d</string>
+    <string name="compression_change">%1$s ← %2$s</string>
+    <string name="compression_size_saving">%1$s (−%2$d%%)</string>
+    <string name="compression_summary_disabled">اصل، بغیر دباؤ کے</string>
+    <string name="compression_summary_short_side">%1$d px</string>
+    <string name="compression_summary_original_fps">اصل فریم ریٹ</string>
+    <string name="compression_summary_auto_bitrate">خودکار بٹ ریٹ</string>
+    <string name="compression_summary_quality">%1$d%% معیار</string>
+    <string name="media_info_frame_rate_value">%1$s FPS</string>
+    <plurals name="compression_frame_rate_fraction">
+        <item quantity="one">%1$s • ہر %2$d میں سے 1 فریم</item>
+        <item quantity="other">%1$s • ہر %2$d میں سے 1 فریم</item>
+    </plurals>
 </resources>

@@ -58,34 +58,64 @@ class CompressionSettingsTest {
     }
 
     @Test
-    fun `boxes left at the source size are not a resize request`() {
-        // Both boxes are seeded from the source, so an untouched sheet must send nothing at all —
-        // this is what stops every attachment being re-encoded just for opening the sheet.
-        val untouched = CompressionSettings(width = 1920, height = 1080)
-
-        untouched.withoutRedundantSize(1920, 1080) shouldBeEqualTo CompressionSettings(width = null, height = null)
-    }
-
-    @Test
-    fun `a size that differs on either axis survives`() {
-        CompressionSettings(width = 960, height = 1080).withoutRedundantSize(1920, 1080).width shouldBeEqualTo 960
-        CompressionSettings(width = 1920, height = 540).withoutRedundantSize(1920, 1080).height shouldBeEqualTo 540
-    }
-
-    @Test
-    fun `dropping a redundant size keeps the quality that was chosen`() {
-        val qualityOnly = CompressionSettings(quality = 20, width = 1920, height = 1080)
-                .withoutRedundantSize(1920, 1080)
-
-        qualityOnly.quality shouldBeEqualTo 20
-        qualityOnly.isDefault shouldBeEqualTo false
-    }
-
-    @Test
     fun `a half-filled pair is still resolved to both sides`() {
         // The compressors need a complete pair; a width with a null height used to be dropped.
         val fromWidthAlone = CompressionSettings(width = null, height = null).withWidth(640, widescreen)
 
         (fromWidthAlone.width != null && fromWidthAlone.height != null) shouldBeEqualTo true
+    }
+
+    @Test
+    fun `untouched settings read as the balanced preset`() {
+        CompressionPreset.matching(CompressionMedia.VIDEO, CompressionSettings()) shouldBeEqualTo CompressionPreset.BALANCED
+    }
+
+    @Test
+    fun `each preset recognizes its own settings, whatever the aspect lock`() {
+        CompressionMedia.values().forEach { media ->
+            CompressionPreset.values().forEach { preset ->
+                CompressionPreset.matching(media, preset.settings(media).copy(linked = false)) shouldBeEqualTo preset
+            }
+        }
+    }
+
+    @Test
+    fun `presets never ask for more than the source has`() {
+        val source = CompressionSource(width = 1920, height = 1080, fps = 24f, bitrate = 3_000_000, durationUs = 10_000_000)
+        CompressionPreset.HIGH.settings(CompressionMedia.VIDEO, source).bitrate shouldBeEqualTo 3_000_000
+        val small = CompressionPreset.SMALL.settings(CompressionMedia.VIDEO, source)
+        small.frameRate shouldBeEqualTo null
+        small.bitrate shouldBeEqualTo 800_000
+        CompressionPreset.SMALL.settings(CompressionMedia.VIDEO, source.copy(bitrate = 1_000_000)).bitrate shouldBeEqualTo 500_000
+    }
+
+    @Test
+    fun `a saved default above the source still reads as its preset`() {
+        val source = CompressionSource(width = 1920, height = 1080, fps = 30f, bitrate = 3_000_000)
+        val saved = CompressionPreset.HIGH.settings(CompressionMedia.VIDEO)
+        CompressionPreset.matching(CompressionMedia.VIDEO, saved, source) shouldBeEqualTo CompressionPreset.HIGH
+    }
+
+    @Test
+    fun `the frame-rate slider ends at the source's rate, rounded up`() {
+        frameRateCeiling(59.94f) shouldBeEqualTo 60
+        frameRateCeiling(30f) shouldBeEqualTo 30
+        frameRateCeiling(30.004f) shouldBeEqualTo 30
+        frameRateCeiling(null) shouldBeEqualTo 241
+    }
+
+    @Test
+    fun `only even divisions of the source read as keeping every nth frame`() {
+        frameRateDivisor(60f, 30) shouldBeEqualTo 2
+        frameRateDivisor(59.94f, 15) shouldBeEqualTo 4
+        frameRateDivisor(60f, 24) shouldBeEqualTo null
+        frameRateDivisor(30f, 25) shouldBeEqualTo null
+    }
+
+    @Test
+    fun `an exact size or a tweak away from a preset is custom`() {
+        val small = CompressionPreset.SMALL.settings(CompressionMedia.VIDEO)
+        CompressionPreset.matching(CompressionMedia.VIDEO, small.copy(frameRate = 24)) shouldBeEqualTo null
+        CompressionPreset.matching(CompressionMedia.PHOTO, CompressionSettings(width = 640, height = 480)) shouldBeEqualTo null
     }
 }

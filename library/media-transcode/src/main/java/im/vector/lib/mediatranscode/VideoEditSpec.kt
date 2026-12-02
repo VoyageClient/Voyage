@@ -46,6 +46,7 @@ data class VideoEditSpec(
         val volume: Float = 1f,
         val reversed: Boolean = false,
         val tiltDegrees: Float = 0f,
+        val maxFrameRate: Int? = null,
 ) {
     val isAmplified get() = abs(volume - 1f) > VOLUME_TOLERANCE
 
@@ -55,7 +56,7 @@ data class VideoEditSpec(
     val isTilted get() = tiltDegrees != 0f
 
     /** Only the GL stage can change geometry, and only re-encoding can change the bitrate. */
-    val needsTranscode get() = crop != null || targetWidth != null || targetBitrate != null || isRetimed || isTilted
+    val needsTranscode get() = crop != null || targetWidth != null || targetBitrate != null || maxFrameRate != null || isRetimed || isTilted
 
     companion object {
         private const val VOLUME_TOLERANCE = 0.001f
