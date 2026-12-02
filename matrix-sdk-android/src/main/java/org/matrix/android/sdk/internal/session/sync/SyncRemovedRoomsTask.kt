@@ -8,6 +8,8 @@
 package org.matrix.android.sdk.internal.session.sync
 
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.withContext
+import org.matrix.android.sdk.api.MatrixCoroutineDispatchers
 import org.matrix.android.sdk.api.session.events.model.Event
 import org.matrix.android.sdk.api.session.events.model.EventType
 import org.matrix.android.sdk.api.session.room.model.Membership
@@ -21,11 +23,14 @@ import org.matrix.android.sdk.internal.di.SessionDatabase
 import org.matrix.android.sdk.internal.di.UserId
 import org.matrix.android.sdk.internal.network.GlobalErrorReceiver
 import org.matrix.android.sdk.internal.network.executeRequest
+import org.matrix.android.sdk.internal.network.toFailure
 import org.matrix.android.sdk.internal.session.SessionScope
 import org.matrix.android.sdk.internal.session.events.getFixedRoomMemberContent
 import org.matrix.android.sdk.internal.session.sync.handler.SyncResponsePostTreatmentAggregatorHandler
 import org.matrix.android.sdk.internal.session.sync.handler.room.SqlRoomSyncHandler
+import org.matrix.android.sdk.internal.session.sync.parsing.LeftRoomsSyncParser
 import org.matrix.android.sdk.internal.task.Task
+import retrofit2.awaitResponse
 import timber.log.Timber
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
@@ -52,6 +57,8 @@ internal class DefaultSyncRemovedRoomsTask @Inject constructor(
         @SessionDatabase private val sessionDbDispatcher: CoroutineDispatcher,
         private val stores: SessionStores,
         @UserId private val userId: String,
+        private val leftRoomsSyncParser: LeftRoomsSyncParser,
+        private val coroutineDispatchers: MatrixCoroutineDispatchers,
 ) : SyncRemovedRoomsTask {
 
     private val inFlight = AtomicBoolean(false)
@@ -66,10 +73,11 @@ internal class DefaultSyncRemovedRoomsTask @Inject constructor(
         if (!inFlight.compareAndSet(false, true)) return
         try {
             val response = executeRequest(globalErrorReceiver) {
-                syncAPI.sync(params = mapOf("timeout" to "0", "filter" to FILTER))
+                syncAPI.syncStream(params = mapOf("timeout" to "0", "filter" to FILTER)).awaitResponse()
             }
-            val toImport = response.rooms?.leave.orEmpty().filter { (roomId, roomSync) ->
-                isImportable(roomId, roomSync)
+            if (!response.isSuccessful) throw response.toFailure(globalErrorReceiver)
+            val toImport = withContext(coroutineDispatchers.io) {
+                response.body()?.use { body -> leftRoomsSyncParser.parse(body.source(), ::isImportable) }.orEmpty()
             }
             Timber.i("SyncRemovedRooms: importing ${toImport.size} kicked/banned room(s)")
             val aggregator = SyncResponsePostTreatmentAggregator()
@@ -135,6 +143,7 @@ internal class DefaultSyncRemovedRoomsTask @Inject constructor(
         // timeline limit 1 keeps the response small (it also re-includes every joined room);
         // opening a recovered room back-paginates from the chunk's prev_batch instead.
         private const val FILTER =
-                """{"room":{"include_leave":true,"timeline":{"limit":1,"lazy_load_members":true},"state":{"lazy_load_members":true}},"presence":{"types":[]}}"""
+                """{"room":{"include_leave":true,"timeline":{"limit":1,"lazy_load_members":true},"state":{"lazy_load_members":true},""" +
+                        """"ephemeral":{"types":[]},"account_data":{"types":[]}},"presence":{"types":[]},"account_data":{"types":[]}}"""
     }
 }
