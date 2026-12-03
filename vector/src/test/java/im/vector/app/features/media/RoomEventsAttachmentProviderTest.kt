@@ -153,6 +153,42 @@ class RoomEventsAttachmentProviderTest {
     }
 
     @Test
+    fun `the tapped page of an own message is the room list's page for it`() {
+        fun tapped(galleryIndex: Int?, stableId: String) = DataAttachmentRoomProvider(
+                attachments = listOf(
+                        VideoContentRenderer.Data(
+                                eventId = "\$server",
+                                filename = "two.mp4",
+                                mimeType = "video/mp4",
+                                url = "mxc://example.org/two",
+                                elementToDecrypt = null,
+                                galleryIndex = galleryIndex,
+                                thumbnailMediaData = ImageContentRenderer.Data(
+                                        eventId = "\$server", filename = "two.mp4", mimeType = "video/mp4", url = null, elementToDecrypt = null,
+                                        height = 10, maxHeight = 10, width = 20, maxWidth = 20, stableId = stableId, galleryIndex = galleryIndex,
+                                ),
+                        )
+                ),
+                room = null,
+                imageContentRenderer = mockk(relaxed = true),
+                dateFormatter = mockk(relaxed = true),
+                fileService = mockk(relaxed = true),
+                coroutineScope = CoroutineScope(Dispatchers.Unconfined),
+                stringProvider = mockk(relaxed = true),
+        )
+        val video = mapOf(
+                "msgtype" to "m.video", "body" to "two.mp4", "url" to "mxc://example.org/two",
+                "info" to mapOf("w" to 20, "h" to 10, "mimetype" to "video/mp4", "size" to 2, "duration" to 4000),
+        )
+        val single = aProvider(listOf(aTimelineEvent("\$server", video, transactionId = "\$local-echo")))
+        assertEquals(single.getAttachmentIdAt(0), tapped(galleryIndex = null, stableId = "\$local-echo").getAttachmentIdAt(0))
+
+        val gallery = aProvider(listOf(aTimelineEvent("\$server", aGalleryContent(), transactionId = "\$local-echo")))
+        // A gallery tile's stable id carries its page suffix already.
+        assertEquals(gallery.getAttachmentIdAt(1), tapped(galleryIndex = 1, stableId = "\$local-echo#1").getAttachmentIdAt(0))
+    }
+
+    @Test
     fun `cached videos reach the player without a loading state or download`() {
         val cachedFile = File("/tmp/cached-viewer-video.mp4")
         val fileService = mockk<FileService>(relaxed = true)

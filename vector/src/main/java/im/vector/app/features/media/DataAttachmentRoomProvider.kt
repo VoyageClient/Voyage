@@ -36,11 +36,16 @@ class DataAttachmentRoomProvider(
         stringProvider = stringProvider
 ) {
 
+    // On the stable id, as RoomEventsAttachmentProvider keys its pages: a provider swap must not re-create an own message's page.
     override fun getAttachmentIdAt(position: Int): String = when (val item = getItem(position)) {
-        is ImageContentRenderer.Data -> galleryPageId(item.eventId, item.galleryIndex)
-        is VideoContentRenderer.Data -> galleryPageId(item.eventId, item.galleryIndex)
+        is ImageContentRenderer.Data -> stablePageId(item.stableId, item.galleryIndex)
+        is VideoContentRenderer.Data -> stablePageId(item.thumbnailMediaData.stableId, item.galleryIndex)
         else -> item.eventId
     }
+
+    // A gallery tile's stable id already carries its page suffix; anything else is the event's.
+    private fun stablePageId(stableId: String, galleryIndex: Int?): String =
+            galleryPageId(galleryIndex?.let { stableId.removeSuffix("#$it") } ?: stableId, galleryIndex)
 
     override fun getAttachmentInfoAt(position: Int): AttachmentInfo {
         return getItem(position).let {
