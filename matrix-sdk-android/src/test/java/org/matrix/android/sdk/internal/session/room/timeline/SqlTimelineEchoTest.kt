@@ -23,6 +23,7 @@ import org.junit.runner.RunWith
 import org.matrix.android.sdk.api.MatrixCoroutineDispatchers
 import org.matrix.android.sdk.api.session.events.model.Event
 import org.matrix.android.sdk.api.session.events.model.EventType
+import org.matrix.android.sdk.api.session.room.send.SendState
 import org.matrix.android.sdk.api.session.room.sender.SenderInfo
 import org.matrix.android.sdk.api.session.room.timeline.Timeline
 import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
@@ -167,6 +168,56 @@ internal class SqlTimelineEchoTest {
             timeline.onLocalEchoCreated(roomId, echo)
             runCurrent()
             assertEquals(listOf("new ${echo.eventId}", "shown ${echo.eventId}"), calls)
+        } finally {
+            timeline.dispose()
+            runCurrent()
+            db.close()
+        }
+    }
+
+    @Test
+    fun `a paused timeline leaves echo updates to the rebuild on resume`() = runTest {
+        val db = FakeSessionDatabase()
+        val roomId = "!room:example.org"
+        val chunkId = db.stores.chunk.insert(roomId, null, null, true, true, null, false)
+        val main = StandardTestDispatcher(testScheduler, "main")
+        val read = StandardTestDispatcher(testScheduler, "read")
+        val previous = message(roomId, "\$previous", 1L)
+        val echo = message(roomId, "\$local.echo", 2L)
+        val loader = mockk<SqlChunkSnapshotLoader>()
+        every { loader.chunkChangesFlow(chunkId) } returns emptyFlow()
+        every { loader.sendingChangesFlow(roomId) } returns emptyFlow()
+        every { loader.ignoredUserIdsFlow() } returns emptyFlow()
+        every { loader.annotationSummaryChangesFlow(roomId) } returns emptyFlow()
+        every { loader.readReceiptChangesFlow(roomId) } returns emptyFlow()
+        every { loader.sendingEvents(roomId) } returns emptyList()
+        every { loader.chunkEventCount(chunkId) } returns 1L
+        every { loader.chunkSnapshotNewest(chunkId, any()) } returns listOf(previous)
+        every { loader.chunkSnapshotAfter(chunkId, any(), any()) } returns emptyList()
+        every { loader.chunkEventCountFrom(chunkId, any(), any()) } returns 1L
+        val timeline = timeline(db, roomId, loader, main, read)
+        val published = mutableListOf<List<TimelineEvent>>()
+        timeline.addListener(object : Timeline.Listener {
+            override fun onTimelineUpdated(snapshot: List<TimelineEvent>) {
+                published.add(snapshot)
+            }
+        })
+        try {
+            timeline.start(null)
+            runCurrent()
+            timeline.onLocalEchoCreated(roomId, echo)
+            runCurrent()
+            assertEquals(echo.eventId, published.last().first().eventId)
+
+            timeline.setPaused(true)
+            published.clear()
+            timeline.onLocalEchoUpdated(roomId, echo.eventId, SendState.SENT, null)
+            runCurrent()
+            assertTrue("Published while paused: $published", published.isEmpty())
+
+            timeline.setPaused(false)
+            runCurrent()
+            assertEquals(SendState.SENT, published.last().first { it.eventId == echo.eventId }.root.sendState)
         } finally {
             timeline.dispose()
             runCurrent()

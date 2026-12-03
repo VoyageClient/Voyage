@@ -519,6 +519,13 @@ internal class SqlTimeline(
         }
     }
 
+    // The snapshot goes stale while paused: an echo patched into it would show on resume ahead of the rebuild.
+    private fun deferWhilePaused(): Boolean {
+        if (!rebuildsPaused) return false
+        rebuildPendingWhilePaused = true
+        return true
+    }
+
     @Synchronized
     private fun updateRoomSubscription() {
         val shouldSubscribe = !rebuildsPaused && settings.subscribeToRoom && isStarted.get()
@@ -1502,6 +1509,7 @@ internal class SqlTimeline(
             uiEchoManager.onLocalEchoCreated(timelineEvent)
             uiEchoRevision.incrementAndGet()
             notifyNewTimelineEvents(listOf(timelineEvent.eventId))
+            if (deferWhilePaused()) return@launch
             // A DB-flow rebuild may already have picked the echo up from the sending table.
             if (builtEvents.none { it.eventId == timelineEvent.eventId }) {
                 builtEvents = listOf(timelineEvent) + builtEvents
@@ -1515,6 +1523,7 @@ internal class SqlTimeline(
         timelineScope.launch(coroutineDispatchers.main) {
             if (!uiEchoManager.onSendStateUpdated(eventId, sendState, sendStateDetails)) return@launch
             uiEchoRevision.incrementAndGet()
+            if (deferWhilePaused()) return@launch
             val current = builtEvents
             val idx = current.indexOfFirst { it.eventId == eventId }
             if (idx < 0) return@launch
@@ -1539,6 +1548,7 @@ internal class SqlTimeline(
             // Also drops any stranded in-memory copy, its send-state override and its reaction echo.
             uiEchoManager.onSyncedEvent(eventId, dropReactionEcho = true)
             uiEchoRevision.incrementAndGet()
+            if (deferWhilePaused()) return@launch
             val current = builtEvents
             val idx = current.indexOfFirst { it.eventId == eventId }
             if (idx < 0) return@launch
