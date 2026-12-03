@@ -9,6 +9,7 @@ package im.vector.app.features.home.room.detail.timeline.image
 
 import im.vector.app.core.extensions.getVectorLastMessageContent
 import im.vector.app.core.files.allowsLocalMediaUrl
+import im.vector.app.core.files.isLocalMediaUri
 import im.vector.app.features.home.room.detail.timeline.helper.timelineStableId
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.galleryPageId
@@ -84,12 +85,15 @@ private fun TimelineEvent.videoThumbnailRendererData(
         maxHeight: Int,
 ): ImageContentRenderer.Data {
     val videoInfo = content.videoInfo
+    val thumbnailUrl = videoInfo?.getThumbnailUrl()
+    val allowNonMxcUrls = root.sendState.allowsLocalMediaUrl(thumbnailUrl)
     return ImageContentRenderer.Data(
             eventId = eventId,
             stableId = stableId,
             filename = content.getFileName(),
-            mimeType = videoInfo?.thumbnailInfo?.mimeType,
-            url = videoInfo?.getThumbnailUrl(),
+            // Until it uploads, the thumbnail is the local video itself, drawn from its first frame.
+            mimeType = if (allowNonMxcUrls && thumbnailUrl.isLocalMediaUri()) content.mimeType else videoInfo?.thumbnailInfo?.mimeType,
+            url = thumbnailUrl,
             elementToDecrypt = videoInfo?.thumbnailFile?.toElementToDecrypt(),
             // ThumbnailInfo's w/h default to 0 when absent, so they need the guard before
             // they can stand in for the video's own (unrotated) dimensions.
@@ -97,7 +101,7 @@ private fun TimelineEvent.videoThumbnailRendererData(
             maxHeight = maxHeight,
             width = videoInfo?.thumbnailInfo?.width?.takeIf { it > 0 } ?: videoInfo?.width,
             maxWidth = maxWidth,
-            allowNonMxcUrls = false,
+            allowNonMxcUrls = allowNonMxcUrls,
             blurHash = videoInfo?.blurHash,
     )
 }

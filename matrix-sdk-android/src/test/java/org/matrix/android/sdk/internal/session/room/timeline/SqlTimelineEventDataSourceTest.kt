@@ -21,6 +21,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.matrix.android.sdk.api.session.crypto.model.OlmDecryptionResult
 import org.matrix.android.sdk.api.session.events.model.EventType
+import org.matrix.android.sdk.api.session.room.send.SendState
 import org.matrix.android.sdk.internal.database.mapper.TimelineEventMapper
 import org.matrix.android.sdk.internal.database.model.EventEntity
 import org.matrix.android.sdk.internal.database.model.TimelineEventEntity
@@ -82,6 +83,33 @@ internal class SqlTimelineEventDataSourceTest {
             assertEquals(EventType.MESSAGE, event.root.getClearType())
             assertEquals("Hello", event.root.getClearContent()?.get("body"))
         } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `an open local echo flow refreshes when an upload rewrites its content`() = runTest {
+        val db = FakeSessionDatabase()
+        val echoId = "\$local.upload"
+        db.stores.event.insert(EventEntity(eventId = echoId, roomId = roomId, type = EventType.MESSAGE, content = """{"url":"content://example.org/source"}""",
+                sender = "@alice:example.org").apply { sendState = SendState.SENDING })
+                .also { db.stores.timelineEvent.insert(TimelineEventEntity(eventId = echoId, roomId = roomId, localId = 1), chunkId = null, rootEventDbId = it) }
+        val source = source(db, StandardTestDispatcher(testScheduler), TimelineDecryptionSignal())
+        val urls = mutableListOf<Any?>()
+        val collector = backgroundScope.launch {
+            source.getTimelineEventFlow(roomId, echoId).collect { urls.add(it.get().root.content?.get("url")) }
+        }
+        try {
+            runCurrent()
+            assertEquals(listOf<Any?>("content://example.org/source"), urls)
+
+            val entity = db.stores.event.getByEventId(echoId)!!.apply { content = """{"url":"file:///compressed.mp4"}""" }
+            db.stores.event.updateEcho(entity)
+            runCurrent()
+            assertEquals(listOf<Any?>("content://example.org/source", "file:///compressed.mp4"), urls)
+        } finally {
+            collector.cancel()
+            runCurrent()
             db.close()
         }
     }

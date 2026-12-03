@@ -8,11 +8,14 @@
 package org.matrix.android.sdk.internal.session.room.timeline
 
 import app.cash.sqldelight.coroutines.asFlow
+import app.cash.sqldelight.coroutines.mapToList
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
@@ -66,6 +69,12 @@ internal class SqlTimelineEventDataSource @Inject constructor(
                     database.timelineEventQueries.selectByRoomAndEventId(roomId, eventId).asFlow().map { },
                     // Decryption updates the event table without touching timeline_event.
                     decryptionSignal.rooms.filter { it == roomId }.map { },
+                    // So does an upload, rewriting its local echo's content before the event is sent.
+                    if (LocalEcho.isLocalEchoId(eventId)) {
+                        database.eventQueries.selectEchoStateByRoomAndEventId(roomId, eventId).asFlow().mapToList(dispatcher).distinctUntilChanged().drop(1).map { }
+                    } else {
+                        emptyFlow()
+                    },
             )
                     .conflate()
                     .map {
