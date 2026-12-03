@@ -61,7 +61,12 @@ data class VideoInfo(
          * Information on the encrypted thumbnail file, as specified in End-to-end encryption. Only present if the thumbnail is encrypted.
          */
         @Json(name = "thumbnail_file") val thumbnailFile: EncryptedFileInfo? = null,
-        @Json(name = "xyz.amorgan.blurhash") val blurHash: String? = null
+        @Json(name = "xyz.amorgan.blurhash") val blurHash: String? = null,
+
+        /** Used while a local echo is still being compressed. */
+        @Json(name = "im.voyage.local_estimated_size") val localEstimatedSize: Long? = null,
+        @Json(name = "im.voyage.local_estimated_w") val localEstimatedWidth: Int? = null,
+        @Json(name = "im.voyage.local_estimated_h") val localEstimatedHeight: Int? = null,
 )
 
 /**

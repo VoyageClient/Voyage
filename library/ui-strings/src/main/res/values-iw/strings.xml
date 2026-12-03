@@ -4115,7 +4115,6 @@
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">יש להזין גודל של 1 px לפחות</string>
-    <string name="compression_short_side">צלע קצרה מרבית (px)</string>
     <string name="compression_preset_original">מקורי</string>
     <string name="compression_preset_high">גבוה</string>
     <string name="compression_preset_balanced">מאוזן</string>
@@ -4129,11 +4128,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s ← %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">מקורי, ללא דחיסה</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">קצב פריימים מקורי</string>
-    <string name="compression_summary_auto_bitrate">קצב סיביות אוטומטי</string>
-    <string name="compression_summary_quality">איכות %1$d%%</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="one">%1$s • פריים 1 מכל %2$d</item>
@@ -4144,4 +4138,17 @@
     <string name="settings_jump_back_reply_chain">זכור את כל שרשרת התגובות</string>
     <string name="settings_jump_back_reply_chain_summary">מחזיר אותך דרך כל תגובה שממנה קפצת, אחת אחרי השנייה, במקום רק לאחרונה. גלילה למטה אל מעבר לאחת מהן מדלגת עליה.</string>
     <string name="action_skip_compression">דלג על דחיסה</string>
+    <string name="compression_enabled_title">דחיסה לפני שליחה</string>
+    <string name="compression_enabled_summary">כשכבוי, הקבצים נשלחים כמות שהם אלא אם בוחרים אחרת עבור העלאה</string>
+    <string name="compression_preset_title">הגדרה קבועה מראש</string>
+    <string name="compression_resolution_title">רזולוציה מרבית</string>
+    <string name="compression_resolution_hint">הקטן מבין הרוחב והגובה, בפיקסלים. כל מה שגדול יותר יוקטן בהתאם.</string>
+    <string name="compression_resolution_default">%1$dp (ברירת מחדל)</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">קצב פריימים מרבי</string>
+    <string name="compression_bitrate_title">קצב סיביות מרבי (kbps)</string>
+    <string name="compression_min_size_title">גודל מינימלי לדחיסה</string>
+    <string name="compression_any_size">כל גודל</string>
+    <string name="compression_reset_confirmation">לאפס את הגדרות הדחיסה האלה לברירות המחדל?</string>
+    <string name="compression_positive_number">יש להזין מספר גדול מ-0, או להשאיר ריק לברירת המחדל</string>
 </resources>

@@ -3874,7 +3874,6 @@
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">कम से कम 1 px का साइज़ डालें</string>
-    <string name="compression_short_side">छोटी भुजा की अधिकतम सीमा (px)</string>
     <string name="compression_preset_original">मूल</string>
     <string name="compression_preset_high">उच्च</string>
     <string name="compression_preset_balanced">संतुलित</string>
@@ -3888,11 +3887,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">मूल, बिना कंप्रेशन</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">मूल फ़्रेम रेट</string>
-    <string name="compression_summary_auto_bitrate">अपने-आप बिटरेट</string>
-    <string name="compression_summary_quality">%1$d%% क्वालिटी</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="one">%1$s • हर %2$d में से 1 फ़्रेम</item>
@@ -3901,4 +3895,17 @@
     <string name="settings_jump_back_reply_chain">पूरी जवाब-श्रृंखला याद रखें</string>
     <string name="settings_jump_back_reply_chain_summary">सिर्फ़ आखिरी की बजाय, जिन जवाबों से आप गए थे उनमें से हर एक पर एक-एक करके वापस ले जाता है। किसी को नीचे स्क्रॉल करके पार कर लेने पर वह छोड़ दिया जाता है।</string>
     <string name="action_skip_compression">कम्प्रेशन छोड़ें</string>
+    <string name="compression_enabled_title">भेजने से पहले कंप्रेस करें</string>
+    <string name="compression_enabled_summary">बंद होने पर, ये जैसी हैं वैसी भेजी जाती हैं, जब तक आप किसी अपलोड के लिए कुछ और न चुनें</string>
+    <string name="compression_preset_title">प्रीसेट</string>
+    <string name="compression_resolution_title">अधिकतम रिज़ॉल्यूशन</string>
+    <string name="compression_resolution_hint">चौड़ाई और ऊँचाई में से छोटी, पिक्सेल में। इससे बड़ा कुछ भी छोटा कर दिया जाता है।</string>
+    <string name="compression_resolution_default">%1$dp (डिफ़ॉल्ट)</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">अधिकतम फ़्रेम रेट</string>
+    <string name="compression_bitrate_title">अधिकतम बिटरेट (kbps)</string>
+    <string name="compression_min_size_title">कंप्रेस करने के लिए न्यूनतम साइज़</string>
+    <string name="compression_any_size">कोई भी साइज़</string>
+    <string name="compression_reset_confirmation">इन कंप्रेशन सेटिंग को डिफ़ॉल्ट पर रीसेट करें?</string>
+    <string name="compression_positive_number">0 से बड़ी संख्या डालें, या डिफ़ॉल्ट के लिए खाली छोड़ दें</string>
 </resources>

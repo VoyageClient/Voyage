@@ -84,16 +84,41 @@ class PreparedMediaEchoTest {
     }
 
     @Test
+    fun `dropping the compression estimate reaches every copy of the media and keeps the rest`() {
+        val estimate = mapOf("im.voyage.local_estimated_size" to 400L, "im.voyage.local_estimated_w" to 640L, "im.voyage.local_estimated_h" to 360L)
+        val info = mapOf("w" to 1920L, "h" to 1080L, "im.voyage.local_preview_fps" to 5L)
+        val content = mapOf(
+                "msgtype" to "m.video",
+                "info" to info + estimate,
+                "m.new_content" to mapOf("msgtype" to "m.video", "info" to info + estimate),
+                "itemtypes" to listOf(mapOf("info" to info + estimate), "text"),
+        )
+
+        assertEquals(
+                mapOf(
+                        "msgtype" to "m.video",
+                        "info" to info,
+                        "m.new_content" to mapOf("msgtype" to "m.video", "info" to info),
+                        "itemtypes" to listOf(mapOf("info" to info), "text"),
+                ),
+                withoutCompressionEstimate(content),
+        )
+    }
+
+    @Test
     fun `local echo uses the requested shorter side in display orientation`() {
         val photo = ContentAttachmentData(queryUri = "file:///photo.jpg", mimeType = "image/jpeg", type = ContentAttachmentData.Type.IMAGE,
                 width = 3000, height = 2000, exifOrientation = 6, size = 2_000_000)
-        assertEquals(photo, photo.forImageUploadPreview(false))
+        assertEquals(photo, photo.forImageUploadPreview(false, minimumBytes = 0))
         val small = photo.copy(size = 1000)
-        assertEquals(small, small.forImageUploadPreview(true))
-        val automatic = photo.forImageUploadPreview(true)
+        assertEquals(small, small.forImageUploadPreview(true, minimumBytes = 1001))
+        assertEquals(800, small.forImageUploadPreview(true, minimumBytes = 1000).compressionWidth)
+        assertEquals(800, small.forImageUploadPreview(true, minimumBytes = 0).compressionWidth)
+        assertEquals(800, small.copy(compressionExplicit = true).forImageUploadPreview(true, minimumBytes = 1001).compressionWidth)
+        val automatic = photo.forImageUploadPreview(true, minimumBytes = 1001)
         assertEquals(800, automatic.compressionWidth)
         assertEquals(1200, automatic.compressionHeight)
-        val custom = photo.copy(compressionShortSide = 120).forImageUploadPreview(true)
+        val custom = photo.copy(compressionShortSide = 120).forImageUploadPreview(true, minimumBytes = 0)
         assertEquals(120, custom.compressionWidth)
         assertEquals(180, custom.compressionHeight)
     }
@@ -106,7 +131,8 @@ class PreparedMediaEchoTest {
             content = ContentMapper.map(mapOf(
                     "msgtype" to if (video) "m.video" else "m.image", "body" to if (video) "clip.mp4" else "photo.jpg", "url" to sourceUrl,
                     "info" to (mapOf("w" to 1920, "h" to 1080, "size" to 1000, "mimetype" to if (video) "video/mp4" else "image/jpeg") +
-                            (if (video) emptyMap() else mapOf("im.voyage.local_preview_fps" to 5))),
+                            mapOf("im.voyage.local_estimated_size" to 400) +
+                            (if (video) mapOf("im.voyage.local_estimated_w" to 640, "im.voyage.local_estimated_h" to 360) else mapOf("im.voyage.local_preview_fps" to 5))),
             ))
         }
         val before = ContentMapper.map(echo.content, castJsonNumbers = true)
@@ -147,6 +173,7 @@ class PreparedMediaEchoTest {
         assertEquals(compressed.toURI().path, android.net.Uri.parse(prepared["url"] as String).path)
         val info = prepared["info"] as Map<*, *>
         assertFalse(info.containsKey("im.voyage.local_preview_fps"))
+        assertFalse(info.keys.any { (it as String).startsWith("im.voyage.local_estimated") })
         assertEquals(320L, info["w"])
         assertEquals(176L, info["h"])
         if (video) {

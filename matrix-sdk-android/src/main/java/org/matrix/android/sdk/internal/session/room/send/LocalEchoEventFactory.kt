@@ -658,6 +658,7 @@ internal class LocalEchoEventFactory @Inject constructor(
                         width = width?.toInt() ?: 0,
                         height = height?.toInt() ?: 0,
                         localPreviewFps = attachment.compressionFrameRate.takeUnless { attachment.keepOriginalSize },
+                        localEstimatedSize = attachment.estimatedSize.takeUnless { attachment.keepOriginalSize },
                         size = attachment.size
                 ),
                 url = attachment.queryUri,
@@ -745,7 +746,10 @@ internal class LocalEchoEventFactory @Inject constructor(
                         duration = attachment.duration?.toInt() ?: 0,
                         // Glide will be able to use the local path and extract a thumbnail.
                         thumbnailUrl = attachment.queryUri,
-                        thumbnailInfo = thumbnailInfo
+                        thumbnailInfo = thumbnailInfo,
+                        localEstimatedSize = attachment.estimatedSize.takeUnless { attachment.keepOriginalSize },
+                        localEstimatedWidth = attachment.estimatedWidth.takeUnless { attachment.keepOriginalSize },
+                        localEstimatedHeight = attachment.estimatedHeight.takeUnless { attachment.keepOriginalSize },
                 ),
                 url = attachment.queryUri,
                 relatesTo = relatesTo ?: rootThreadEventId?.let { generateThreadRelationContent(it) },

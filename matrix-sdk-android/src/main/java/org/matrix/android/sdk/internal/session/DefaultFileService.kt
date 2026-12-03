@@ -39,6 +39,7 @@ import org.matrix.android.sdk.api.session.content.ContentUrlResolver
 import org.matrix.android.sdk.api.session.crypto.attachments.ElementToDecrypt
 import org.matrix.android.sdk.api.session.crypto.model.EncryptedFileInfo
 import org.matrix.android.sdk.api.session.file.FileService
+import org.matrix.android.sdk.api.settings.LightweightSettingsStorage
 import org.matrix.android.sdk.api.util.MimeTypes
 import org.matrix.android.sdk.api.util.md5
 import org.matrix.android.sdk.internal.crypto.attachments.MXEncryptedAttachments
@@ -49,6 +50,7 @@ import org.matrix.android.sdk.internal.network.httpclient.addAuthenticationHeade
 import org.matrix.android.sdk.internal.network.token.AccessTokenProvider
 import org.matrix.android.sdk.internal.session.content.UploadedMediaCache
 import org.matrix.android.sdk.internal.session.content.VideoCompressor
+import org.matrix.android.sdk.internal.session.content.isBelowCompressionThreshold
 import org.matrix.android.sdk.internal.session.content.uploadVideoBitrate
 import org.matrix.android.sdk.internal.session.download.DownloadProgressInterceptor.Companion.DOWNLOAD_PROGRESS_INTERCEPTOR_HEADER
 import org.matrix.android.sdk.internal.util.file.AtomicFileCreator
@@ -77,6 +79,7 @@ internal class DefaultFileService @Inject constructor(
         private val videoCompressor: VideoCompressor,
         private val pendingMediaUploadRegistry: org.matrix.android.sdk.internal.session.content.PendingMediaUploadRegistry,
         private val taskExecutor: org.matrix.android.sdk.internal.task.TaskExecutor,
+        private val lightweightSettingsStorage: LightweightSettingsStorage,
 ) : FileService, UploadedMediaCache {
 
     private val uploadCacheLock = Any()
@@ -135,17 +138,18 @@ internal class DefaultFileService @Inject constructor(
         if (attachment.keepOriginalSize && !attachment.hasCustomCompression) return@withContext sourceSize
         when (attachment.type) {
             ContentAttachmentData.Type.IMAGE -> if (attachment.getSafeMimeType() == MimeTypes.Svg) null else withImageSource(attachment) { workingFile ->
+                if (lightweightSettingsStorage.isBelowCompressionThreshold(attachment) { workingFile }) return@withImageSource workingFile.length()
                 val compressed = imageCompressor.compress(workingFile, attachment)
                 compressed.file.length().also { if (compressed.file != workingFile) StorageDiagnostics.delete(compressed.file, "compression-discard") }
             }
-            ContentAttachmentData.Type.VIDEO -> videoCompressor.estimateSize(
+            ContentAttachmentData.Type.VIDEO -> if (lightweightSettingsStorage.isBelowCompressionThreshold(attachment)) {
+                sourceSize
+            } else videoCompressor.estimateSize(
                     Uri.parse(attachment.queryUri),
                     attachment.size,
                     frameRate = attachment.compressionFrameRate,
-                    shortSide = attachment.compressionShortSide,
-                    targetWidth = attachment.compressionWidth,
-                    targetHeight = attachment.compressionHeight,
                     targetBitrate = attachment.uploadVideoBitrate,
+                    explicit = attachment.compressionExplicit,
             ).takeIf { it > 0 }
             else -> sourceSize
         }

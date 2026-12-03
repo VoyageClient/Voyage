@@ -3902,7 +3902,6 @@
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">1 px 以上のサイズを入力してください</string>
-    <string name="compression_short_side">短辺の最大値 (px)</string>
     <string name="compression_preset_original">オリジナル</string>
     <string name="compression_preset_high">高</string>
     <string name="compression_preset_balanced">標準</string>
@@ -3916,11 +3915,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">オリジナル（圧縮なし）</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">元のフレームレート</string>
-    <string name="compression_summary_auto_bitrate">ビットレート自動</string>
-    <string name="compression_summary_quality">画質 %1$d%%</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="other">%1$s • %2$d フレームごとに 1 枚</item>
@@ -3928,4 +3922,17 @@
     <string name="settings_jump_back_reply_chain">返信の経路をすべて記憶</string>
     <string name="settings_jump_back_reply_chain_summary">最後の1つだけでなく、ジャンプ元の返信すべてに1つずつ順に戻ります。下にスクロールして通り過ぎた返信はスキップされます。</string>
     <string name="action_skip_compression">圧縮をスキップ</string>
+    <string name="compression_enabled_title">送信前に圧縮する</string>
+    <string name="compression_enabled_summary">オフの場合、アップロードごとに変更しない限りそのまま送信されます</string>
+    <string name="compression_preset_title">プリセット</string>
+    <string name="compression_resolution_title">最大解像度</string>
+    <string name="compression_resolution_hint">幅と高さのうち小さい方のピクセル数です。これより大きいものは縮小されます。</string>
+    <string name="compression_resolution_default">%1$dp（デフォルト）</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">最大フレームレート</string>
+    <string name="compression_bitrate_title">最大ビットレート (kbps)</string>
+    <string name="compression_min_size_title">圧縮する最小サイズ</string>
+    <string name="compression_any_size">すべてのサイズ</string>
+    <string name="compression_reset_confirmation">これらの圧縮設定をデフォルトに戻しますか？</string>
+    <string name="compression_positive_number">0 より大きい数値を入力するか、空欄のままでデフォルトを使用します</string>
 </resources>

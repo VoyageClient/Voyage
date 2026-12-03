@@ -21,6 +21,7 @@ import im.vector.app.databinding.BottomSheetAttachmentCompressionBinding
 import im.vector.lib.strings.CommonPlurals
 import im.vector.lib.strings.CommonStrings
 import kotlinx.parcelize.Parcelize
+import org.matrix.android.sdk.api.session.content.UploadCompressionMedia
 import org.matrix.android.sdk.api.session.content.VideoUploadBitrate
 import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
@@ -69,7 +70,9 @@ data class CompressionSettings(
 enum class CompressionMedia(val title: Int, val defaultShortSide: Int) {
     PHOTO(CommonStrings.compression_photos, 800),
     ANIMATION(CommonStrings.compression_animations, 800),
-    VIDEO(CommonStrings.compression_videos, 720),
+    VIDEO(CommonStrings.compression_videos, 800);
+
+    val uploadMedia: UploadCompressionMedia get() = UploadCompressionMedia.valueOf(name)
 }
 
 data class CompressionProfile(val enabled: Boolean, val settings: CompressionSettings)
@@ -488,25 +491,4 @@ fun formatBitrate(context: Context, rate: Int): String = if (rate < 1_000_000) {
     context.getString(CommonStrings.compression_kbps, (rate / 1000.0).roundToLong().coerceAtLeast(1).toString())
 } else {
     context.getString(CommonStrings.compression_mbps, NumberFormat.getNumberInstance().apply { maximumFractionDigits = 1 }.format(rate / 1_000_000.0))
-}
-
-/** One line for the settings list, e.g. "Balanced · 720 px · original frame rate · automatic bitrate". */
-fun CompressionProfile.summary(context: Context, media: CompressionMedia): String {
-    if (!enabled) return context.getString(CommonStrings.compression_summary_disabled)
-    val preset = CompressionPreset.matching(media, settings)
-    val parts = mutableListOf(
-            context.getString(preset?.label ?: CommonStrings.compression_preset_custom),
-            context.getString(CommonStrings.compression_summary_short_side, settings.shortSide ?: media.defaultShortSide),
-    )
-    if (media != CompressionMedia.PHOTO) {
-        parts += settings.frameRate?.let { formatFrameRate(context, it.toFloat()) }
-                ?: context.getString(CommonStrings.compression_summary_original_fps)
-    }
-    if (media != CompressionMedia.VIDEO) {
-        parts += context.getString(CommonStrings.compression_summary_quality, settings.quality ?: CompressionSettings.STANDARD_QUALITY)
-    }
-    if (media == CompressionMedia.VIDEO || settings.bitrate != null) {
-        parts += settings.bitrate?.let { formatBitrate(context, it) } ?: context.getString(CommonStrings.compression_summary_auto_bitrate)
-    }
-    return parts.joinToString(" · ")
 }

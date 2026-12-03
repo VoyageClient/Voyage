@@ -3946,7 +3946,6 @@
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">অন্তত 1 px আকার লিখুন</string>
-    <string name="compression_short_side">ছোট বাহুর সর্বোচ্চ মাপ (px)</string>
     <string name="compression_preset_original">আসল</string>
     <string name="compression_preset_high">উচ্চ</string>
     <string name="compression_preset_balanced">সুষম</string>
@@ -3960,11 +3959,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">আসল, সংকুচিত নয়</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">আসল ফ্রেম রেট</string>
-    <string name="compression_summary_auto_bitrate">স্বয়ংক্রিয় বিটরেট</string>
-    <string name="compression_summary_quality">%1$d%% গুণমান</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="one">%1$s • প্রতি %2$dটি ফ্রেমে ১টি</item>
@@ -3973,4 +3967,17 @@
     <string name="settings_jump_back_reply_chain">সম্পূর্ণ উত্তর-শৃঙ্খল মনে রাখুন</string>
     <string name="settings_jump_back_reply_chain_summary">শুধু শেষটির বদলে, যেসব উত্তর থেকে আপনি লাফিয়ে গেছেন তার প্রতিটিতে একে একে ফিরিয়ে নেয়। কোনোটির নিচে স্ক্রল করে চলে গেলে সেটি বাদ পড়ে।</string>
     <string name="action_skip_compression">সংকোচন বাদ দিন</string>
+    <string name="compression_enabled_title">পাঠানোর আগে সংকুচিত করুন</string>
+    <string name="compression_enabled_summary">বন্ধ থাকলে, কোনো আপলোডের জন্য আপনি অন্য কিছু না বেছে নিলে এগুলো যেমন আছে তেমনই পাঠানো হয়</string>
+    <string name="compression_preset_title">প্রিসেট</string>
+    <string name="compression_resolution_title">সর্বোচ্চ রেজোলিউশন</string>
+    <string name="compression_resolution_hint">প্রস্থ ও উচ্চতার মধ্যে ছোটটি, পিক্সেলে। এর চেয়ে বড় কিছু ছোট করা হয়।</string>
+    <string name="compression_resolution_default">%1$dp (ডিফল্ট)</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">সর্বোচ্চ ফ্রেম রেট</string>
+    <string name="compression_bitrate_title">সর্বোচ্চ বিটরেট (kbps)</string>
+    <string name="compression_min_size_title">সংকোচনের জন্য ন্যূনতম আকার</string>
+    <string name="compression_any_size">যেকোনো আকার</string>
+    <string name="compression_reset_confirmation">এই সংকোচন সেটিংস ডিফল্টে রিসেট করবেন?</string>
+    <string name="compression_positive_number">0-এর চেয়ে বড় একটি সংখ্যা লিখুন, অথবা ডিফল্টের জন্য খালি রাখুন</string>
 </resources>

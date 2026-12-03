@@ -23,6 +23,7 @@ import kotlinx.coroutines.launch
 import org.matrix.android.sdk.api.MatrixUrls.isMxcUrl
 import org.matrix.android.sdk.api.extensions.tryOrNull
 import org.matrix.android.sdk.api.session.content.ContentAttachmentData
+import org.matrix.android.sdk.api.session.content.UploadCompressionMedia
 import org.matrix.android.sdk.api.session.events.model.Content
 import org.matrix.android.sdk.api.session.events.model.Event
 import org.matrix.android.sdk.api.session.events.model.LocalEcho
@@ -49,9 +50,11 @@ import org.matrix.android.sdk.api.session.room.model.relation.ReplyToContent
 import org.matrix.android.sdk.api.session.room.send.SendService
 import org.matrix.android.sdk.api.session.room.send.SendState
 import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
+import org.matrix.android.sdk.api.settings.LightweightSettingsStorage
 import org.matrix.android.sdk.api.util.Cancelable
 import org.matrix.android.sdk.api.util.CancelableBag
 import org.matrix.android.sdk.api.util.JsonDict
+import org.matrix.android.sdk.api.util.MimeTypes
 import org.matrix.android.sdk.api.util.NoOpCancellable
 import org.matrix.android.sdk.api.util.TextContent
 import org.matrix.android.sdk.internal.crypto.store.IMXCommonCryptoStore
@@ -106,7 +109,14 @@ internal class DefaultSendService @AssistedInject constructor(
         private val sendEventTask: SendEventTask,
         private val failedMediaUploadRecovery: FailedMediaUploadRecovery,
         private val contentUploadStateTracker: DefaultContentUploadStateTracker,
+        private val lightweightSettingsStorage: LightweightSettingsStorage,
 ) : SendService {
+
+    // The file is not sniffed yet, so only the declared type tells an animation from a still here.
+    private fun ContentAttachmentData.forUploadPreview(compressBeforeSending: Boolean): ContentAttachmentData {
+        val kind = if (getSafeMimeType() == MimeTypes.Gif) UploadCompressionMedia.ANIMATION else UploadCompressionMedia.PHOTO
+        return forImageUploadPreview(compressBeforeSending, lightweightSettingsStorage.compressionMinimumBytes(kind))
+    }
 
     @AssistedFactory
     interface Factory {
@@ -461,7 +471,7 @@ internal class DefaultSendService @AssistedInject constructor(
         val allLocalEchoes = allRoomIds.map {
             localEchoEventFactory.createGalleryEvent(
                     roomId = it,
-                    attachments = attachments.map { attachment -> attachment.forImageUploadPreview(compressBeforeSending) },
+                    attachments = attachments.map { attachment -> attachment.forUploadPreview(compressBeforeSending) },
                     rootThreadEventId = rootThreadForFactory,
                     relatesTo = effectiveRelatesTo,
                     additionalContent = additionalContent,
@@ -561,7 +571,7 @@ internal class DefaultSendService @AssistedInject constructor(
         val allLocalEchoes = allRoomIds.map {
             localEchoEventFactory.createMediaEvent(
                     roomId = it,
-                    attachment = attachment.forImageUploadPreview(compressBeforeSending),
+                    attachment = attachment.forUploadPreview(compressBeforeSending),
                     rootThreadEventId = rootThreadForFactory,
                     relatesTo = effectiveRelatesTo,
                     additionalContent = additionalContent,
@@ -594,7 +604,7 @@ internal class DefaultSendService @AssistedInject constructor(
         val localEcho = localEchoEventFactory.createMediaReplaceEvent(
                 roomId = roomId,
                 targetEvent = targetEvent,
-                attachment = attachment.forImageUploadPreview(compressBeforeSending),
+                attachment = attachment.forUploadPreview(compressBeforeSending),
                 captionText = captionText,
                 captionFormattedText = captionFormattedText,
                 autoMarkdown = autoMarkdown,

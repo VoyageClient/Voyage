@@ -3986,7 +3986,6 @@
     <string name="compression_kbps">%1$s kbit/s</string>
     <string name="compression_mbps">%1$s Mbit/s</string>
     <string name="compression_positive_size">Saisissez une taille d’au moins 1 px</string>
-    <string name="compression_short_side">Petit côté maximal (px)</string>
     <string name="compression_preset_original">Original</string>
     <string name="compression_preset_high">Élevée</string>
     <string name="compression_preset_balanced">Équilibrée</string>
@@ -4000,11 +3999,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d %%)</string>
-    <string name="compression_summary_disabled">Original, sans compression</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">fréquence d’images d’origine</string>
-    <string name="compression_summary_auto_bitrate">débit automatique</string>
-    <string name="compression_summary_quality">qualité %1$d %%</string>
     <string name="media_info_frame_rate_value">%1$s ips</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="one">%1$s • 1 image sur %2$d</item>
@@ -4013,4 +4007,17 @@
     <string name="settings_jump_back_reply_chain">Mémoriser toute la chaîne de réponses</string>
     <string name="settings_jump_back_reply_chain_summary">Vous ramène à chaque réponse d’où vous avez sauté, une par une, au lieu de la dernière seulement. Si vous faites défiler au-delà de l’une d’elles, elle est ignorée.</string>
     <string name="action_skip_compression">Ignorer la compression</string>
+    <string name="compression_enabled_title">Compresser avant l’envoi</string>
+    <string name="compression_enabled_summary">Si désactivé, ces fichiers sont envoyés tels quels, sauf choix contraire pour un envoi</string>
+    <string name="compression_preset_title">Préréglage</string>
+    <string name="compression_resolution_title">Résolution maximale</string>
+    <string name="compression_resolution_hint">La plus petite valeur entre la largeur et la hauteur, en pixels. Tout ce qui est plus grand est réduit.</string>
+    <string name="compression_resolution_default">%1$dp (par défaut)</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">Fréquence d’images maximale</string>
+    <string name="compression_bitrate_title">Débit maximal (kbps)</string>
+    <string name="compression_min_size_title">Taille minimale pour compresser</string>
+    <string name="compression_any_size">Toute taille</string>
+    <string name="compression_reset_confirmation">Réinitialiser ces paramètres de compression à leurs valeurs par défaut ?</string>
+    <string name="compression_positive_number">Saisissez un nombre supérieur à 0 ou laissez vide pour la valeur par défaut</string>
 </resources>

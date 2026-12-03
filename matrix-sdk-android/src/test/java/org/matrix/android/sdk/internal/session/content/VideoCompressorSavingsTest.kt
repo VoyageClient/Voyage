@@ -14,44 +14,24 @@ import org.junit.Test
 class VideoCompressorSavingsTest {
 
     @Test
-    fun `keeps a transcode that shrinks the file a lot`() {
-        assertTrue(VideoCompressor.savesEnough(sourceSize = 4_000_000, resultSize = 360_000))
+    fun `keeps any automatic transcode that came out smaller`() {
+        assertTrue(VideoCompressor.isWorthSending(sourceSize = 1_000_000, resultSize = 999_999, explicit = false))
+        assertTrue(VideoCompressor.isWorthSending(sourceSize = 10_000_000, resultSize = 360_000, explicit = false))
     }
 
     @Test
-    fun `keeps a transcode exactly at the savings threshold`() {
-        assertTrue(VideoCompressor.savesEnough(sourceSize = 1_000_000, resultSize = 800_000))
+    fun `sends the original when an automatic transcode did not shrink it`() {
+        assertFalse(VideoCompressor.isWorthSending(sourceSize = 1_000_000, resultSize = 1_000_000, explicit = false))
+        assertFalse(VideoCompressor.isWorthSending(sourceSize = 1_000_000, resultSize = 1_200_000, explicit = false))
     }
 
     @Test
-    fun `drops a transcode that saves too little`() {
-        assertFalse(VideoCompressor.savesEnough(sourceSize = 1_000_000, resultSize = 800_001))
+    fun `an explicit size, short side, bitrate or frame rate is sent even when it grew`() {
+        assertTrue(VideoCompressor.isWorthSending(sourceSize = 1_000_000, resultSize = 1_200_000, explicit = true))
     }
 
     @Test
-    fun `drops a transcode that grew the file`() {
-        assertFalse(VideoCompressor.savesEnough(sourceSize = 1_000_000, resultSize = 1_200_000))
-    }
-
-    @Test
-    fun `keeps any shrink of a file above the trial size`() {
-        assertTrue(VideoCompressor.savesEnough(sourceSize = 10_000_000, resultSize = 9_900_000))
-    }
-
-    @Test
-    fun `drops a transcode that grew a file above the trial size`() {
-        assertFalse(VideoCompressor.savesEnough(sourceSize = 10_000_000, resultSize = 10_000_000))
-    }
-
-    @Test
-    fun `profile limits only replace the original with something smaller`() {
-        assertTrue(VideoCompressor.isWorthSending(1_000_000, 900_000, exactSize = false, chosenBySender = true))
-        assertFalse(VideoCompressor.isWorthSending(1_000_000, 1_000_000, exactSize = false, chosenBySender = true))
-        assertFalse(VideoCompressor.isWorthSending(1_000_000, 900_000, exactSize = false, chosenBySender = false))
-    }
-
-    @Test
-    fun `an exact size is sent even when it grew`() {
-        assertTrue(VideoCompressor.isWorthSending(1_000_000, 1_200_000, exactSize = true, chosenBySender = true))
+    fun `an unknown source size keeps the transcode`() {
+        assertTrue(VideoCompressor.isWorthSending(sourceSize = 0, resultSize = 1_200_000, explicit = false))
     }
 }

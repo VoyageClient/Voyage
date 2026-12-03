@@ -47,6 +47,12 @@ data class ContentAttachmentData(
         val compressionBitrate: Int? = null,
         val compressionFrameRate: Int? = null,
         val compressionShortSide: Int? = null,
+        /** Chosen for this upload rather than taken from the sender's defaults: compressed at any size, and sent even if heavier. */
+        val compressionExplicit: Boolean = false,
+        /** What the sender was told compression would produce; shown until the real result is known. */
+        val estimatedSize: Long? = null,
+        val estimatedWidth: Int? = null,
+        val estimatedHeight: Int? = null,
 ) : Serializable {
 
     /** True when the sender asked for something the automatic pass would not have done. */

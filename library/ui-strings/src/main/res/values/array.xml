@@ -88,6 +88,19 @@
         <item>@string/option_yes</item>
         <item>@string/option_no</item>
     </string-array>
+    <string-array name="compression_preset_entries">
+        <item>@string/compression_preset_high</item>
+        <item>@string/compression_preset_balanced</item>
+        <item>@string/compression_preset_small</item>
+        <item>@string/compression_preset_custom</item>
+    </string-array>
+    <string-array name="compression_preset_values">
+        <item>HIGH</item>
+        <item>BALANCED</item>
+        <item>SMALL</item>
+        <item>CUSTOM</item>
+    </string-array>
+
     <string-array name="room_sync_override_values">
         <item>inherit</item>
         <item>always</item>

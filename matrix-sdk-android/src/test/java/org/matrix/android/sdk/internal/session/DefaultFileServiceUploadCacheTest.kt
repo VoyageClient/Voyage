@@ -66,7 +66,7 @@ class DefaultFileServiceUploadCacheTest {
                 contentUrlResolver = mockk(relaxed = true), okHttpClient = mockk(relaxed = true), coroutineDispatchers = dispatchers,
                 clock = mockk(relaxed = true), accessTokenProvider = mockk(relaxed = true), fileUploader = mockk(relaxed = true),
                 imageCompressor = mockk(relaxed = true), videoCompressor = mockk(relaxed = true), pendingMediaUploadRegistry = pending,
-                taskExecutor = executor,
+                taskExecutor = executor, lightweightSettingsStorage = mockk(relaxed = true),
         )
         val uri = "mxc://example.org/upload"
         val filename = "picture.jpg"

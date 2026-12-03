@@ -88,6 +88,7 @@ internal class AndroidAttachmentMediaProcessor @Inject constructor(
                 targetWidth = targetWidth,
                 targetHeight = targetHeight,
                 targetBitrate = targetBitrate,
+                explicit = attachment.compressionExplicit,
                 progressListener = progressListener,
         )
     }

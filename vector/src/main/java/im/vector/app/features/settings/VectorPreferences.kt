@@ -949,6 +949,26 @@ class VectorPreferences @Inject constructor(
         }
     }
 
+    /** Smaller files are sent as they are; 0 compresses any size. */
+    fun compressionMinimumBytes(media: CompressionMedia): Long =
+            defaultPrefs.getLong(media.uploadMedia.minimumSizeKey, media.uploadMedia.defaultMinimumBytes)
+
+    fun setCompressionMinimumBytes(media: CompressionMedia, bytes: Long) {
+        defaultPrefs.edit { putLong(media.uploadMedia.minimumSizeKey, bytes) }
+    }
+
+    fun isCompressionDefault(media: CompressionMedia): Boolean =
+            compressionProfile(media) == CompressionProfile(compressMediaByDefault(), CompressionSettings()) &&
+                    compressionMinimumBytes(media) == media.uploadMedia.defaultMinimumBytes
+
+    fun resetCompression(media: CompressionMedia) {
+        val prefix = "${COMPRESSION_PROFILE_PREFIX}${media.name}_"
+        defaultPrefs.edit {
+            listOf("enabled", "quality", "fps", "bitrate", "short_side").forEach { remove(prefix + it) }
+            remove(media.uploadMedia.minimumSizeKey)
+        }
+    }
+
     private fun compressMediaByDefault(): Boolean {
         return defaultPrefs.getBoolean(SETTINGS_COMPRESS_MEDIA_BY_DEFAULT_KEY, true)
     }

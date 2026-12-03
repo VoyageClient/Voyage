@@ -209,15 +209,17 @@ internal class UploadContentTaskBody @Inject constructor(
                 // The room this is going to may have its own answer; the account's is the default.
                 val stripMetadata = attachment.stripMetadata ?: lightweightSettingsStorage.shouldStripMediaMetadata()
 
+                // SVGs must bypass pixel compression and EXIF processing, which discard their dimensions.
+                val isVector = attachment.getSafeMimeType() == MimeTypes.Svg
                 // Anything the sender chose is honoured even at "original size", which only means
                 // "don't apply the automatic downscale".
                 // "Original size" is chosen per attachment, so it overrides the send's own answer.
                 val compressThisOne = (params.compressBeforeSending || attachment.hasCustomCompression) &&
                         !(attachment.keepOriginalSize && !attachment.hasCustomCompression) &&
-                        !skipCompressionTracker.isRequested(params.echoEventIds())
-                // SVGs must bypass pixel compression and EXIF processing, which discard their dimensions.
-                val isVector = attachment.getSafeMimeType() == MimeTypes.Svg
-                val compressedImage = if (attachment.type == ContentAttachmentData.Type.IMAGE && compressThisOne && !isVector) {
+                        !skipCompressionTracker.isRequested(params.echoEventIds()) &&
+                        !(attachment.type == ContentAttachmentData.Type.IMAGE && isVector) &&
+                        !lightweightSettingsStorage.isBelowCompressionThreshold(attachment, ::workingFile)
+                val compressedImage = if (attachment.type == ContentAttachmentData.Type.IMAGE && compressThisOne) {
                     notifyItemPhase(params, 0L, 0L) { contentUploadStateTracker.setCompressingImage(it) }
                     val working = workingFile()
                     unlessCompressionSkipped(params) { media.compressImage(working, attachment) }
@@ -228,6 +230,10 @@ internal class UploadContentTaskBody @Inject constructor(
                     unlessCompressionSkipped(params) { compressVideo(params, newAttachmentAttributes, filesToDelete, ::workingFile, stripMetadata) }
                 } else {
                     null
+                }
+                // A compressed result takes the estimate's place when the echo is pointed at it.
+                if (compressedImage == null && videoOutcome?.transcodedFile == null && attachment.hasCompressionEstimate) {
+                    params.localEchoIds.forEach { clearCompressionEstimate(it.eventId) }
                 }
                 if (compressedImage != null) {
                     val working = workingFile()
@@ -527,6 +533,15 @@ internal class UploadContentTaskBody @Inject constructor(
     }
 
     private fun Params.echoEventIds() = localEchoIds.map { it.eventId }
+
+    private suspend fun clearCompressionEstimate(eventId: String) {
+        localEchoRepository.updateEcho(eventId) { event ->
+            val content = ContentMapper.map(event.content, castJsonNumbers = true) ?: return@updateEcho
+            event.content = ContentMapper.map(withoutCompressionEstimate(content))
+        }
+    }
+
+    private val ContentAttachmentData.hasCompressionEstimate get() = estimatedSize != null || estimatedWidth != null
 
     /** Runs [compression], or returns null once the sender asks to send the original instead. */
     private suspend fun <T> unlessCompressionSkipped(params: Params, compression: suspend () -> T): T? = coroutineScope {
@@ -929,6 +944,7 @@ internal class UploadContentTaskBody @Inject constructor(
                             mimeType = newMime ?: info.mimeType,
                             blurHash = blurHash ?: info.blurHash,
                             localPreviewFps = null,
+                            localEstimatedSize = null,
                             isAnimatedStable = newAttachmentAttributes?.newIsAnimated ?: info.isAnimatedStable,
                     )
                 }
@@ -990,6 +1006,9 @@ internal class UploadContentTaskBody @Inject constructor(
                             thumbnailInfo = thumbnail?.let {
                                 ThumbnailInfo(width = it.width, height = it.height, size = it.size, mimeType = it.mimeType)
                             } ?: videoInfo.thumbnailInfo,
+                            localEstimatedSize = null,
+                            localEstimatedWidth = null,
+                            localEstimatedHeight = null,
                     )
                 }
         )
@@ -1061,6 +1080,20 @@ internal class UploadContentTaskBody @Inject constructor(
         }
     }
 }
+
+private const val COMPRESSION_ESTIMATE_PREFIX = "im.voyage.local_estimated_"
+
+/** [content] without the compression estimate, wherever in it the media sits: gallery items, an edit's new content. */
+@Suppress("UNCHECKED_CAST")
+internal fun withoutCompressionEstimate(content: Content): Content = content
+        .filterKeys { !it.startsWith(COMPRESSION_ESTIMATE_PREFIX) }
+        .mapValues { (_, value) ->
+            when (value) {
+                is Map<*, *> -> withoutCompressionEstimate(value as Content)
+                is List<*> -> value.map { item -> (item as? Map<*, *>)?.let { withoutCompressionEstimate(it as Content) } ?: item }
+                else -> value
+            }
+        }
 
 @Suppress("UNCHECKED_CAST")
 internal fun restorePreparedMediaEcho(current: Content?, original: Content?, prepared: Content?, galleryItemIndex: Int?): Content? {

@@ -37,6 +37,8 @@ data class AttachmentsPreviewViewState(
         val editRecords: Map<String, EditRecord> = emptyMap(),
         /** Keyed by [stableIdOf], so editing an attachment does not lose its compression choice. */
         val compressionSettings: Map<String, CompressionSettings> = emptyMap(),
+        /** The sender's defaults [compressionSettings] started from; only a departure from them counts as chosen for the upload. */
+        val defaultCompressionSettings: Map<String, CompressionSettings> = emptyMap(),
         /**
          * Keyed by [stableIdOf]. Attachments sent as one gallery event share a single caption — the
          * gallery has one body — so there the same text is held against every attachment.
@@ -84,7 +86,8 @@ data class AttachmentsPreviewViewState(
                     compressionShortSide = null,
             )
         }
-        val settings = compressionSettings[stableIdOf(preview)] ?: return preview
+        val key = stableIdOf(preview)
+        val settings = compressionSettings[key] ?: return preview
         return preview.copy(
                 compressionFrameRate = settings.frameRate,
                 compressionBitrate = settings.bitrate,
@@ -92,6 +95,7 @@ data class AttachmentsPreviewViewState(
                 imageEncoderQuality = settings.quality,
                 compressionWidth = settings.width,
                 compressionHeight = settings.height,
+                compressionExplicit = settings.copy(linked = true) != (defaultCompressionSettings[key] ?: CompressionSettings()).copy(linked = true),
         )
     }
 

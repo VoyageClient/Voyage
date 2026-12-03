@@ -17,6 +17,7 @@
 package org.matrix.android.sdk.internal.settings
 
 import org.matrix.android.sdk.api.MatrixConfiguration
+import org.matrix.android.sdk.api.session.content.UploadCompressionMedia
 import org.matrix.android.sdk.api.session.sync.RoomSyncScope
 import org.matrix.android.sdk.api.settings.LightweightSettingsStorage
 import org.matrix.android.sdk.api.settings.LinkPreviewSource
@@ -89,6 +90,10 @@ internal class DefaultLightweightSettingsStorage @Inject constructor(
             LinkPreviewSource.fromValue(sdkDefaultPrefs.getString("${SETTINGS_LINK_PREVIEW_UNENCRYPTED}_$userId", null)) ?: LinkPreviewSource.SERVER
         }
     }
+
+    // Backed by the app's compression settings (shared default prefs).
+    override fun compressionMinimumBytes(media: UploadCompressionMedia): Long =
+            sdkDefaultPrefs.getLong(media.minimumSizeKey, media.defaultMinimumBytes)
 
     internal fun getRoomSyncScope(userId: String): RoomSyncScope {
         return RoomSyncScope.fromValue(sdkDefaultPrefs.getString("${SETTINGS_ROOM_SYNC_SCOPE}_$userId", null)) ?: RoomSyncScope.ALL

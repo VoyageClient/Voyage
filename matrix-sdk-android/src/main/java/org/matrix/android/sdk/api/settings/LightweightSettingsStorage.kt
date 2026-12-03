@@ -16,6 +16,8 @@
 
 package org.matrix.android.sdk.api.settings
 
+import org.matrix.android.sdk.api.session.content.UploadCompressionMedia
+
 interface LightweightSettingsStorage {
     fun setThreadMessagesEnabled(enabled: Boolean)
     fun areThreadMessagesEnabled(): Boolean
@@ -36,4 +38,7 @@ interface LightweightSettingsStorage {
 
     /** Who generates link previews for [userId] in the given room; the room's own override wins over the account-wide one. */
     fun getLinkPreviewSource(userId: String, roomId: String, isEncrypted: Boolean): LinkPreviewSource
+
+    /** Uploads of [media] smaller than this go out uncompressed unless the sender chose settings for them; 0 compresses any size. */
+    fun compressionMinimumBytes(media: UploadCompressionMedia): Long
 }

@@ -3906,7 +3906,6 @@
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">請輸入至少 1 px 的尺寸</string>
-    <string name="compression_short_side">短邊上限 (px)</string>
     <string name="compression_preset_original">原始</string>
     <string name="compression_preset_high">高</string>
     <string name="compression_preset_balanced">平衡</string>
@@ -3920,11 +3919,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">原始，不壓縮</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">原始影格速率</string>
-    <string name="compression_summary_auto_bitrate">自動位元率</string>
-    <string name="compression_summary_quality">品質 %1$d%%</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="other">%1$s • 每 %2$d 格取 1 格</item>
@@ -3932,4 +3926,17 @@
     <string name="settings_jump_back_reply_chain">記住完整的回覆鏈</string>
     <string name="settings_jump_back_reply_chain_summary">依序帶您回到每則您跳轉出發的回覆，而不只是最後一則。向下捲動越過某則回覆後會略過它。</string>
     <string name="action_skip_compression">略過壓縮</string>
+    <string name="compression_enabled_title">傳送前壓縮</string>
+    <string name="compression_enabled_summary">關閉後會以原檔傳送，除非你為某次上傳另行選擇</string>
+    <string name="compression_preset_title">預設組合</string>
+    <string name="compression_resolution_title">最高解析度</string>
+    <string name="compression_resolution_hint">寬與高中較小的一邊（像素）。超過的內容會被縮小。</string>
+    <string name="compression_resolution_default">%1$dp（預設）</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">最高影格速率</string>
+    <string name="compression_bitrate_title">最高位元率 (kbps)</string>
+    <string name="compression_min_size_title">壓縮的最小檔案大小</string>
+    <string name="compression_any_size">任何大小</string>
+    <string name="compression_reset_confirmation">要將這些壓縮設定重設為預設值嗎？</string>
+    <string name="compression_positive_number">請輸入大於 0 的數字，或留空以使用預設值</string>
 </resources>

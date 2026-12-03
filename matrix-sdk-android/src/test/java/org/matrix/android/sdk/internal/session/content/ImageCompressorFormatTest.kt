@@ -119,14 +119,13 @@ class ImageCompressorFormatTest {
     }
 
     @Test
-    fun `a profile limit that would make a small image heavier leaves it alone`() = runBlocking {
+    fun `only the sender's own choice for an upload may make an image heavier`() = runBlocking {
         val source = png(Color.RED)
         val photo = ContentAttachmentData(queryUri = source.toURI().toString(), mimeType = "image/png", type = ContentAttachmentData.Type.IMAGE)
 
-        val result = compressor.compress(source, photo.copy(imageEncoderQuality = 100))
-
-        assertEquals(source, result.file)
-        assertEquals("image/jpeg", compressor.compress(source, photo.copy(compressionWidth = 30, compressionHeight = 20)).mimeType)
+        assertEquals(source, compressor.compress(source, photo.copy(imageEncoderQuality = 100)).file)
+        assertEquals(source, compressor.compress(source, photo.copy(compressionWidth = 30, compressionHeight = 20)).file)
+        assertEquals("image/jpeg", compressor.compress(source, photo.copy(imageEncoderQuality = 100, compressionExplicit = true)).mimeType)
     }
 
     private fun gif() = temporaryFolder.newFile().apply {

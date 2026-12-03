@@ -1019,6 +1019,14 @@ class AttachmentsPreviewFragment :
             requireActivity().setResult(RESULT_CANCELED)
             requireActivity().finish()
         } else {
+            // The first page's controls arrive a frame after the screen is revealed, which would jump the strip above the bar.
+            if (lastScrolledIndex == -1 && !videoControlsShown) {
+                val first = state.attachments.getOrNull(state.currentAttachmentIndex)
+                if (first != null && (first.type == ContentAttachmentData.Type.VIDEO || first.isAudioPreview())) {
+                    videoControlsShown = true
+                    views.attachmentPreviewerVideoControls.isVisible = true
+                }
+            }
             if (!reorderingAttachments) attachmentMiniaturePreviewController.setData(state)
             attachmentBigPreviewController.setData(state)
             // Scrolling on every state emission would yank the pager out from under an in-progress
@@ -1148,11 +1156,18 @@ class AttachmentsPreviewFragment :
     }
 
     private fun outputSizeOf(current: ContentAttachmentData, width: Int?, height: Int?, shortSide: Int?, media: CompressionMedia): Pair<Int, Int> {
-        if (width != null && height != null) return width to height
         val sourceWidth = current.displayWidth?.toInt() ?: 0
         val sourceHeight = current.displayHeight?.toInt() ?: 0
-        val scale = minOf(1.0, (shortSide ?: media.defaultShortSide).toDouble() / minOf(sourceWidth, sourceHeight).coerceAtLeast(1))
-        return (sourceWidth * scale).roundToInt() to (sourceHeight * scale).roundToInt()
+        val requested = if (width != null && height != null) {
+            width to height
+        } else {
+            val scale = minOf(1.0, (shortSide ?: media.defaultShortSide).toDouble() / minOf(sourceWidth, sourceHeight).coerceAtLeast(1))
+            (sourceWidth * scale).roundToInt() to (sourceHeight * scale).roundToInt()
+        }
+        // The encoder rounds the frame to the size it can encode.
+        val encoded = media == CompressionMedia.VIDEO && VideoEditExporter.isSupported() && sourceWidth > 0 && sourceHeight > 0 &&
+                requested.first > 0 && requested.second > 0
+        return if (encoded) VideoEditExporter.outputSize(sourceWidth, sourceHeight, requested.first, requested.second) else requested
     }
 
     private fun outputPixelsOf(current: ContentAttachmentData, outgoing: ContentAttachmentData, media: CompressionMedia): Long {
@@ -1193,13 +1208,33 @@ class AttachmentsPreviewFragment :
         viewModel.handle(AttachmentsPreviewAction.SetCurrentAttachment(position))
     }
 
+    /** The size and resolution this screen estimated, for the message to show while it is being compressed. */
+    private fun ContentAttachmentData.withCompressionEstimate(state: AttachmentsPreviewViewState, current: ContentAttachmentData): ContentAttachmentData {
+        if (keepOriginalSize || !state.canSendOriginal(current) || !current.supportsUploadCompression()) return this
+        val media = mediaOf(current, state.isSvg(current))
+        val bytes = if (sizeEstimates.containsKey(this)) sizeEstimates[this] else provisionalUploadSize(current, state.stableIdOf(current), this, media)
+        // An explicit video size already goes into the message itself.
+        val (width, height) = if (type == ContentAttachmentData.Type.VIDEO && compressionWidth == null) {
+            outputSizeOf(current, null, null, compressionShortSide, media)
+        } else {
+            0 to 0
+        }
+        return copy(
+                estimatedSize = bytes?.takeIf { it > 0 },
+                estimatedWidth = width.takeIf { it > 0 && height > 0 },
+                estimatedHeight = height.takeIf { it > 0 && width > 0 },
+        )
+    }
+
     private fun setResultAndFinish() = withState(viewModel) { state ->
         if (!state.compressionDefaultApplied || preparingSend || editorPreviewPending) return@withState
         val previews = state.attachments.map { state.previewOf(it).withPreviewedWaveform() }
         val rasterizing = previews.indices.filter { index ->
             previews[index].getSafeMimeType() == MimeTypes.Svg && state.rasterize.contains(state.stableIdOf(state.attachments[index]))
         }.toSet()
-        val attachments = previews.mapIndexed { index, attachment -> state.outgoingOf(attachment, rasterizing = index in rasterizing) }
+        val attachments = previews.mapIndexed { index, attachment ->
+            state.outgoingOf(attachment, rasterizing = index in rasterizing).withCompressionEstimate(state, state.attachments[index])
+        }
         val captions = state.attachments.map { state.captionOf(it) }
         val spoilers = state.attachments.map { state.sendAsSpoiler.contains(state.stableIdOf(it)) }
         if (rasterizing.isEmpty()) {

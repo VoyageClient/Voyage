@@ -3904,7 +3904,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">Masukkan ukuran minimal 1 px</string>
-    <string name="compression_short_side">Sisi pendek maksimum (px)</string>
     <string name="compression_preset_original">Asli</string>
     <string name="compression_preset_high">Tinggi</string>
     <string name="compression_preset_balanced">Seimbang</string>
@@ -3918,11 +3917,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">Asli, tidak dikompres</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">laju bingkai asli</string>
-    <string name="compression_summary_auto_bitrate">bitrate otomatis</string>
-    <string name="compression_summary_quality">kualitas %1$d%%</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="other">%1$s • 1 dari %2$d bingkai</item>
@@ -3930,4 +3924,17 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="settings_jump_back_reply_chain">Ingat seluruh rantai balasan</string>
     <string name="settings_jump_back_reply_chain_summary">Kembali melalui setiap balasan asal lompatan Anda, satu per satu, bukan hanya yang terakhir. Menggulir ke bawah melewati salah satunya akan melewatinya.</string>
     <string name="action_skip_compression">Lewati kompresi</string>
+    <string name="compression_enabled_title">Kompres sebelum mengirim</string>
+    <string name="compression_enabled_summary">Jika nonaktif, berkas dikirim apa adanya kecuali Anda memilih lain untuk suatu unggahan</string>
+    <string name="compression_preset_title">Prasetel</string>
+    <string name="compression_resolution_title">Resolusi maksimum</string>
+    <string name="compression_resolution_hint">Nilai terkecil antara lebar dan tinggi, dalam piksel. Yang lebih besar akan diperkecil agar pas.</string>
+    <string name="compression_resolution_default">%1$dp (bawaan)</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">Laju bingkai maksimum</string>
+    <string name="compression_bitrate_title">Bitrate maksimum (kbps)</string>
+    <string name="compression_min_size_title">Ukuran minimum untuk dikompres</string>
+    <string name="compression_any_size">Semua ukuran</string>
+    <string name="compression_reset_confirmation">Setel ulang pengaturan kompresi ini ke bawaan?</string>
+    <string name="compression_positive_number">Masukkan angka di atas 0, atau kosongkan untuk bawaan</string>
 </resources>

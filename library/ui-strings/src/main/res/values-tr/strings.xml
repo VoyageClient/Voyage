@@ -3944,7 +3944,6 @@
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">En az 1 px boyut girin</string>
-    <string name="compression_short_side">En fazla kısa kenar (px)</string>
     <string name="compression_preset_original">Orijinal</string>
     <string name="compression_preset_high">Yüksek</string>
     <string name="compression_preset_balanced">Dengeli</string>
@@ -3958,11 +3957,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%%%2$d)</string>
-    <string name="compression_summary_disabled">Orijinal, sıkıştırılmamış</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">özgün kare hızı</string>
-    <string name="compression_summary_auto_bitrate">otomatik bit hızı</string>
-    <string name="compression_summary_quality">%%%1$d kalite</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="one">%1$s • her %2$d kareden 1\'i</item>
@@ -3971,4 +3965,17 @@
     <string name="settings_jump_back_reply_chain">Tüm yanıt zincirini hatırla</string>
     <string name="settings_jump_back_reply_chain_summary">Yalnızca sonuncusuna değil, atladığınız her yanıta sırayla geri götürür. Aşağı kaydırarak birini geçerseniz o yanıt atlanır.</string>
     <string name="action_skip_compression">Sıkıştırmayı atla</string>
+    <string name="compression_enabled_title">Göndermeden önce sıkıştır</string>
+    <string name="compression_enabled_summary">Kapalıyken, bir yükleme için aksini seçmediğiniz sürece oldukları gibi gönderilir</string>
+    <string name="compression_preset_title">Ön ayar</string>
+    <string name="compression_resolution_title">En yüksek çözünürlük</string>
+    <string name="compression_resolution_hint">Genişlik ve yükseklikten küçük olanı, piksel cinsinden. Daha büyük olanlar sığacak şekilde küçültülür.</string>
+    <string name="compression_resolution_default">%1$dp (varsayılan)</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">En yüksek kare hızı</string>
+    <string name="compression_bitrate_title">En yüksek bit hızı (kbps)</string>
+    <string name="compression_min_size_title">Sıkıştırma için en küçük boyut</string>
+    <string name="compression_any_size">Her boyut</string>
+    <string name="compression_reset_confirmation">Bu sıkıştırma ayarları varsayılanlara sıfırlansın mı?</string>
+    <string name="compression_positive_number">Sıfırdan büyük bir sayı girin veya varsayılan için boş bırakın</string>
 </resources>

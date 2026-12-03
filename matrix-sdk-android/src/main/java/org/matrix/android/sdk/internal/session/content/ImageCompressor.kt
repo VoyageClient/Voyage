@@ -43,20 +43,22 @@ internal class ImageCompressor @Inject constructor(
         private val coroutineDispatchers: MatrixCoroutineDispatchers
 ) {
     suspend fun compress(file: File, attachment: ContentAttachmentData): CompressedImage {
-        val exactSize = attachment.compressionWidth != null
+        val explicit = attachment.compressionExplicit
         val compressed = compress(
                 file,
                 attachment.compressionWidth ?: attachment.compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE,
                 attachment.compressionHeight ?: attachment.compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE,
                 attachment.uploadImageQuality,
-                exactSize = exactSize,
+                exactSize = attachment.compressionWidth != null,
                 force = attachment.hasCustomCompression,
+                // The caller already applied the sender's small-file setting.
+                alwaysEncode = true,
+                explicit = explicit,
                 bitrate = attachment.compressionBitrate,
                 frameRate = attachment.compressionFrameRate,
         )
-        // Profile limits reach every image, small ones included, and must not make one heavier.
-        // An exact size is sent whatever it weighs, and JPEG XL is always converted.
-        if (exactSize || compressed.file == file || compressed.file.length() < file.length() ||
+        // The sender's own choice is sent whatever it weighs and JPEG XL is always converted; anything else must be smaller.
+        if (explicit || compressed.file == file || compressed.file.length() < file.length() ||
                 sniffImageFormat(file) == ImageSourceFormat.JXL) return compressed
         compressed.file.delete()
         return CompressedImage(file, mimeType = null)
@@ -73,6 +75,9 @@ internal class ImageCompressor @Inject constructor(
             desiredQuality: Int = 80,
             exactSize: Boolean = false,
             force: Boolean = exactSize,
+            // Skips the small-file and animated-WebP passthroughs.
+            alwaysEncode: Boolean = force,
+            explicit: Boolean = exactSize,
             bitrate: Int? = null,
             frameRate: Int? = null,
     ): CompressedImage {
@@ -82,16 +87,16 @@ internal class ImageCompressor @Inject constructor(
             // JPEG XL is converted whatever its size: support for it is thin enough elsewhere that
             // sending it on is worse for the recipient than re-encoding, and the sender who wants the
             // original bytes has the "send original" option.
-            if (!force && format != ImageSourceFormat.JXL && imageFile.length() <= SMALL_FILE_PASSTHROUGH_BYTES) {
+            if (!alwaysEncode && format != ImageSourceFormat.JXL && imageFile.length() <= SMALL_FILE_PASSTHROUGH_BYTES) {
                 return@withContext CompressedImage(imageFile, mimeType = null)
             }
 
             when (format) {
-                ImageSourceFormat.GIF -> compressAnimation(imageFile, AnimatedImageFormat.GIF, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
-                ImageSourceFormat.APNG -> compressAnimation(imageFile, AnimatedImageFormat.APNG, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
+                ImageSourceFormat.GIF -> compressAnimation(imageFile, AnimatedImageFormat.GIF, desiredWidth, desiredHeight, desiredQuality, exactSize, explicit, bitrate, frameRate)
+                ImageSourceFormat.APNG -> compressAnimation(imageFile, AnimatedImageFormat.APNG, desiredWidth, desiredHeight, desiredQuality, exactSize, explicit, bitrate, frameRate)
                 ImageSourceFormat.JXL -> compressJxl(imageFile, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
-                ImageSourceFormat.ANIMATED_WEBP -> if (force) {
-                    compressAnimation(imageFile, AnimatedImageFormat.WEBP, desiredWidth, desiredHeight, desiredQuality, exactSize, force, bitrate, frameRate)
+                ImageSourceFormat.ANIMATED_WEBP -> if (alwaysEncode) {
+                    compressAnimation(imageFile, AnimatedImageFormat.WEBP, desiredWidth, desiredHeight, desiredQuality, exactSize, explicit, bitrate, frameRate)
                 } else CompressedImage(imageFile, mimeType = "image/webp")
                 // Platform WebP has no alpha/lossless support before 4.2.1: decoding either fails
                 // or bakes transparency to black, so keep the original bytes there.
@@ -220,7 +225,7 @@ internal class ImageCompressor @Inject constructor(
             desiredHeight: Int,
             desiredQuality: Int,
             exactSize: Boolean,
-            force: Boolean,
+            keepHeavier: Boolean,
             bitrate: Int?,
             frameRate: Int?,
     ): CompressedImage {
@@ -273,7 +278,7 @@ internal class ImageCompressor @Inject constructor(
                 encoded = false
                 Timber.w(it, "Failed to close compressed animation")
             }
-            if (!encoded || ((!force || bitrate != null) && destination.length() >= originalFile.length())) destination.delete()
+            if (!encoded || (!keepHeavier && destination.length() >= originalFile.length())) destination.delete()
         }
         return if (destination.exists() && encoded) CompressedImage(destination, mimeType = "image/webp")
         else CompressedImage(originalFile, mimeType = null)
@@ -396,11 +401,13 @@ internal fun cappedFrameDurations(durations: IntArray, fps: Int): IntArray {
     return result
 }
 
-internal fun ContentAttachmentData.forImageUploadPreview(compressBeforeSending: Boolean): ContentAttachmentData {
+/** @param minimumBytes the sender's minimum size to compress for this kind of image. */
+internal fun ContentAttachmentData.forImageUploadPreview(compressBeforeSending: Boolean, minimumBytes: Long): ContentAttachmentData {
     if (type != ContentAttachmentData.Type.IMAGE || keepOriginalSize || compressionWidth != null || getSafeMimeType() == MimeTypes.Svg) return this
-    if (!hasCustomCompression && (!compressBeforeSending ||
-                    (getSafeMimeType() != MimeTypes.Jxl && size <= ImageCompressor.SMALL_FILE_PASSTHROUGH_BYTES) ||
-                    getSafeMimeType() == MimeTypes.Webp)) return this
+    if (!hasCustomCompression && !compressBeforeSending) return this
+    if (!compressionExplicit && getSafeMimeType() != MimeTypes.Jxl && size in 1 until minimumBytes) return this
+    // One with alpha is sent untouched there, and the declared type can't tell which it is.
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.JELLY_BEAN_MR2 && getSafeMimeType() == MimeTypes.Webp) return this
     val w = displayWidth?.takeIf { it > 0 } ?: return this
     val h = displayHeight?.takeIf { it > 0 } ?: return this
     val limit = compressionShortSide ?: UploadContentTaskBody.MAX_IMAGE_SIZE

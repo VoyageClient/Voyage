@@ -4213,7 +4213,6 @@
     <string name="compression_kbps">%1$s كيلوبت/ث</string>
     <string name="compression_mbps">%1$s ميجابت/ث</string>
     <string name="compression_positive_size">أدخل حجمًا لا يقل عن 1 بكسل</string>
-    <string name="compression_short_side">أقصى طول للضلع الأقصر (بكسل)</string>
     <string name="compression_preset_original">الأصلي</string>
     <string name="compression_preset_high">عالٍ</string>
     <string name="compression_preset_balanced">متوازن</string>
@@ -4227,11 +4226,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s ← %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">الأصلي، بلا ضغط</string>
-    <string name="compression_summary_short_side">%1$d بكسل</string>
-    <string name="compression_summary_original_fps">معدل الإطارات الأصلي</string>
-    <string name="compression_summary_auto_bitrate">معدل بت تلقائي</string>
-    <string name="compression_summary_quality">جودة %1$d%%</string>
     <string name="media_info_frame_rate_value">%1$s إطار/ث</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="zero">%1$s • إطار واحد من كل %2$d</item>
@@ -4244,4 +4238,17 @@
     <string name="settings_jump_back_reply_chain">تذكّر سلسلة الردود كاملة</string>
     <string name="settings_jump_back_reply_chain_summary">يعيدك عبر كل رد انتقلت منه، واحدًا تلو الآخر، بدلًا من آخر رد فقط. يتم تخطي الرد إذا مررت أسفله بالتمرير.</string>
     <string name="action_skip_compression">تخطي الضغط</string>
+    <string name="compression_enabled_title">الضغط قبل الإرسال</string>
+    <string name="compression_enabled_summary">عند الإيقاف، تُرسل كما هي ما لم تختر غير ذلك لعملية رفع</string>
+    <string name="compression_preset_title">إعداد مسبق</string>
+    <string name="compression_resolution_title">أقصى دقة</string>
+    <string name="compression_resolution_hint">الأصغر من العرض والارتفاع بالبكسل. يُصغَّر كل ما هو أكبر ليلائم.</string>
+    <string name="compression_resolution_default">%1$dp (الافتراضي)</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">أقصى معدل إطارات</string>
+    <string name="compression_bitrate_title">أقصى معدل بت (kbps)</string>
+    <string name="compression_min_size_title">أدنى حجم للضغط</string>
+    <string name="compression_any_size">أي حجم</string>
+    <string name="compression_reset_confirmation">إعادة ضبط إعدادات الضغط هذه إلى القيم الافتراضية؟</string>
+    <string name="compression_positive_number">أدخل رقمًا أكبر من 0 أو اتركه فارغًا لاستخدام الافتراضي</string>
 </resources>

@@ -18,13 +18,13 @@ package org.matrix.android.sdk.internal.session.content
 
 import android.annotation.SuppressLint
 import android.content.Context
-import android.media.MediaMetadataRetriever
 import android.net.Uri
 import im.vector.lib.mediatranscode.MediaSourceInfo
 import im.vector.lib.mediatranscode.VideoEditExporter
 import im.vector.lib.mediatranscode.VideoEditProgressListener
 import im.vector.lib.mediatranscode.VideoEditSpec
 import kotlinx.coroutines.coroutineScope
+import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.listeners.ProgressListener
 import org.matrix.android.sdk.api.session.content.VideoUploadBitrate
 import org.matrix.android.sdk.internal.util.TemporaryFileCreator
@@ -50,7 +50,7 @@ internal class VideoCompressor @Inject constructor(
     /**
      * @param targetWidth,targetHeight an explicit output size chosen by the sender, or null to
      * bound the shortest side at [TARGET_SHORTEST_SIDE].
-     * @param targetBitrate an explicit bitrate chosen by the sender, or null for [TARGET_BITRATE].
+     * @param targetBitrate an explicit bitrate chosen by the sender, or null for [VideoUploadBitrate.DEFAULT_VIDEO_BITRATE].
      */
     suspend fun compress(
             sourceUri: Uri,
@@ -60,18 +60,12 @@ internal class VideoCompressor @Inject constructor(
             targetBitrate: Int? = null,
             shortSide: Int? = null,
             frameRate: Int? = null,
+            explicit: Boolean = false,
             progressListener: ProgressListener?,
     ): VideoCompressionResult = coroutineScope {
         if (!VideoEditExporter.isSupported()) {
             return@coroutineScope VideoCompressionResult.CompressionNotNeeded
         }
-        // An explicit request is always honoured; only the automatic pass may decide to skip.
-        val chosenBySender = targetWidth != null || targetHeight != null || targetBitrate != null || shortSide != null || frameRate != null
-        if (!chosenBySender && skipsTranscode(sourceUri, sourceSize)) {
-            Timber.d("Compressing: source already within targets, skipping transcode")
-            return@coroutineScope VideoCompressionResult.CompressionNotNeeded
-        }
-
         val source = MediaSourceInfo.probe(context, sourceUri, measureVideoBitrate = true)
         val sourceRate = source?.bitrateCeiling
         if (source == null || sourceRate == null || source.durationUs <= 0) {
@@ -94,35 +88,30 @@ internal class VideoCompressor @Inject constructor(
                 targetHeight = size.second,
                 maxFrameRate = frameRate,
         )
-        var bitrate = VideoUploadBitrate.forUpload(sourceRate, source.frameRate, targetBitrate, frameRate)
-        for (attempt in 1..2) {
-            val output = try {
-                VideoEditExporter.export(context, spec.copy(targetBitrate = bitrate),
-                        VideoEditProgressListener { percent -> progressListener?.onProgress(percent, 100) })
-            } catch (failure: InterruptedException) {
-                deleteFile(destinationFile)
-                return@coroutineScope VideoCompressionResult.CompressionCancelled
-            } catch (failure: kotlinx.coroutines.CancellationException) {
-                deleteFile(destinationFile)
-                throw failure
-            } catch (failure: Exception) {
-                deleteFile(destinationFile)
-                Timber.w(failure, "Compressing: transcode failed")
-                return@coroutineScope VideoCompressionResult.CompressionFailed(failure)
-            }
-            val encodedRate = MediaSourceInfo.probe(context, Uri.fromFile(destinationFile), measureVideoBitrate = true)?.videoBitrate
-            if (!output.audioDropped && encodedRate != null && encodedRate <= sourceRate) break
+        val bitrate = VideoUploadBitrate.forUpload(sourceRate, source.frameRate, targetBitrate, frameRate)
+        val output = try {
+            VideoEditExporter.export(context, spec.copy(targetBitrate = bitrate),
+                    VideoEditProgressListener { percent -> progressListener?.onProgress(percent, 100) })
+        } catch (failure: InterruptedException) {
             deleteFile(destinationFile)
-            if (output.audioDropped || encodedRate == null || attempt == 2) {
-                return@coroutineScope VideoCompressionResult.CompressionNotNeeded
-            }
-            // Hardware rate control can overshoot, particularly on short clips.
-            bitrate = (bitrate * (sourceRate.toDouble() / encodedRate) * 0.9).toInt().coerceAtLeast(1)
+            return@coroutineScope VideoCompressionResult.CompressionCancelled
+        } catch (failure: kotlinx.coroutines.CancellationException) {
+            deleteFile(destinationFile)
+            throw failure
+        } catch (failure: Exception) {
+            deleteFile(destinationFile)
+            Timber.w(failure, "Compressing: transcode failed")
+            return@coroutineScope VideoCompressionResult.CompressionFailed(failure)
         }
-
-        val exactSize = targetWidth != null || targetHeight != null
-        if (!isWorthSending(sourceSize, destinationFile.length(), exactSize, chosenBySender)) {
-            Timber.d("Compressing: result ${destinationFile.length()} vs source $sourceSize saves too little, keeping original")
+        if (output.audioDropped) {
+            deleteFile(destinationFile)
+            return@coroutineScope VideoCompressionResult.CompressionNotNeeded
+        }
+        val resultSize = destinationFile.length()
+        val kept = isWorthSending(sourceSize, resultSize, explicit)
+        DebugLog.i { "UPLOADDBG compress bitrate=$bitrate sourceRate=$sourceRate bytes=$resultSize source=$sourceSize explicit=$explicit kept=$kept" }
+        if (!kept) {
+            Timber.d("Compressing: result $resultSize is no smaller than source $sourceSize, keeping original")
             deleteFile(destinationFile)
             return@coroutineScope VideoCompressionResult.CompressionNotNeeded
         }
@@ -131,20 +120,16 @@ internal class VideoCompressor @Inject constructor(
 
     /**
      * Roughly what [compress] would produce, without transcoding: the encoder holds close to its
-     * target bitrate, so bitrate times duration is a fair guess. Follows the same skip rules.
+     * target bitrate, so bitrate times duration is a fair guess. Follows the same keep rule.
      */
     fun estimateSize(
             sourceUri: Uri,
             sourceSize: Long,
-            targetWidth: Int? = null,
-            targetHeight: Int? = null,
             targetBitrate: Int? = null,
-            shortSide: Int? = null,
             frameRate: Int? = null,
+            explicit: Boolean = false,
     ): Long {
         if (!VideoEditExporter.isSupported()) return sourceSize
-        val chosenBySender = targetWidth != null || targetHeight != null || targetBitrate != null || shortSide != null || frameRate != null
-        if (!chosenBySender && skipsTranscode(sourceUri, sourceSize)) return sourceSize
         val source = MediaSourceInfo.probe(context, sourceUri, measureVideoBitrate = true)
         val sourceRate = source?.bitrateCeiling
         if (source == null || sourceRate == null || source.durationUs <= 0) return sourceSize
@@ -152,18 +137,12 @@ internal class VideoCompressor @Inject constructor(
         val estimate = VideoUploadBitrate.estimatedBytes(
                 VideoUploadBitrate.forUpload(sourceRate, source.frameRate, targetBitrate, frameRate), audioBitrate, source.durationUs
         )
-        val exactSize = targetWidth != null || targetHeight != null
-        return if (isWorthSending(sourceSize, estimate, exactSize, chosenBySender)) estimate else sourceSize
+        return if (isWorthSending(sourceSize, estimate, explicit)) estimate else sourceSize
     }
 
     // The container bitrate includes audio, so it is only a looser ceiling when samples can't be measured.
     private val MediaSourceInfo.bitrateCeiling: Int?
         get() = videoBitrate ?: bitrate.takeIf { it > 0 }
-
-    // Encoders undershoot their bitrate on simple content, which metadata can't predict; small
-    // files are cheap enough to transcode and judge by the actual result.
-    private fun skipsTranscode(sourceUri: Uri, sourceSize: Long): Boolean =
-            sourceSize !in 1..TRIAL_TRANSCODE_BYTES && isAlreadyWithinTargets(sourceUri)
 
     /** The size the sender asked for, with a missing axis taken from the source's shape. */
     private fun requestedSize(source: MediaSourceInfo, width: Int?, height: Int?): Pair<Int, Int>? {
@@ -185,46 +164,15 @@ internal class VideoCompressor @Inject constructor(
         return (width * scale).roundToInt() to (height * scale).roundToInt()
     }
 
-    private fun isAlreadyWithinTargets(sourceUri: Uri): Boolean {
-        val retriever = MediaMetadataRetriever()
-        return try {
-            retriever.setDataSource(context, sourceUri)
-            val width = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: return false
-            val height = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: return false
-            val shortestSide = minOf(width, height)
-            val bitrate = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_BITRATE)?.toLongOrNull() ?: return false
-            shortestSide <= TARGET_SHORTEST_SIDE && bitrate <= TARGET_BITRATE
-        } catch (t: Throwable) {
-            false
-        } finally {
-            runCatching { retriever.release() }
-        }
-    }
-
     private fun deleteFile(file: File) {
         runCatching { file.delete() }
     }
 
     companion object {
-        private const val TARGET_SHORTEST_SIDE = 720
-        private const val TARGET_BITRATE = VideoUploadBitrate.DEFAULT_VIDEO_BITRATE
-        private const val TRIAL_TRANSCODE_BYTES = 8L * 1024 * 1024
-        private const val MIN_SAVINGS_PERCENT = 20
+        private const val TARGET_SHORTEST_SIDE = 800
 
-        // An exact size is sent whatever it weighs. Limits from a compression profile apply to every
-        // video, so they must at least shrink it; the automatic pass must shrink it by enough.
-        internal fun isWorthSending(sourceSize: Long, resultSize: Long, exactSize: Boolean, chosenBySender: Boolean): Boolean = when {
-            exactSize || sourceSize <= 0 -> true
-            chosenBySender -> resultSize < sourceSize
-            else -> savesEnough(sourceSize, resultSize)
-        }
-
-        // Small files are transcoded unconditionally, so they must earn the quality loss.
-        internal fun savesEnough(sourceSize: Long, resultSize: Long): Boolean =
-                if (sourceSize <= TRIAL_TRANSCODE_BYTES) {
-                    resultSize * 100 <= sourceSize * (100 - MIN_SAVINGS_PERCENT)
-                } else {
-                    resultSize < sourceSize
-                }
+        /** What the sender chose for this upload is sent whatever it weighs; their defaults only if it shrank. */
+        internal fun isWorthSending(sourceSize: Long, resultSize: Long, explicit: Boolean): Boolean =
+                explicit || sourceSize <= 0 || resultSize < sourceSize
     }
 }

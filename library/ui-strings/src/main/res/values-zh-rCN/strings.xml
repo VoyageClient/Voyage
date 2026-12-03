@@ -3904,7 +3904,6 @@
     <string name="compression_kbps">%1$s kbps</string>
     <string name="compression_mbps">%1$s Mbps</string>
     <string name="compression_positive_size">请输入至少 1 px 的尺寸</string>
-    <string name="compression_short_side">短边上限 (px)</string>
     <string name="compression_preset_original">原始</string>
     <string name="compression_preset_high">高</string>
     <string name="compression_preset_balanced">均衡</string>
@@ -3918,11 +3917,6 @@
     <string name="compression_dimensions">%1$d × %2$d</string>
     <string name="compression_change">%1$s → %2$s</string>
     <string name="compression_size_saving">%1$s (−%2$d%%)</string>
-    <string name="compression_summary_disabled">原始，不压缩</string>
-    <string name="compression_summary_short_side">%1$d px</string>
-    <string name="compression_summary_original_fps">原始帧率</string>
-    <string name="compression_summary_auto_bitrate">自动比特率</string>
-    <string name="compression_summary_quality">质量 %1$d%%</string>
     <string name="media_info_frame_rate_value">%1$s FPS</string>
     <plurals name="compression_frame_rate_fraction">
         <item quantity="other">%1$s • 每 %2$d 帧取 1 帧</item>
@@ -3930,4 +3924,17 @@
     <string name="settings_jump_back_reply_chain">记住完整的回复链</string>
     <string name="settings_jump_back_reply_chain_summary">依次带你回到每条你跳转出发的回复，而不只是最后一条。向下滚动越过某条回复后会跳过它。</string>
     <string name="action_skip_compression">跳过压缩</string>
+    <string name="compression_enabled_title">发送前压缩</string>
+    <string name="compression_enabled_summary">关闭后将按原样发送，除非你为某次上传另行选择</string>
+    <string name="compression_preset_title">预设</string>
+    <string name="compression_resolution_title">最大分辨率</string>
+    <string name="compression_resolution_hint">宽和高中较小的一边（像素）。超过的内容会被缩小。</string>
+    <string name="compression_resolution_default">%1$dp（默认）</string>
+    <string name="compression_resolution_value">%1$dp</string>
+    <string name="compression_frame_rate_title">最大帧率</string>
+    <string name="compression_bitrate_title">最大比特率 (kbps)</string>
+    <string name="compression_min_size_title">压缩的最小文件大小</string>
+    <string name="compression_any_size">任意大小</string>
+    <string name="compression_reset_confirmation">要将这些压缩设置重置为默认值吗？</string>
+    <string name="compression_positive_number">请输入大于 0 的数字，或留空以使用默认值</string>
 </resources>

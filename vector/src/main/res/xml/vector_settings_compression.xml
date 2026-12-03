@@ -6,21 +6,138 @@
  * Please see LICENSE files in the repository root for full details.
  */
 -->
-<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android">
+<androidx.preference.PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
 
-    <im.vector.app.core.preference.VectorPreference
-        android:key="compression_photo"
-        android:persistent="false"
-        android:title="@string/compression_photos" />
+    <im.vector.app.core.preference.VectorPreferenceCategoryWithAction
+        android:key="compression_photo_category"
+        android:title="@string/compression_photos">
 
-    <im.vector.app.core.preference.VectorPreference
-        android:key="compression_animation"
-        android:persistent="false"
-        android:title="@string/compression_animations" />
+        <im.vector.app.core.preference.VectorSwitchPreference
+            android:key="compression_photo_enabled"
+            android:persistent="false"
+            android:summary="@string/compression_enabled_summary"
+            android:title="@string/compression_enabled_title" />
 
-    <im.vector.app.core.preference.VectorPreference
-        android:key="compression_video"
-        android:persistent="false"
-        android:title="@string/compression_videos" />
+        <im.vector.app.core.preference.VectorListPreference
+            android:entries="@array/compression_preset_entries"
+            android:entryValues="@array/compression_preset_values"
+            android:key="compression_photo_preset"
+            android:persistent="false"
+            android:title="@string/compression_preset_title" />
+
+        <im.vector.app.core.preference.VectorEditTextPreference
+            android:key="compression_photo_short_side"
+            android:persistent="false"
+            android:dialogMessage="@string/compression_resolution_hint"
+            android:title="@string/compression_resolution_title" />
+
+        <androidx.preference.SeekBarPreference
+            android:key="compression_photo_quality"
+            android:max="100"
+            android:persistent="false"
+            android:title="@string/compression_jpeg_quality"
+            app:min="1"
+            app:showSeekBarValue="true" />
+
+        <im.vector.app.core.preference.VectorListPreference
+            android:key="compression_photo_min_size"
+            android:persistent="false"
+            android:title="@string/compression_min_size_title"
+            app:useSimpleSummaryProvider="true" />
+
+    </im.vector.app.core.preference.VectorPreferenceCategoryWithAction>
+
+    <im.vector.app.core.preference.VectorPreferenceCategoryWithAction
+        android:key="compression_animation_category"
+        android:title="@string/compression_animations">
+
+        <im.vector.app.core.preference.VectorSwitchPreference
+            android:key="compression_animation_enabled"
+            android:persistent="false"
+            android:summary="@string/compression_enabled_summary"
+            android:title="@string/compression_enabled_title" />
+
+        <im.vector.app.core.preference.VectorListPreference
+            android:entries="@array/compression_preset_entries"
+            android:entryValues="@array/compression_preset_values"
+            android:key="compression_animation_preset"
+            android:persistent="false"
+            android:title="@string/compression_preset_title" />
+
+        <im.vector.app.core.preference.VectorEditTextPreference
+            android:key="compression_animation_short_side"
+            android:persistent="false"
+            android:dialogMessage="@string/compression_resolution_hint"
+            android:title="@string/compression_resolution_title" />
+
+        <androidx.preference.SeekBarPreference
+            android:key="compression_animation_quality"
+            android:max="100"
+            android:persistent="false"
+            android:title="@string/attachment_compression_quality"
+            app:min="1"
+            app:showSeekBarValue="true" />
+
+        <im.vector.app.core.preference.VectorListPreference
+            android:key="compression_animation_frame_rate"
+            android:persistent="false"
+            android:title="@string/compression_frame_rate_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <im.vector.app.core.preference.VectorEditTextPreference
+            android:key="compression_animation_bitrate"
+            android:persistent="false"
+            android:title="@string/compression_bitrate_title" />
+
+        <im.vector.app.core.preference.VectorListPreference
+            android:key="compression_animation_min_size"
+            android:persistent="false"
+            android:title="@string/compression_min_size_title"
+            app:useSimpleSummaryProvider="true" />
+
+    </im.vector.app.core.preference.VectorPreferenceCategoryWithAction>
+
+    <im.vector.app.core.preference.VectorPreferenceCategoryWithAction
+        android:key="compression_video_category"
+        android:title="@string/compression_videos">
+
+        <im.vector.app.core.preference.VectorSwitchPreference
+            android:key="compression_video_enabled"
+            android:persistent="false"
+            android:summary="@string/compression_enabled_summary"
+            android:title="@string/compression_enabled_title" />
+
+        <im.vector.app.core.preference.VectorListPreference
+            android:entries="@array/compression_preset_entries"
+            android:entryValues="@array/compression_preset_values"
+            android:key="compression_video_preset"
+            android:persistent="false"
+            android:title="@string/compression_preset_title" />
+
+        <im.vector.app.core.preference.VectorEditTextPreference
+            android:key="compression_video_short_side"
+            android:persistent="false"
+            android:dialogMessage="@string/compression_resolution_hint"
+            android:title="@string/compression_resolution_title" />
+
+        <im.vector.app.core.preference.VectorListPreference
+            android:key="compression_video_frame_rate"
+            android:persistent="false"
+            android:title="@string/compression_frame_rate_title"
+            app:useSimpleSummaryProvider="true" />
+
+        <im.vector.app.core.preference.VectorEditTextPreference
+            android:key="compression_video_bitrate"
+            android:persistent="false"
+            android:title="@string/compression_bitrate_title" />
+
+        <im.vector.app.core.preference.VectorListPreference
+            android:key="compression_video_min_size"
+            android:persistent="false"
+            android:title="@string/compression_min_size_title"
+            app:useSimpleSummaryProvider="true" />
+
+    </im.vector.app.core.preference.VectorPreferenceCategoryWithAction>
 
 </androidx.preference.PreferenceScreen>

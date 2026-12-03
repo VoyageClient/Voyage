@@ -118,6 +118,7 @@ class AttachmentsPreviewViewModel(initialState: AttachmentsPreviewViewState) :
                 compressionDefaultApplied = true,
                 keepOriginalSize = action.profiles.filterValues { !it.enabled }.keys,
                 compressionSettings = action.profiles.filterValues { !it.settings.isDefault }.mapValues { it.value.settings },
+                defaultCompressionSettings = action.profiles.mapValues { it.value.settings },
         )
     }
 
@@ -204,6 +205,9 @@ class AttachmentsPreviewViewModel(initialState: AttachmentsPreviewViewState) :
                         // Chosen for the old media; a video's bitrate and size mean nothing to a still.
                         keepOriginalSize = if (action.replacementProfile?.enabled == false) keepOriginalSize + replacedId else keepOriginalSize - replacedId,
                         compressionSettings = (compressionSettings - replacedId).let { previous ->
+                            action.replacementProfile?.let { previous + (replacedId to it.settings) } ?: previous
+                        },
+                        defaultCompressionSettings = (defaultCompressionSettings - replacedId).let { previous ->
                             action.replacementProfile?.let { previous + (replacedId to it.settings) } ?: previous
                         },
                 )

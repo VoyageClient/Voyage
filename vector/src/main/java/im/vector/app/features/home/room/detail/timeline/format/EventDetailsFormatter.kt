@@ -31,6 +31,7 @@ class EventDetailsFormatter @Inject constructor(
 
     /**
      * For an MSC4274 gallery, [galleryItemIndex] scopes the details to that item.
+     * Media still to be compressed shows its estimate rather than the source's own size.
      */
     fun format(timelineEvent: TimelineEvent?, galleryItemIndex: Int? = null): CharSequence? {
         val event = timelineEvent?.root ?: return null
@@ -76,7 +77,7 @@ class EventDetailsFormatter @Inject constructor(
         val info = content.info ?: return null
         return listOfNotNull(
                 resolution(info.width, info.height),
-                info.size.takeIf { it > 0 }?.asFileSize(),
+                info.localEstimatedSize?.asEstimatedFileSize() ?: info.size.takeIf { it > 0 }?.asFileSize(),
         ).joinToString(" - ").takeIf { it.isNotEmpty() }
     }
 
@@ -84,8 +85,8 @@ class EventDetailsFormatter @Inject constructor(
         val info = content.videoInfo ?: return null
         return listOfNotNull(
                 info.duration.takeIf { it > 0 }?.asDuration(),
-                resolution(info.width, info.height),
-                info.size.takeIf { it > 0 }?.asFileSize(),
+                resolution(info.localEstimatedWidth ?: 0, info.localEstimatedHeight ?: 0) ?: resolution(info.width, info.height),
+                info.localEstimatedSize?.asEstimatedFileSize() ?: info.size.takeIf { it > 0 }?.asFileSize(),
         ).joinToString(" - ").takeIf { it.isNotEmpty() }
     }
 
@@ -108,5 +109,6 @@ class EventDetailsFormatter @Inject constructor(
             if (width > 0 && height > 0) "$width x $height" else null
 
     private fun Long.asFileSize() = TextUtils.formatFileSize(context, this)
+    private fun Long.asEstimatedFileSize() = context.getString(CommonStrings.attachment_estimated_size, asFileSize())
     private fun Int.asDuration() = TextUtils.formatDuration(Duration.ofMillis(toLong()))
 }

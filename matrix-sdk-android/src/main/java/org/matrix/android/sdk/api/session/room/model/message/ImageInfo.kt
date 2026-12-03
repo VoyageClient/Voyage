@@ -70,6 +70,9 @@ data class ImageInfo(
 
         /** Used while a local echo still points to the source animation. */
         @Json(name = "im.voyage.local_preview_fps") val localPreviewFps: Int? = null,
+
+        /** Used while a local echo is still being compressed. */
+        @Json(name = "im.voyage.local_estimated_size") val localEstimatedSize: Long? = null,
 ) {
     val isAnimated: Boolean? = isAnimatedStable ?: isAnimatedUnstable
 }
