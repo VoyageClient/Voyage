@@ -63,7 +63,7 @@ internal class TranscodeExporter(private val context: Context) {
             null
         } else {
             val crop = spec.crop?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) } ?: WHOLE_FRAME
-            CropGeometry.outputFor(displayWidth, displayHeight, crop, spec.targetWidth, spec.targetHeight)
+            CropGeometry.outputFor(displayWidth, displayHeight, crop, spec.targetWidth, spec.targetHeight, VideoEditExporter.frameAlignment)
         }
         val outputWidth = geometry?.width ?: source.width
         val outputHeight = geometry?.height ?: source.height

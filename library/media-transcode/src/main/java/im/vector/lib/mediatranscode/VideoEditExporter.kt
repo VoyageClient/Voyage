@@ -25,9 +25,11 @@ object VideoEditExporter {
     fun isSupported() = Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR2
 
     fun outputSize(displayWidth: Int, displayHeight: Int, targetWidth: Int, targetHeight: Int): Pair<Int, Int> {
-        val geometry = CropGeometry.outputFor(displayWidth, displayHeight, floatArrayOf(0f, 0f, 1f, 1f), targetWidth, targetHeight)
+        val geometry = CropGeometry.outputFor(displayWidth, displayHeight, floatArrayOf(0f, 0f, 1f, 1f), targetWidth, targetHeight, frameAlignment)
         return geometry.width to geometry.height
     }
+
+    internal val frameAlignment get() = CropGeometry.alignmentFor(Build.VERSION.SDK_INT)
 
     @RequiresApi(18)
     suspend fun export(

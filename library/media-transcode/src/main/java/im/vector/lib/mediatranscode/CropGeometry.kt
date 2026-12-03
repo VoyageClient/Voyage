@@ -17,9 +17,14 @@ import kotlin.math.roundToInt
  */
 internal object CropGeometry {
 
-    /** Encoders before API 21 emit green bands, or refuse to configure, on odd-sized frames. */
+    /** Encoders before API 21 emit green bands, or refuse to configure, on frames off the 16-pixel macroblock grid. */
     const val ALIGNMENT = 16
+
+    /** 4:2:0 chroma halves both axes, so every encoder needs an even frame. */
+    const val MIN_ALIGNMENT = 2
     const val MIN_DIMENSION = 128f
+
+    fun alignmentFor(sdkInt: Int) = if (sdkInt < 21) ALIGNMENT else MIN_ALIGNMENT
 
     data class Output(
             val width: Int,
@@ -46,9 +51,11 @@ internal object CropGeometry {
             crop: FloatArray,
             targetWidth: Int? = null,
             targetHeight: Int? = null,
+            alignment: Int = ALIGNMENT,
     ): Output {
         val cropWidth = (crop[2] - crop[0]) * displayWidth
         val cropHeight = (crop[3] - crop[1]) * displayHeight
+        fun align(value: Int, ceiling: Int) = align(value, ceiling, alignment)
         if (targetWidth != null && targetHeight != null) {
             val width = align(targetWidth, displayWidth)
             val height = align(targetHeight, displayHeight)
@@ -80,9 +87,9 @@ internal object CropGeometry {
         return floatArrayOf(centreX - halfWidth, centreY - halfHeight, centreX + halfWidth, centreY + halfHeight)
     }
 
-    fun align(value: Int, ceiling: Int): Int {
-        val alignedCeiling = (ceiling / ALIGNMENT * ALIGNMENT).coerceAtLeast(ALIGNMENT)
-        return (value / ALIGNMENT * ALIGNMENT).coerceIn(ALIGNMENT, alignedCeiling)
+    fun align(value: Int, ceiling: Int, alignment: Int = ALIGNMENT): Int {
+        val alignedCeiling = (ceiling / alignment * alignment).coerceAtLeast(alignment)
+        return (value / alignment * alignment).coerceIn(alignment, alignedCeiling)
     }
 
     /**

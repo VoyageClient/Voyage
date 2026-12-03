@@ -49,7 +49,7 @@ internal class ReverseTranscodeExporter(private val context: Context) {
         val displayWidth = if (swapped) source.height else source.width
         val displayHeight = if (swapped) source.width else source.height
         val crop = spec.crop?.let { floatArrayOf(it.left, it.top, it.right, it.bottom) } ?: WHOLE_FRAME
-        val geometry = CropGeometry.outputFor(displayWidth, displayHeight, crop, spec.targetWidth, spec.targetHeight)
+        val geometry = CropGeometry.outputFor(displayWidth, displayHeight, crop, spec.targetWidth, spec.targetHeight, VideoEditExporter.frameAlignment)
 
         val extractor = MediaExtractor()
         var decoder: MediaCodec? = null

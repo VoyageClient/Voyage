@@ -78,6 +78,15 @@ class CropGeometryTest {
     }
 
     @Test
+    fun `encoders from API 21 only need an even frame`() {
+        CropGeometry.alignmentFor(20) shouldBeEqualTo 16
+        CropGeometry.alignmentFor(21) shouldBeEqualTo 2
+        // 1567 rounds to 1552 on the macroblock grid, and only to 1566 off it.
+        CropGeometry.outputFor(1000, 2176, whole, 720, 1567, CropGeometry.alignmentFor(20)).let { (it.width to it.height) shouldBeEqualTo (720 to 1552) }
+        CropGeometry.outputFor(1000, 2176, whole, 720, 1567, CropGeometry.alignmentFor(21)).let { (it.width to it.height) shouldBeEqualTo (720 to 1566) }
+    }
+
+    @Test
     fun `alignment never rounds the output up past the source`() {
         val output = CropGeometry.outputFor(1080, 1080, whole)
         output.width shouldBeLessOrEqualTo 1080
