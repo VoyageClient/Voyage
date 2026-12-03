@@ -3927,4 +3927,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">返信の経路をすべて記憶</string>
     <string name="settings_jump_back_reply_chain_summary">最後の1つだけでなく、ジャンプ元の返信すべてに1つずつ順に戻ります。下にスクロールして通り過ぎた返信はスキップされます。</string>
+    <string name="action_skip_compression">圧縮をスキップ</string>
 </resources>

@@ -61,6 +61,7 @@ sealed class RoomDetailAction : VectorViewModelAction {
     object PersistReadMarker : RoomDetailAction()
 
     data class ResendMessage(val eventId: String) : RoomDetailAction()
+    data class SkipCompression(val eventId: String) : RoomDetailAction()
     data class RemoveFailedEcho(val eventId: String) : RoomDetailAction()
 
     data class VoteToPoll(val eventId: String, val optionKey: String) : RoomDetailAction()

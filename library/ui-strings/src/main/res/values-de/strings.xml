@@ -4011,4 +4011,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">Gesamte Antwortkette merken</string>
     <string name="settings_jump_back_reply_chain_summary">Führt dich nacheinander durch jede Antwort zurück, von der du gesprungen bist, statt nur zur letzten. Scrollst du an einer vorbei nach unten, wird sie übersprungen.</string>
+    <string name="action_skip_compression">Komprimierung überspringen</string>
 </resources>

@@ -99,6 +99,7 @@ internal class DefaultSendService @AssistedInject constructor(
         private val sendOutcomeTracker: SendOutcomeTracker,
         private val eventSenderProcessor: EventSenderProcessor,
         private val cancelSendTracker: CancelSendTracker,
+        private val skipCompressionTracker: SkipCompressionTracker,
         private val pendingMediaUploadRegistry: PendingMediaUploadRegistry,
         private val linkPreviewPrefetcher: LinkPreviewPrefetcher,
         private val mediaSendOrder: MediaSendOrder,
@@ -350,6 +351,11 @@ internal class DefaultSendService @AssistedInject constructor(
             failedMediaUploadRecovery.discardPreservedIn(localEchoRepository.getUpToDateEcho(eventId)?.getClearContent())
             localEchoRepository.deleteFailedEcho(roomId, eventId)
         }
+        skipCompressionTracker.clear(listOf(eventId))
+    }
+
+    override fun skipCompression(eventId: String) {
+        skipCompressionTracker.request(eventId)
     }
 
     override fun resendAllFailedMessages() {

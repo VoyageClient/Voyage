@@ -25,6 +25,7 @@ import org.matrix.android.sdk.internal.database.mapper.ContentMapper
 import org.matrix.android.sdk.internal.database.model.EventEntity
 import org.matrix.android.sdk.internal.session.room.send.LocalEchoIdentifiers
 import org.matrix.android.sdk.internal.session.room.send.LocalEchoRepository
+import org.matrix.android.sdk.internal.session.room.send.SkipCompressionTracker
 import org.matrix.android.sdk.internal.util.TemporaryFileCreator
 import org.matrix.android.sdk.internal.worker.BackgroundTaskContext
 import org.robolectric.RobolectricTestRunner
@@ -127,7 +128,7 @@ class PreparedMediaEchoTest {
         }
         val task = UploadContentTaskBody(
                 fileUploader = uploader, contentUploadStateTracker = mockk(relaxed = true), fileService = mockk(relaxed = true),
-                cancelSendTracker = mockk(relaxed = true), media = media, imageExitTagRemover = mockk(relaxed = true),
+                cancelSendTracker = mockk(relaxed = true), skipCompressionTracker = SkipCompressionTracker(), media = media, imageExitTagRemover = mockk(relaxed = true),
                 lightweightSettingsStorage = mockk(relaxed = true), thumbnailExtractor = mockk(relaxed = true), localEchoRepository = repository,
                 temporaryFileCreator = object : TemporaryFileCreator { override suspend fun create(): File = temporaryFolder.newFile() },
                 clock = mockk(relaxed = true), backgroundTaskScheduler = mockk(relaxed = true), pendingMediaUploadRegistry = mockk(relaxed = true),

@@ -4012,4 +4012,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">Mémoriser toute la chaîne de réponses</string>
     <string name="settings_jump_back_reply_chain_summary">Vous ramène à chaque réponse d’où vous avez sauté, une par une, au lieu de la dernière seulement. Si vous faites défiler au-delà de l’une d’elles, elle est ignorée.</string>
+    <string name="action_skip_compression">Ignorer la compression</string>
 </resources>

@@ -3929,4 +3929,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">记住完整的回复链</string>
     <string name="settings_jump_back_reply_chain_summary">依次带你回到每条你跳转出发的回复，而不只是最后一条。向下滚动越过某条回复后会跳过它。</string>
+    <string name="action_skip_compression">跳过压缩</string>
 </resources>

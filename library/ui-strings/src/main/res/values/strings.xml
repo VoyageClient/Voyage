@@ -3306,6 +3306,7 @@
     <string name="settings_code_palette">Code block color palette</string>
     <string name="settings_code_palette_summary">Colors for code blocks and inline code, and for the syntax highlighting of code that names its language.</string>
     <string name="action_copy_event_id">Copy Event ID</string>
+    <string name="action_skip_compression">Skip compression</string>
     <string name="pin_action">Pin</string>
     <string name="unpin_action">Unpin</string>
     <string name="room_profile_section_more_pinned">Pinned messages</string>

@@ -66,6 +66,9 @@ sealed class EventSharedAction(
     data class Resend(val eventId: String) :
             EventSharedAction(CommonStrings.global_retry, R.drawable.ic_refresh_cw)
 
+    data class SkipCompression(val eventId: String) :
+            EventSharedAction(CommonStrings.action_skip_compression, R.drawable.ic_audio_next)
+
     data class Redact(val eventId: String, val askForReason: Boolean, val dialogTitleRes: Int, val dialogDescriptionRes: Int) :
             EventSharedAction(CommonStrings.message_action_item_redact, R.drawable.ic_recycle_bin, true)
 

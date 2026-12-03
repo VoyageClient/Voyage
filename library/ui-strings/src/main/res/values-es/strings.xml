@@ -4000,4 +4000,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">Recordar toda la cadena de respuestas</string>
     <string name="settings_jump_back_reply_chain_summary">Te devuelve a cada respuesta desde la que saltaste, una por una, en lugar de solo a la última. Si te desplazas hacia abajo más allá de una, se omite.</string>
+    <string name="action_skip_compression">Omitir compresión</string>
 </resources>

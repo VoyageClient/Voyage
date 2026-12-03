@@ -3494,6 +3494,9 @@ class TimelineFragment :
             is EventSharedAction.Resend -> {
                 timelineViewModel.handle(RoomDetailAction.ResendMessage(action.eventId))
             }
+            is EventSharedAction.SkipCompression -> {
+                timelineViewModel.handle(RoomDetailAction.SkipCompression(action.eventId))
+            }
             is EventSharedAction.IgnoreUser -> {
                 action.senderId?.let { askConfirmationToIgnoreUser(it) }
             }

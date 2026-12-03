@@ -4174,4 +4174,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">Запоминать всю цепочку ответов</string>
     <string name="settings_jump_back_reply_chain_summary">Возвращает по очереди к каждому ответу, с которого вы перешли, а не только к последнему. Если прокрутить вниз мимо ответа, он пропускается.</string>
+    <string name="action_skip_compression">Пропустить сжатие</string>
 </resources>

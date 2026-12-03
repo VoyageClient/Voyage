@@ -39,6 +39,7 @@ class SendEventNowEchoTest {
             sendOutcomeTracker = mockk(relaxed = true),
             eventSenderProcessor = mockk(relaxed = true),
             cancelSendTracker = mockk(relaxed = true),
+            skipCompressionTracker = SkipCompressionTracker(),
             pendingMediaUploadRegistry = mockk(relaxed = true),
             linkPreviewPrefetcher = mockk(relaxed = true),
             mediaSendOrder = mockk(relaxed = true),

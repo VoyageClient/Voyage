@@ -3972,4 +3972,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">সম্পূর্ণ উত্তর-শৃঙ্খল মনে রাখুন</string>
     <string name="settings_jump_back_reply_chain_summary">শুধু শেষটির বদলে, যেসব উত্তর থেকে আপনি লাফিয়ে গেছেন তার প্রতিটিতে একে একে ফিরিয়ে নেয়। কোনোটির নিচে স্ক্রল করে চলে গেলে সেটি বাদ পড়ে।</string>
+    <string name="action_skip_compression">সংকোচন বাদ দিন</string>
 </resources>

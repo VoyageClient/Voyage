@@ -422,6 +422,8 @@ internal class PeekedRoom(
 
         override fun cancelSend(eventId: String) = Unit
 
+        override fun skipCompression(eventId: String) = Unit
+
         override fun resendAllFailedMessages() = Unit
 
         override fun cancelAllFailedMessages() = Unit

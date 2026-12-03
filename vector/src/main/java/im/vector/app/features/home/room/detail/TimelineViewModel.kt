@@ -754,6 +754,7 @@ class TimelineViewModel @AssistedInject constructor(
             is RoomDetailAction.JoinAndOpenReplacementRoom -> handleJoinAndOpenReplacementRoom()
             is RoomDetailAction.OnClickMisconfiguredEncryption -> handleClickMisconfiguredE2E()
             is RoomDetailAction.ResendMessage -> handleResendEvent(action)
+            is RoomDetailAction.SkipCompression -> room?.sendService()?.skipCompression(action.eventId)
             is RoomDetailAction.RemoveFailedEcho -> handleRemove(action)
             is RoomDetailAction.MarkAllAsRead -> handleMarkAllAsRead()
             is RoomDetailAction.JumpToBottom -> _viewEvents.post(RoomDetailViewEvents.JumpToBottom)

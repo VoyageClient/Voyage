@@ -8,12 +8,16 @@
 package org.matrix.android.sdk.internal.session.content
 
 import android.net.Uri
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.extensions.tryOrNull
@@ -52,6 +56,7 @@ import org.matrix.android.sdk.internal.platform.backgroundTask
 import org.matrix.android.sdk.internal.session.room.send.CancelSendTracker
 import org.matrix.android.sdk.internal.session.room.send.LocalEchoRepository
 import org.matrix.android.sdk.internal.session.room.send.MultipleEventSendingDispatcherWorkerParams
+import org.matrix.android.sdk.internal.session.room.send.SkipCompressionTracker
 import org.matrix.android.sdk.internal.session.room.send.uploadWorkTag
 import org.matrix.android.sdk.internal.util.TemporaryFileCreator
 import org.matrix.android.sdk.internal.util.time.Clock
@@ -94,6 +99,7 @@ internal class UploadContentTaskBody @Inject constructor(
         private val contentUploadStateTracker: DefaultContentUploadStateTracker,
         private val fileService: UploadedMediaCache,
         private val cancelSendTracker: CancelSendTracker,
+        private val skipCompressionTracker: SkipCompressionTracker,
         private val media: AttachmentMediaProcessor,
         private val imageExitTagRemover: ImageExifTagRemover,
         private val lightweightSettingsStorage: LightweightSettingsStorage,
@@ -207,14 +213,25 @@ internal class UploadContentTaskBody @Inject constructor(
                 // "don't apply the automatic downscale".
                 // "Original size" is chosen per attachment, so it overrides the send's own answer.
                 val compressThisOne = (params.compressBeforeSending || attachment.hasCustomCompression) &&
-                        !(attachment.keepOriginalSize && !attachment.hasCustomCompression)
+                        !(attachment.keepOriginalSize && !attachment.hasCustomCompression) &&
+                        !skipCompressionTracker.isRequested(params.echoEventIds())
                 // SVGs must bypass pixel compression and EXIF processing, which discard their dimensions.
                 val isVector = attachment.getSafeMimeType() == MimeTypes.Svg
-                if (attachment.type == ContentAttachmentData.Type.IMAGE && compressThisOne && !isVector) {
+                val compressedImage = if (attachment.type == ContentAttachmentData.Type.IMAGE && compressThisOne && !isVector) {
                     notifyItemPhase(params, 0L, 0L) { contentUploadStateTracker.setCompressingImage(it) }
-
                     val working = workingFile()
-                    val compressed = media.compressImage(working, attachment).let { result ->
+                    unlessCompressionSkipped(params) { media.compressImage(working, attachment) }
+                } else {
+                    null
+                }
+                val videoOutcome = if (attachment.type == ContentAttachmentData.Type.VIDEO && compressThisOne) {
+                    unlessCompressionSkipped(params) { compressVideo(params, newAttachmentAttributes, filesToDelete, ::workingFile, stripMetadata) }
+                } else {
+                    null
+                }
+                if (compressedImage != null) {
+                    val working = workingFile()
+                    val compressed = compressedImage.let { result ->
                         // Bytes that came back untouched still carry what a re-encode would have dropped.
                         if (result.file != working || !stripMetadata) {
                             result
@@ -225,11 +242,10 @@ internal class UploadContentTaskBody @Inject constructor(
                     }
                     fileToUpload = compressed.file.also { filesToDelete.add(it) }
                     newAttachmentAttributes = measureImageAttributes(fileToUpload, compressed.mimeType)
-                } else if (attachment.type == ContentAttachmentData.Type.VIDEO && compressThisOne) {
-                    val outcome = compressVideo(params, newAttachmentAttributes, filesToDelete, ::workingFile, stripMetadata)
-                    fileToUpload = outcome.fileToUpload
-                    newAttachmentAttributes = outcome.attributes
-                    transcodedVideoFile = outcome.transcodedFile
+                } else if (videoOutcome != null) {
+                    fileToUpload = videoOutcome.fileToUpload
+                    newAttachmentAttributes = videoOutcome.attributes
+                    transcodedVideoFile = videoOutcome.transcodedFile
                 } else if (attachment.type == ContentAttachmentData.Type.IMAGE && !isVector) {
                     // Original-size image: strip metadata in place when possible, otherwise re-encode.
                     val working = workingFile()
@@ -355,7 +371,7 @@ internal class UploadContentTaskBody @Inject constructor(
                     return BackgroundTaskOutcome.Failure
                 }
 
-                if (transcodedVideoFile != null || (attachment.type == ContentAttachmentData.Type.IMAGE && compressThisOne && !isVector)) {
+                if (transcodedVideoFile != null || compressedImage != null) {
                     val localUrl = Uri.fromFile(fileToUpload).toString()
                     val localThumbnail = if (attachment.type == ContentAttachmentData.Type.VIDEO) {
                         UploadThumbnailResult(
@@ -507,6 +523,27 @@ internal class UploadContentTaskBody @Inject constructor(
             (if (handedOver) filesToDelete - filesToKeep else filesToDelete).forEach {
                 tryOrNull { it.delete() }
             }
+        }
+    }
+
+    private fun Params.echoEventIds() = localEchoIds.map { it.eventId }
+
+    /** Runs [compression], or returns null once the sender asks to send the original instead. */
+    private suspend fun <T> unlessCompressionSkipped(params: Params, compression: suspend () -> T): T? = coroutineScope {
+        val eventIds = params.echoEventIds()
+        val work = async { compression() }
+        val watcher = launch {
+            skipCompressionTracker.awaitRequest(eventIds)
+            work.cancel()
+        }
+        try {
+            work.await()
+        } catch (failure: CancellationException) {
+            if (!isActive) throw failure
+            DebugLog.i { "UPLOADDBG transfers=${eventIds.map { it.hashCode().toString(16) }} compression skipped" }
+            null
+        } finally {
+            watcher.cancel()
         }
     }
 

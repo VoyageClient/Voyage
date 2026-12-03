@@ -3912,4 +3912,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">جوابات کا پورا سلسلہ یاد رکھیں</string>
     <string name="settings_jump_back_reply_chain_summary">صرف آخری کے بجائے، ہر اس جواب پر ایک ایک کر کے واپس لے جاتا ہے جہاں سے آپ گئے تھے۔ نیچے اسکرول کر کے کسی سے آگے نکل جائیں تو وہ چھوڑ دیا جاتا ہے۔</string>
+    <string name="action_skip_compression">کمپریشن چھوڑیں</string>
 </resources>

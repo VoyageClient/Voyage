@@ -42,6 +42,7 @@ class GalleryResendTest {
             sendOutcomeTracker = mockk(relaxed = true),
             eventSenderProcessor = eventSenderProcessor,
             cancelSendTracker = mockk(relaxed = true),
+            skipCompressionTracker = SkipCompressionTracker(),
             pendingMediaUploadRegistry = mockk(relaxed = true),
             linkPreviewPrefetcher = mockk(relaxed = true),
             mediaSendOrder = mockk(relaxed = true),

@@ -246,6 +246,11 @@ interface SendService {
     fun cancelSend(eventId: String)
 
     /**
+     * Send the original file of a media message that is still being compressed, abandoning the compression.
+     */
+    fun skipCompression(eventId: String)
+
+    /**
      * Resend all failed messages one by one (and keep order).
      */
     fun resendAllFailedMessages()

@@ -4243,4 +4243,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">تذكّر سلسلة الردود كاملة</string>
     <string name="settings_jump_back_reply_chain_summary">يعيدك عبر كل رد انتقلت منه، واحدًا تلو الآخر، بدلًا من آخر رد فقط. يتم تخطي الرد إذا مررت أسفله بالتمرير.</string>
+    <string name="action_skip_compression">تخطي الضغط</string>
 </resources>

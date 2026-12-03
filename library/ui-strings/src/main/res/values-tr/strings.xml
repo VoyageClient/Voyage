@@ -3970,4 +3970,5 @@
     </plurals>
     <string name="settings_jump_back_reply_chain">Tüm yanıt zincirini hatırla</string>
     <string name="settings_jump_back_reply_chain_summary">Yalnızca sonuncusuna değil, atladığınız her yanıta sırayla geri götürür. Aşağı kaydırarak birini geçerseniz o yanıt atlanır.</string>
+    <string name="action_skip_compression">Sıkıştırmayı atla</string>
 </resources>

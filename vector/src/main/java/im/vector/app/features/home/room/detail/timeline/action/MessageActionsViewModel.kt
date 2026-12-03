@@ -67,6 +67,7 @@ import org.matrix.android.sdk.api.MatrixUrls.isMxcUrl
 import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.extensions.tryOrNull
 import org.matrix.android.sdk.api.session.Session
+import org.matrix.android.sdk.api.session.content.ContentUploadStateTracker
 import org.matrix.android.sdk.api.session.crypto.keysbackup.KeysBackupState
 import org.matrix.android.sdk.api.session.events.model.EventType
 import org.matrix.android.sdk.api.session.events.model.RelationType
@@ -134,6 +135,18 @@ class MessageActionsViewModel @AssistedInject constructor(
 
     private var computedInput: Pair<TimelineEvent, ActionPermissions>? = null
 
+    @Volatile
+    private var isCompressing = false
+
+    private val uploadStateListener = object : ContentUploadStateTracker.UpdateListener {
+        override fun onUpdate(state: ContentUploadStateTracker.State) {
+            val compressing = state is ContentUploadStateTracker.State.CompressingImage || state is ContentUploadStateTracker.State.CompressingVideo
+            if (compressing == isCompressing) return
+            isCompressing = compressing
+            setState { copy(actions = actions.withSkipCompression()) }
+        }
+    }
+
     // Pruning walks account data and room state — 80ms even on a fast device — so it stays off the
     // sheet's creation path.
     private val quickReactions = viewModelScope.async(Dispatchers.Default, start = CoroutineStart.LAZY) {
@@ -197,7 +210,13 @@ class MessageActionsViewModel @AssistedInject constructor(
             observeReactions()
             observePowerLevel()
             observeTimelineEventState()
+            session.contentUploadProgressTracker().track(initialState.eventId, uploadStateListener)
         }
+    }
+
+    private fun List<EventSharedAction>.withSkipCompression(): List<EventSharedAction> {
+        val others = filterNot { it is EventSharedAction.SkipCompression }
+        return if (isCompressing) listOf(EventSharedAction.SkipCompression(initialState.eventId)) + others else others
     }
 
     private fun loadArchive(id: String) {
@@ -237,6 +256,7 @@ class MessageActionsViewModel @AssistedInject constructor(
     }
 
     override fun onCleared() {
+        session.contentUploadProgressTracker().untrack(initialState.eventId, uploadStateListener)
         archiveDocument?.release()
         archiveDocument = null
         super.onCleared()
@@ -364,13 +384,14 @@ class MessageActionsViewModel @AssistedInject constructor(
                 // Unchanged where the result is the same, because liveTimelineEvent re-emits an event equal
                 // in everything the sheet reads but not by `equals`, and a new state means a model rebuild.
                 setState {
-                    if (eventId == nonNullTimelineEvent.eventId && restoredEvent == restored && actions == events) {
+                    val shown = events.withSkipCompression()
+                    if (eventId == nonNullTimelineEvent.eventId && restoredEvent == restored && actions == shown) {
                         return@setState this
                     }
                     copy(
                             eventId = nonNullTimelineEvent.eventId,
                             restoredEvent = restored,
-                            actions = events
+                            actions = shown
                     )
                 }
                 val preview = PerfTrace.timeSuspending("longpress.body") {
