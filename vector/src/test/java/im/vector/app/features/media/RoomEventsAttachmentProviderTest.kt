@@ -144,6 +144,15 @@ class RoomEventsAttachmentProviderTest {
     }
 
     @Test
+    fun `page ids survive the local echo swap`() {
+        val echo = aProvider(listOf(aTimelineEvent("\$local-echo", anImageEventContent("a.jpg", "content://example/a"))))
+        val sent = aProvider(
+                listOf(aTimelineEvent("\$server", anImageEventContent("a.jpg", "mxc://example.org/a"), transactionId = "\$local-echo"))
+        )
+        assertEquals(echo.getAttachmentIdAt(0), sent.getAttachmentIdAt(0))
+    }
+
+    @Test
     fun `cached videos reach the player without a loading state or download`() {
         val cachedFile = File("/tmp/cached-viewer-video.mp4")
         val fileService = mockk<FileService>(relaxed = true)

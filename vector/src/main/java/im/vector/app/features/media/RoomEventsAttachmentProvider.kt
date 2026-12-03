@@ -11,6 +11,7 @@ import im.vector.app.core.date.VectorDateFormatter
 import im.vector.app.core.extensions.getVectorLastMessageContent
 import im.vector.app.core.files.allowsLocalMediaUrl
 import im.vector.app.core.resources.StringProvider
+import im.vector.app.features.home.room.detail.timeline.helper.timelineStableId
 import im.vector.lib.attachmentviewer.AttachmentInfo
 import kotlinx.coroutines.CoroutineScope
 import org.matrix.android.sdk.api.extensions.tryOrNull
@@ -61,7 +62,8 @@ class RoomEventsAttachmentProvider(
         stringProvider = stringProvider
 ) {
 
-    override fun getAttachmentIdAt(position: Int): String = getItem(position).uid
+    // Stable across the echo swap, or the pager slides off a page whose id changed under it.
+    override fun getAttachmentIdAt(position: Int): String = getItem(position).let { galleryPageId(it.event.timelineStableId(), it.galleryIndex) }
 
     fun hasSamePagesAs(other: RoomEventsAttachmentProvider): Boolean =
             getItemCount() == other.getItemCount() && (0 until getItemCount()).all { getItem(it) == other.getItem(it) }
