@@ -101,8 +101,31 @@ class PreviewUrlRetrieverTest {
     }
 
     private fun retrieve(event: TimelineEvent = anEvent(), allowServerFetch: Boolean = true): PreviewUrlUiState {
-        retriever.getPreviewUrl(event, allowServerFetch)
+        retriever.setAllowServerFetch(allowServerFetch)
+        retriever.getPreviewUrl(event)
         return stateOf(event)
+    }
+
+    @Test
+    fun `a preview needing the homeserver waits for the room's setting`() = runTest {
+        retriever.getPreviewUrl(anEvent())
+
+        stateOf(anEvent()) shouldBeEqualTo PreviewUrlUiState.Unknown
+        coVerify(exactly = 0) { mediaService.getPreviewUrl(any(), any(), any()) }
+
+        retriever.setAllowServerFetch(true)
+
+        stateOf(anEvent()) shouldBeEqualTo PreviewUrlUiState.Data(AN_EVENT_ID, URL, SERVER_DATA)
+    }
+
+    @Test
+    fun `a waiting preview is dropped when the room keeps links from the homeserver`() = runTest {
+        retriever.getPreviewUrl(anEvent())
+
+        retriever.setAllowServerFetch(false)
+
+        stateOf(anEvent()) shouldBeEqualTo PreviewUrlUiState.NoUrl
+        coVerify(exactly = 0) { mediaService.getPreviewUrl(any(), any(), any()) }
     }
 
     @Test
@@ -188,7 +211,7 @@ class PreviewUrlRetrieverTest {
         val event = anEvent()
         var state: PreviewUrlUiState = PreviewUrlUiState.Unknown
         retriever.addListener(AN_EVENT_ID) { state = it }
-        retriever.getPreviewUrl(event, allowServerFetch = true)
+        retriever.getPreviewUrl(event)
 
         retriever.doNotShowPreviewUrlFor(AN_EVENT_ID, URL)
 
@@ -210,10 +233,11 @@ class PreviewUrlRetrieverTest {
         val remote = anEvent(eventId = "\$remote", transactionId = A_TRANSACTION_ID)
         val serverPreview = CompletableDeferred<PreviewUrlData>()
         coEvery { mediaService.getPreviewUrl(any(), any(), any()) } coAnswers { serverPreview.await() }
+        retriever.setAllowServerFetch(true)
 
-        retriever.getPreviewUrl(echo, allowServerFetch = true)
+        retriever.getPreviewUrl(echo)
         givenBundled(BundledUrlPreview(URL, BUNDLED_DATA))
-        retriever.getPreviewUrl(remote, allowServerFetch = true)
+        retriever.getPreviewUrl(remote)
         serverPreview.completeExceptionally(IllegalStateException("no preview"))
 
         var state: PreviewUrlUiState = PreviewUrlUiState.Unknown
@@ -231,7 +255,7 @@ class PreviewUrlRetrieverTest {
     @Test
     fun `a listener which binds later is given the state which was already resolved`() = runTest {
         givenBundled(BundledUrlPreview(URL, BUNDLED_DATA))
-        retriever.getPreviewUrl(anEvent(), allowServerFetch = true)
+        retriever.getPreviewUrl(anEvent())
 
         var state: PreviewUrlUiState = PreviewUrlUiState.Unknown
         retriever.addListener(AN_EVENT_ID) { state = it }
@@ -247,7 +271,7 @@ class PreviewUrlRetrieverTest {
         retriever.addListener(AN_EVENT_ID, listener)
         retriever.removeListener(AN_EVENT_ID, listener)
 
-        retriever.getPreviewUrl(anEvent(), allowServerFetch = true)
+        retriever.getPreviewUrl(anEvent())
 
         state shouldBeEqualTo PreviewUrlUiState.Unknown
     }
@@ -255,8 +279,9 @@ class PreviewUrlRetrieverTest {
     @Test
     fun `the same event is not previewed twice`() = runTest {
         val event = anEvent()
-        retriever.getPreviewUrl(event, allowServerFetch = true)
-        retriever.getPreviewUrl(event, allowServerFetch = true)
+        retriever.setAllowServerFetch(true)
+        retriever.getPreviewUrl(event)
+        retriever.getPreviewUrl(event)
 
         coVerify(exactly = 1) { mediaService.getPreviewUrl(any(), any(), any()) }
     }

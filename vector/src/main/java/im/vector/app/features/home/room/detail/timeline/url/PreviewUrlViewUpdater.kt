@@ -10,6 +10,7 @@ package im.vector.app.features.home.room.detail.timeline.url
 import im.vector.app.features.home.room.detail.timeline.TimelineEventController
 import im.vector.app.features.home.room.detail.timeline.style.TimelineMessageLayout
 import im.vector.app.features.media.ImageContentRenderer
+import org.matrix.android.sdk.api.debug.DebugLog
 
 /**
  * Subscribes a timeline item's [PreviewUrlView] to the [PreviewUrlRetriever] for the bound event.
@@ -29,6 +30,8 @@ class PreviewUrlViewUpdater : PreviewUrlRetriever.PreviewUrlRetrieverListener {
             stableId: String,
             messageLayout: TimelineMessageLayout,
     ) {
+        view.boundUpdater?.takeIf { it !== this }?.unbind()
+        view.boundUpdater = this
         previewUrlView = view
         this.imageContentRenderer = imageContentRenderer
         this.retriever = retriever
@@ -36,6 +39,10 @@ class PreviewUrlViewUpdater : PreviewUrlRetriever.PreviewUrlRetrieverListener {
         view.delegate = callback
         view.boundStableId = stableId
         view.renderMessageLayout(messageLayout)
+        DebugLog.i {
+            "PREVIEWDBG bind key=$stableId updater=${System.identityHashCode(this)} view=${System.identityHashCode(view)} " +
+                    "retriever=${retriever != null} renderer=${imageContentRenderer != null}"
+        }
         if (retriever == null) {
             view.hide()
         } else {
@@ -45,6 +52,7 @@ class PreviewUrlViewUpdater : PreviewUrlRetriever.PreviewUrlRetrieverListener {
 
     fun unbind() {
         stableId?.let { retriever?.removeListener(it, this) }
+        previewUrlView?.takeIf { it.boundUpdater === this }?.boundUpdater = null
         previewUrlView = null
         imageContentRenderer = null
         retriever = null
@@ -52,11 +60,13 @@ class PreviewUrlViewUpdater : PreviewUrlRetriever.PreviewUrlRetrieverListener {
     }
 
     override fun onStateUpdated(state: PreviewUrlUiState) {
-        val view = previewUrlView ?: return
-        // A rebind doesn't unbind the previous model, so its updater stays registered with a view that
-        // RecyclerView may later reuse for another message. Ignore the update unless the view still hosts
-        // this event, else a late preview hides (or overwrites) an unrelated message's card. Deregister
-        // too: a rebind re-registers, so an orphan would only pile up on a message we keep rebuilding.
+        val view = previewUrlView
+        DebugLog.i {
+            "PREVIEWDBG update key=$stableId updater=${System.identityHashCode(this)} view=${view?.let { System.identityHashCode(it) }} " +
+                    "viewKey=${view?.boundStableId} state=${state.javaClass.simpleName}"
+        }
+        view ?: return
+        // Never let a late preview land on a view now hosting another message.
         if (view.boundStableId != stableId) {
             unbind()
             return

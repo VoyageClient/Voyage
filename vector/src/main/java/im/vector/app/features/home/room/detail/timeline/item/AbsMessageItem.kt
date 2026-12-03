@@ -50,6 +50,7 @@ import im.vector.app.features.home.room.detail.timeline.style.TimelineMessageLay
 import im.vector.app.features.home.room.detail.timeline.tools.LinkClickSourceHolder
 import im.vector.app.features.home.room.detail.timeline.tools.bindSenderNameFades
 import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
+import im.vector.app.features.home.room.detail.timeline.url.PreviewUrlUiState
 import im.vector.app.features.home.room.detail.timeline.view.ScMessageBubbleWrapView
 import im.vector.app.features.home.room.detail.timeline.view.canHideAvatars
 import im.vector.app.features.home.room.detail.timeline.view.infoInBubbles
@@ -515,6 +516,8 @@ abstract class AbsMessageItem<H : AbsMessageItem.Holder>(
             val areThreadMessagesEnabled: Boolean = false,
             val autoplayAnimatedImages: Boolean = false,
             override val reactionsSummaryEvents: ReactionsSummaryEvents? = null,
+            // Only diffed: a changed preview must rebind with the edit's text rather than ahead of it.
+            val previewUrlState: PreviewUrlUiState? = null,
     ) : AbsBaseMessageItem.Attributes {
 
         fun getMemberNameColor() = messageColorProvider.getMemberNameTextColor(informationData.matrixItem)
@@ -531,6 +534,7 @@ abstract class AbsMessageItem<H : AbsMessageItem.Holder>(
             if (avatarSize != other.avatarSize) return false
             if (informationData != other.informationData) return false
             if (threadDetails != other.threadDetails) return false
+            if (previewUrlState != other.previewUrlState) return false
 
             return true
         }
@@ -539,6 +543,7 @@ abstract class AbsMessageItem<H : AbsMessageItem.Holder>(
             var result = avatarSize
             result = 31 * result + informationData.hashCode()
             result = 31 * result + threadDetails.hashCode()
+            result = 31 * result + previewUrlState.hashCode()
 
             return result
         }

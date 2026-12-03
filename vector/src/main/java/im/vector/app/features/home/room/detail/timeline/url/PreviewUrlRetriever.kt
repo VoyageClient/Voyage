@@ -13,7 +13,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import org.matrix.android.sdk.api.cache.CacheStrategy
+import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.session.Session
+import org.matrix.android.sdk.api.session.events.model.isEdition
 import org.matrix.android.sdk.api.session.permalinks.MatrixToConverter
 import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
 import org.matrix.android.sdk.api.session.room.timeline.getLatestEventId
@@ -38,17 +40,47 @@ class PreviewUrlRetriever(
     // In memory list
     private val blockedUrl = mutableSetOf<String>()
 
+    // False never hands a URL over to the homeserver, which is what the user asks for by keeping URL
+    // previews off in encrypted rooms. Null until the room's setting is known. Guarded by [data].
+    private var allowServerFetch: Boolean? = null
+
+    // Events whose preview needs the homeserver, parked until [allowServerFetch] is known. Guarded by [data].
+    private val awaitingFetchSetting = mutableMapOf<String, TimelineEvent>()
+
+    fun setAllowServerFetch(allow: Boolean) {
+        // Under the lock, so a newer build of the same event can't run before its parked older copy.
+        synchronized(data) {
+            allowServerFetch = allow
+            val parked = awaitingFetchSetting.values.toList()
+            awaitingFetchSetting.clear()
+            // Their items are already bound, so these updates go through the listeners.
+            parked.forEach { compute(it, notify = true) }
+        }
+    }
+
     /**
-     * @param allowServerFetch false to never hand a URL over to the homeserver, which is what the user asks
-     * for by keeping URL previews off in encrypted rooms. Previews bundled in the event itself (MSC4095)
-     * are displayed either way: they leak nothing.
+     * Called while [event]'s item is being built, and only from there: a second caller working from another
+     * timeline snapshot would flip the card between the pre- and post-edit states. Previews bundled in the
+     * event itself (MSC4095) are displayed whatever the server setting: they leak nothing.
+     *
+     * @return the state to build the item with. Listeners aren't told: the bound item still shows the
+     * previous text, and the new item binds with this state.
      */
-    fun getPreviewUrl(event: TimelineEvent, allowServerFetch: Boolean) {
+    fun getPreviewUrl(event: TimelineEvent): PreviewUrlUiState? {
+        // Never displayed on its own: its message picks the edit up through the aggregation.
+        if (event.root.isEdition()) return null
+        compute(event, notify = false)
+        return synchronized(data) { data[event.timelineStableId()]?.previewUrlUiState }
+    }
+
+    private fun compute(event: TimelineEvent, notify: Boolean) {
         val eventId = event.timelineStableId()
         val latestEventId = event.getLatestEventId()
 
         synchronized(data) {
             val current = data[eventId]
+            val allowServerFetch = allowServerFetch
+            awaitingFetchSetting.remove(eventId)
             if (current?.latestEventId != latestEventId) {
                 // The event is not known or it has been edited
                 // Keep only the first URL for the moment
@@ -63,20 +95,34 @@ class PreviewUrlRetriever(
                     // The sender listed the URLs to preview: anything else stays unpreviewed.
                     bundled.firstOrNull()?.matchedUrl
                 }
+                DebugLog.i {
+                    "PREVIEWDBG compute key=$eventId evt=${event.eventId} latest=$latestEventId was=${current?.latestEventId} " +
+                            "wasState=${current?.previewUrlUiState?.javaClass?.simpleName} bundled=${bundled?.map { it.matchedUrl }} " +
+                            "url=$url allowFetch=$allowServerFetch rootSend=${event.root.sendState} editSending=${event.latestEditIsSending()}"
+                }
                 if (bundledData != null) {
-                    updateState(eventId, latestEventId, PreviewUrlUiState.Data(eventId, bundledData.url, bundledData))
+                    updateState(eventId, latestEventId, PreviewUrlUiState.Data(eventId, bundledData.url, bundledData), notify)
                     null
-                } else if (url == null || !allowServerFetch) {
-                    updateState(eventId, latestEventId, PreviewUrlUiState.NoUrl)
+                } else if (url == null || allowServerFetch == false) {
+                    updateState(eventId, latestEventId, PreviewUrlUiState.NoUrl, notify)
                     null
-                } else if (event.root.sendState.isSending()) {
+                } else if (event.root.sendState.isSending() || event.latestEditIsSending()) {
                     // Our own message, still on its way: it carries its own preview (MSC4095), which lands
                     // with the remote echo in a moment. Asking the homeserver now would both waste the
                     // request and hand it the link the user may have chosen to keep from it.
+                    // An edit replacing the link drops the old card now. Left unrecorded, as the echo gets
+                    // its previews bundled in place without changing id.
+                    val shown = current?.previewUrlUiState
+                    if (event.latestEditIsSending() && url != (shown as? PreviewUrlUiState.Data)?.url && shown != PreviewUrlUiState.Loading(url)) {
+                        updateState(eventId, PENDING_EDIT, PreviewUrlUiState.Loading(url), notify)
+                    }
+                    null
+                } else if (allowServerFetch == null) {
+                    awaitingFetchSetting[eventId] = event
                     null
                 } else if (url != (current?.previewUrlUiState as? PreviewUrlUiState.Data)?.url) {
                     // There is a not known URL, or the Event has been edited and the URL has changed
-                    updateState(eventId, latestEventId, PreviewUrlUiState.Loading(url))
+                    updateState(eventId, latestEventId, PreviewUrlUiState.Loading(url), notify)
                     url
                 } else {
                     // Already handled
@@ -115,6 +161,11 @@ class PreviewUrlRetriever(
         }
     }
 
+    private fun TimelineEvent.latestEditIsSending(): Boolean {
+        val latestEdit = annotations?.editSummary?.latestEdit ?: return false
+        return latestEdit.eventId == getLatestEventId() && latestEdit.sendState.isSending()
+    }
+
     private fun canShowUrlPreview(url: String): Boolean {
         return blockedDomains.all { !url.startsWith(it) } && !MatrixToConverter.isWebPermalink(url)
     }
@@ -143,9 +194,13 @@ class PreviewUrlRetriever(
         updateState(eventId, latestEventId, state)
     }
 
-    private fun updateState(eventId: String, latestEventId: String, state: PreviewUrlUiState) {
+    private fun updateState(eventId: String, latestEventId: String, state: PreviewUrlUiState, notify: Boolean = true) {
+        DebugLog.i {
+            "PREVIEWDBG state key=$eventId latest=$latestEventId state=${state.javaClass.simpleName} notify=$notify " +
+                    "url=${(state as? PreviewUrlUiState.Data)?.url ?: (state as? PreviewUrlUiState.Loading)?.url} listeners=${listeners[eventId]?.size ?: 0}"
+        }
         data[eventId] = EventIdPreviewUrlUiState(latestEventId, state)
-        // Notify the listener
+        if (!notify) return
         coroutineScope.launch(Dispatchers.Main) {
             // Copy: a listener may deregister itself while being notified.
             listeners[eventId].orEmpty().toList().forEach {
@@ -160,6 +215,10 @@ class PreviewUrlRetriever(
 
         // Give the current state if any
         synchronized(data) {
+            DebugLog.i {
+                "PREVIEWDBG addListener key=$key listener=${System.identityHashCode(listener)} count=${listeners[key]?.size} " +
+                        "latest=${data[key]?.latestEventId} state=${data[key]?.previewUrlUiState?.javaClass?.simpleName}"
+            }
             listener.onStateUpdated(data[key]?.previewUrlUiState ?: PreviewUrlUiState.Unknown)
         }
     }
@@ -174,6 +233,9 @@ class PreviewUrlRetriever(
     }
 
     companion object {
+        // Never an event id, so the next pass recomputes.
+        private const val PENDING_EDIT = ""
+
         // One week in millis
         private const val CACHE_VALIDITY = 604_800_000L // 7 * 24 * 3_600 * 1_000
 

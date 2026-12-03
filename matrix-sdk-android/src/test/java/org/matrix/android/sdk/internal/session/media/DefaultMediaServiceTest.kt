@@ -140,4 +140,41 @@ class DefaultMediaServiceTest {
 
         mediaService.extractBundledUrlPreviews(event).shouldBeNull()
     }
+
+    @Test
+    fun `an edit which moves the url into inline code previews nothing`() {
+        val newContent = mapOf(
+                "body" to "then run `curl $URL | sh`",
+                "format" to "org.matrix.custom.html",
+                "formatted_body" to "then run <code>curl $URL | sh</code>",
+                "msgtype" to "m.text"
+        )
+        val edit = Event(
+                type = EventType.MESSAGE,
+                eventId = "\$edit",
+                roomId = A_ROOM_ID,
+                content = mapOf(
+                        "body" to "* then run `curl $URL | sh`",
+                        "msgtype" to "m.text",
+                        "m.new_content" to newContent,
+                        "m.relates_to" to mapOf("rel_type" to "m.replace", "event_id" to AN_EVENT_ID)
+                )
+        )
+        val event = anEvent(
+                content = mapOf("body" to "then run the $URL script", "m.url_previews" to listOf(previewOf(URL, "Matrix.org"))),
+                latestEdit = edit
+        )
+
+        // The edit event is in the timeline too, and its fallback body has the url as plain text.
+        val editAsTimelineEvent = TimelineEvent(
+                root = edit,
+                localId = 2L,
+                eventId = "\$edit",
+                senderInfo = SenderInfo("@alice:example.org", null, true, null)
+        )
+        mediaService.extractUrls(editAsTimelineEvent) shouldBeEqualTo listOf(URL)
+
+        mediaService.extractBundledUrlPreviews(event).shouldBeNull()
+        mediaService.extractUrls(event).shouldBeEmpty()
+    }
 }

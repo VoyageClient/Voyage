@@ -652,23 +652,17 @@ class TimelineViewModel @AssistedInject constructor(
         if (!vectorPreferences.showUrlPreviews()) {
             return
         }
-        combine(
-                timelineEvents,
-                room.flow().liveRoomSummary()
-                        .unwrap()
-                        .map { it.isEncrypted }
-                        .distinctUntilChanged()
-        ) { snapshot, isRoomEncrypted ->
-            // Only the request is gated: a preview bundled in the event itself asks nobody anything, so it is
-            // shown whatever this setting says.
-            val allowServerFetch = lightweightSettingsStorage.getLinkPreviewSource(session.myUserId, room.roomId, isRoomEncrypted) == LinkPreviewSource.SERVER
-            withContext(Dispatchers.Default) {
-                Timber.v("On new timeline events for urlpreview on ${Thread.currentThread()}")
-                snapshot.forEach {
-                    previewUrlRetriever.getPreviewUrl(it, allowServerFetch)
+        // The previews themselves are worked out as the timeline items are built.
+        room.flow().liveRoomSummary()
+                .unwrap()
+                .map { it.isEncrypted }
+                .distinctUntilChanged()
+                .onEach { isRoomEncrypted ->
+                    val allowServerFetch = lightweightSettingsStorage.getLinkPreviewSource(session.myUserId, room.roomId, isRoomEncrypted) == LinkPreviewSource.SERVER
+                    withContext(Dispatchers.Default) {
+                        previewUrlRetriever.setAllowServerFetch(allowServerFetch)
+                    }
                 }
-            }
-        }
                 .launchIn(viewModelScope)
     }
 

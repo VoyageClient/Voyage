@@ -119,14 +119,12 @@ data class TimelineEvent(
 fun TimelineEvent.hasBeenEdited() = annotations?.editSummary != null && !root.getClearContent().isForward()
 
 /**
- * Get the latest known eventId for an edited event, or the eventId for an Event which has not been edited.
+ * Get the id of the edit whose content is displayed (local echoes included), or the eventId when the event
+ * is shown as originally sent: not edited, or its latest edit can't be read yet, e.g. still encrypted.
  */
 fun TimelineEvent.getLatestEventId(): String {
-    return annotations
-            ?.editSummary
-            ?.sourceEvents
-            ?.lastOrNull()
-            ?: eventId
+    val latestEditId = annotations?.editSummary?.latestEdit?.eventId ?: return eventId
+    return latestEditId.takeIf { getLastEditNewContent() != null } ?: eventId
 }
 
 /**

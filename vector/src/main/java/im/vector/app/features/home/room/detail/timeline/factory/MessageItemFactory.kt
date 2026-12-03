@@ -237,9 +237,14 @@ class MessageItemFactory @Inject constructor(
             return noticeItemFactory.create(params)
         }
 
+        val previewUrlState = callback?.getPreviewUrlRetriever()
+                ?.takeIf { vectorPreferences.showUrlPreviews() }
+                ?.getPreviewUrl(event)
+
         // always hide summary when we are on thread timeline
         val attributes = im.vector.app.core.utils.PerfTrace.time("create.attributes") {
             messageItemAttributesFactory.create(messageContent, informationData, callback, params.reactionsSummaryEvents, threadDetails)
+                    .copy(previewUrlState = previewUrlState)
         }
 
         //        val all = event.root.toContent()

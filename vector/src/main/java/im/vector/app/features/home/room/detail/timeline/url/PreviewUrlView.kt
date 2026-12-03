@@ -25,6 +25,7 @@ import im.vector.app.features.home.room.detail.timeline.style.TimelineMessageLay
 import im.vector.app.features.home.room.detail.timeline.view.TimelineMessageLayoutRenderer
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.themes.ThemeUtils
+import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.session.media.PreviewUrlData
 
 /**
@@ -42,6 +43,9 @@ class PreviewUrlView @JvmOverloads constructor(
 
     // Echo-swap-stable identity of the message currently hosting this view, for stale-update guards.
     var boundStableId: String? = null
+
+    // Epoxy rebinds without unbinding the previous model, so its updater is released from here.
+    var boundUpdater: PreviewUrlViewUpdater? = null
 
     init {
         setupView()
@@ -63,6 +67,10 @@ class PreviewUrlView @JvmOverloads constructor(
             imageContentRenderer: ImageContentRenderer,
             force: Boolean = false
     ) {
+        DebugLog.i {
+            "PREVIEWDBG render view=${System.identityHashCode(this)} key=$boundStableId new=${newState.javaClass.simpleName} " +
+                    "old=${state.javaClass.simpleName} same=${newState == state} force=$force visible=$isVisible"
+        }
         if (newState == state && !force) {
             return
         }

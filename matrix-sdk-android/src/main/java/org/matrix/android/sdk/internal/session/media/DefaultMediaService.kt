@@ -46,8 +46,9 @@ internal class DefaultMediaService @Inject constructor(
                 ?.filter { it.matchedUrl in extractUrls(event) }
     }
 
-    // Use the id of the latest Event edition
-    private fun TimelineEvent.cacheKey() = "${getLatestEventId()}-${root.roomId ?: ""}"
+    // The edit event itself shares its id with the latest edition of the message it edits, but its own
+    // content is the "* ..." fallback, so the key needs both ids.
+    private fun TimelineEvent.cacheKey() = "$eventId-${getLatestEventId()}-${root.roomId ?: ""}"
 
     override suspend fun getRawPreviewUrl(url: String, timestamp: Long?): JsonDict {
         return getRawPreviewUrlTask.execute(GetRawPreviewUrlTask.Params(url, timestamp))
