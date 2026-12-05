@@ -39,7 +39,7 @@ object MatrixUriBuilder {
 
     // Encoding all but unreserved, ':' and '@' is always valid, and keeps the link whole as a markdown
     // destination or an HTML attribute.
-    private fun encode(value: String): String = buildString {
+    internal fun encode(value: String): String = buildString {
         value.toByteArray(Charsets.UTF_8).forEach { byte ->
             val c = byte.toInt() and 0xFF
             if (c < 0x80 && (c.toChar() in 'A'..'Z' || c.toChar() in 'a'..'z' || c.toChar() in '0'..'9' || c.toChar() in SAFE)) {

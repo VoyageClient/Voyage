@@ -3935,4 +3935,5 @@
     <string name="compression_any_size">すべてのサイズ</string>
     <string name="compression_reset_confirmation">これらの圧縮設定をデフォルトに戻しますか？</string>
     <string name="compression_positive_number">0 より大きい数値を入力するか、空欄のままでデフォルトを使用します</string>
+    <string name="json_viewer_event_room_unknown">この端末では、このイベントのルームが見つかりませんでした。</string>
 </resources>

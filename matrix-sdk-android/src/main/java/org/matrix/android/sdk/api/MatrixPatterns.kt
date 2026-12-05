@@ -29,7 +29,7 @@ import timber.log.Timber
 object MatrixPatterns {
 
     // Note: TLD is not mandatory (localhost, IP address...)
-    private const val DOMAIN_REGEX = ":[A-Z0-9.-]+(:[0-9]{2,5})?"
+    private const val DOMAIN_REGEX = """:(?:[A-Z0-9.-]+|\[[A-F0-9:.]+\])(?::[0-9]{1,5})?"""
 
     private const val BASE_64_ALPHABET = "[0-9A-Za-z/\\+=]+"
     private const val BASE_64_URL_SAFE_ALPHABET = "[0-9A-Za-z/\\-_]+"
@@ -53,6 +53,8 @@ object MatrixPatterns {
     // regex pattern to find message ids in a string.
     private const val MATRIX_EVENT_IDENTIFIER_REGEX = "\\$[A-Z0-9]+$DOMAIN_REGEX"
     private val PATTERN_CONTAIN_MATRIX_EVENT_IDENTIFIER = MATRIX_EVENT_IDENTIFIER_REGEX.toRegex(RegexOption.IGNORE_CASE)
+
+    private val LEGACY_EVENT_ID = Regex("""\$[^:\x00]+$DOMAIN_REGEX""", RegexOption.IGNORE_CASE)
 
     // regex pattern to find message ids in a string.
     private const val MATRIX_EVENT_IDENTIFIER_V3_REGEX = "\\$$BASE_64_ALPHABET"
@@ -133,7 +135,7 @@ object MatrixPatterns {
      */
     fun isEventId(str: String?): Boolean {
         return str != null &&
-                (str matches PATTERN_CONTAIN_MATRIX_EVENT_IDENTIFIER ||
+                (str matches LEGACY_EVENT_ID ||
                         str matches PATTERN_CONTAIN_MATRIX_EVENT_IDENTIFIER_V3 ||
                         str matches PATTERN_CONTAIN_MATRIX_EVENT_IDENTIFIER_V4)
     }

@@ -162,7 +162,7 @@ interface Navigator {
 
     fun openMediaViewer(
             activity: Activity,
-            roomId: String,
+            roomId: String?,
             mediaData: AttachmentData,
             view: View,
             inMemory: List<AttachmentData> = emptyList(),

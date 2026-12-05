@@ -63,6 +63,7 @@ import im.vector.app.core.ui.colorpicker.ProfileColorPickerDialogFragment
 import im.vector.app.core.ui.views.ProfileBannerUiHelper
 import im.vector.app.core.ui.views.ProfileScrollCapture
 import im.vector.app.core.ui.views.ProfileToolbarBackground
+import im.vector.app.core.utils.JsonViewerActions
 import im.vector.app.core.utils.copyToClipboard
 import im.vector.app.core.utils.createJSonViewerStyleProvider
 import im.vector.app.databinding.DialogBaseEditTextBinding
@@ -92,6 +93,8 @@ import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
 import org.billcarsonfr.jsonviewer.JSonViewerDialog
+import org.billcarsonfr.jsonviewer.JSonViewerValueKind
+import org.billcarsonfr.jsonviewer.JSonViewerValueListener
 import org.json.JSONObject
 import org.matrix.android.sdk.api.MatrixPatterns.getServerName
 import org.matrix.android.sdk.api.query.QueryStringValue
@@ -119,8 +122,10 @@ class RoomMemberProfileFragment :
         VectorBaseFragment<FragmentMatrixProfileBinding>(),
         RoomMemberProfileController.Callback,
         GalleryOrCameraDialogHelper.Listener,
-        VectorMenuProvider {
+        VectorMenuProvider,
+        JSonViewerValueListener {
 
+    @Inject lateinit var jsonViewerActions: JsonViewerActions
     @Inject lateinit var roomMemberProfileController: RoomMemberProfileController
     @Inject lateinit var avatarRenderer: AvatarRenderer
     @Inject lateinit var bannerRenderer: BannerRenderer
@@ -163,6 +168,10 @@ class RoomMemberProfileFragment :
             modelsBuilt = true
             revealWhenReady()
         }
+    }
+
+    override fun onJsonValueDoubleTapped(kind: JSonViewerValueKind, value: String) {
+        jsonViewerActions.open(this, fragmentArgs.roomId, kind, value)
     }
 
     override fun getBinding(inflater: LayoutInflater, container: ViewGroup?): FragmentMatrixProfileBinding {

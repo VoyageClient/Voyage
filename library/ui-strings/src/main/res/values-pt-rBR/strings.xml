@@ -4020,4 +4020,5 @@
     <string name="compression_any_size">Qualquer tamanho</string>
     <string name="compression_reset_confirmation">Redefinir estas configurações de compressão para os padrões?</string>
     <string name="compression_positive_number">Digite um número maior que 0 ou deixe em branco para usar o padrão</string>
+    <string name="json_viewer_event_room_unknown">Não foi possível encontrar neste dispositivo a sala deste evento.</string>
 </resources>

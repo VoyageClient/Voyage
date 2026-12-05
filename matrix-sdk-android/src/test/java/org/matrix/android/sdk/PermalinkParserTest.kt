@@ -16,6 +16,8 @@
 
 package org.matrix.android.sdk
 
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert
 import org.junit.FixMethodOrder
 import org.junit.Test
@@ -23,9 +25,31 @@ import org.junit.runners.MethodSorters
 import org.matrix.android.sdk.api.session.permalinks.MatrixToConverter
 import org.matrix.android.sdk.api.session.permalinks.PermalinkData
 import org.matrix.android.sdk.api.session.permalinks.PermalinkParser
+import org.matrix.android.sdk.internal.session.permalinks.PermalinkFactory
+import org.matrix.android.sdk.internal.session.permalinks.ViaParameterFinder
 
 @FixMethodOrder(MethodSorters.JVM)
 class PermalinkParserTest {
+
+    @Test
+    fun eventLinksPreserveOpaqueIds() {
+        val room = "!room:[2001:db8::1]:9"
+        val via = mockk<ViaParameterFinder> {
+            every { computeViaParams(any(), any(), any()) } returns listOf("example.org")
+            every { asUrlViaParameters(any()) } returns "?via=example.org"
+        }
+        val factory = PermalinkFactory("@alice:example.org", via, mockk(relaxed = true))
+        val hashId = "$" + "a".repeat(40) + "+/A"
+        for (id in listOf(hashId, "\$old?%2F+part:example.org")) {
+            val url = factory.createPermalink(room, id, forceMatrixTo = true)
+            val parsed = PermalinkParser.parse(url) as PermalinkData.RoomLink
+            Assert.assertEquals(room, parsed.roomIdOrAlias)
+            Assert.assertEquals(id, parsed.eventId)
+        }
+        val legacyLink = "https://matrix.to/#/!room:example.org/" + hashId.replace("/", "%2F")
+        Assert.assertEquals(hashId, (PermalinkParser.parse(legacyLink) as PermalinkData.RoomLink).eventId)
+        Assert.assertTrue(PermalinkParser.parse("https://matrix.to/#/+group:example.org") is PermalinkData.FallbackLink)
+    }
 
     @Test
     fun testParseEmailInvite() {

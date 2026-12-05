@@ -19,6 +19,7 @@ package org.matrix.android.sdk.internal.session.permalinks
 import org.matrix.android.sdk.api.MatrixConfiguration
 import org.matrix.android.sdk.api.MatrixPatterns
 import org.matrix.android.sdk.api.session.events.model.Event
+import org.matrix.android.sdk.api.session.permalinks.MatrixUriBuilder
 import org.matrix.android.sdk.api.session.permalinks.PermalinkData
 import org.matrix.android.sdk.api.session.permalinks.PermalinkParser
 import org.matrix.android.sdk.api.session.permalinks.PermalinkService.Companion.MATRIX_TO_URL_BASE
@@ -106,25 +107,7 @@ internal class PermalinkFactory @Inject constructor(
                 ?.substringBeforeLast("?")
     }
 
-    /**
-     * Escape '/' in id, because it is used as a separator.
-     *
-     * @param id the id to escape
-     * @return the escaped id
-     */
-    private fun escape(id: String): String {
-        return id.replace("/", "%2F")
-    }
-
-    /**
-     * Unescape '/' in id.
-     *
-     * @param id the id to escape
-     * @return the escaped id
-     */
-    private fun unescape(id: String): String {
-        return id.replace("%2F", "/")
-    }
+    private fun escape(id: String): String = id.take(1) + MatrixUriBuilder.encode(id.drop(1))
 
     /**
      * Get the permalink base URL according to the potential one in [MatrixConfiguration.clientPermalinkBaseUrl]

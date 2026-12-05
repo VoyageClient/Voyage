@@ -43,6 +43,8 @@ internal class DefaultEventService @Inject constructor(
         private val localEchoRepository: dagger.Lazy<org.matrix.android.sdk.internal.session.room.send.LocalEchoRepository>,
 ) : EventService {
 
+    override fun getCachedRoomIdForEvent(eventId: String): String? = stores.event.getByEventId(eventId)?.roomId
+
     override suspend fun getEvent(roomId: String, eventId: String): Event {
         val remoteId = localEchoRepository.get().resolveRemoteId(eventId) ?: eventId
         val event = getEventTask.execute(GetEventTask.Params(roomId, remoteId))

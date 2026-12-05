@@ -498,7 +498,7 @@ class DefaultNavigator @Inject constructor(
 
     override fun openMediaViewer(
             activity: Activity,
-            roomId: String,
+            roomId: String?,
             mediaData: AttachmentData,
             view: View,
             inMemory: List<AttachmentData>,

@@ -85,7 +85,7 @@ object PermalinkParser {
                 .take(2)
 
         val decodedParams = params
-                .map { URLDecoder.decode(it, "UTF-8") }
+                .map { URLDecoder.decode(it.replace("+", "%2B"), "UTF-8") }
 
         val identifier = params.getOrNull(0)
         val decodedIdentifier = decodedParams.getOrNull(0)

@@ -3978,4 +3978,5 @@
     <string name="compression_any_size">Her boyut</string>
     <string name="compression_reset_confirmation">Bu sıkıştırma ayarları varsayılanlara sıfırlansın mı?</string>
     <string name="compression_positive_number">Sıfırdan büyük bir sayı girin veya varsayılan için boş bırakın</string>
+    <string name="json_viewer_event_room_unknown">Bu olayın ait olduğu oda bu cihazda bulunamadı.</string>
 </resources>

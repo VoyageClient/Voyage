@@ -4020,4 +4020,5 @@
     <string name="compression_any_size">Toute taille</string>
     <string name="compression_reset_confirmation">Réinitialiser ces paramètres de compression à leurs valeurs par défaut ?</string>
     <string name="compression_positive_number">Saisissez un nombre supérieur à 0 ou laissez vide pour la valeur par défaut</string>
+    <string name="json_viewer_event_room_unknown">Impossible de trouver le salon de cet événement sur cet appareil.</string>
 </resources>

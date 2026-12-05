@@ -3980,4 +3980,5 @@
     <string name="compression_any_size">যেকোনো আকার</string>
     <string name="compression_reset_confirmation">এই সংকোচন সেটিংস ডিফল্টে রিসেট করবেন?</string>
     <string name="compression_positive_number">0-এর চেয়ে বড় একটি সংখ্যা লিখুন, অথবা ডিফল্টের জন্য খালি রাখুন</string>
+    <string name="json_viewer_event_room_unknown">এই ডিভাইসে এই ইভেন্টের রুমটি খুঁজে পাওয়া যায়নি।</string>
 </resources>

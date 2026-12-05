@@ -4019,4 +4019,5 @@
     <string name="compression_any_size">Jede Größe</string>
     <string name="compression_reset_confirmation">Diese Komprimierungseinstellungen auf die Standardwerte zurücksetzen?</string>
     <string name="compression_positive_number">Gib eine Zahl über 0 ein oder lass das Feld für den Standardwert leer</string>
+    <string name="json_viewer_event_room_unknown">Der Raum für dieses Ereignis wurde auf diesem Gerät nicht gefunden.</string>
 </resources>

@@ -3937,4 +3937,5 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="compression_any_size">Semua ukuran</string>
     <string name="compression_reset_confirmation">Setel ulang pengaturan kompresi ini ke bawaan?</string>
     <string name="compression_positive_number">Masukkan angka di atas 0, atau kosongkan untuk bawaan</string>
+    <string name="json_viewer_event_room_unknown">Ruangan untuk peristiwa ini tidak ditemukan di perangkat ini.</string>
 </resources>

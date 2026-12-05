@@ -21,6 +21,8 @@ import org.matrix.android.sdk.api.session.events.model.Event
 
 interface EventService {
 
+    fun getCachedRoomIdForEvent(eventId: String): String?
+
     /**
      * Ask the homeserver for an event content. The SDK will try to decrypt it if it is possible
      * The result will not be stored into cache

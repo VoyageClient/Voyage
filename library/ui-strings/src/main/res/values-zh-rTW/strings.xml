@@ -3939,4 +3939,5 @@
     <string name="compression_any_size">任何大小</string>
     <string name="compression_reset_confirmation">要將這些壓縮設定重設為預設值嗎？</string>
     <string name="compression_positive_number">請輸入大於 0 的數字，或留空以使用預設值</string>
+    <string name="json_viewer_event_room_unknown">在這部裝置上找不到此事件所屬的聊天室。</string>
 </resources>

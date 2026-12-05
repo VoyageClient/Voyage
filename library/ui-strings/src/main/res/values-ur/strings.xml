@@ -3920,4 +3920,5 @@
     <string name="compression_any_size">کوئی بھی سائز</string>
     <string name="compression_reset_confirmation">کمپریشن کی یہ ترتیبات ڈیفالٹ پر دوبارہ ترتیب دیں؟</string>
     <string name="compression_positive_number">0 سے بڑا نمبر درج کریں، یا ڈیفالٹ کے لیے خالی چھوڑ دیں</string>
+    <string name="json_viewer_event_room_unknown">اس آلے پر اس واقعے کا کمرہ نہیں مل سکا۔</string>
 </resources>

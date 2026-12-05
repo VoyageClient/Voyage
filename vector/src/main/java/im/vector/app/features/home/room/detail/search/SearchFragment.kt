@@ -32,6 +32,7 @@ import im.vector.app.core.platform.StateView
 import im.vector.app.core.platform.VectorBaseFragment
 import im.vector.app.core.platform.showOptimizedSnackbar
 import im.vector.app.core.resources.ColorProvider
+import im.vector.app.core.utils.JsonViewerActions
 import im.vector.app.core.utils.copyToClipboard
 import im.vector.app.core.utils.createJSonViewerStyleProvider
 import im.vector.app.core.utils.isTappableLink
@@ -64,6 +65,8 @@ import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
 import kotlinx.parcelize.Parcelize
 import org.billcarsonfr.jsonviewer.JSonViewerDialog
+import org.billcarsonfr.jsonviewer.JSonViewerValueKind
+import org.billcarsonfr.jsonviewer.JSonViewerValueListener
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.events.model.Event
 import org.matrix.android.sdk.api.session.events.model.getRootThreadEventId
@@ -86,8 +89,10 @@ data class SearchArgs(
 class SearchFragment :
         VectorBaseFragment<FragmentSearchBinding>(),
         StateView.EventCallback,
-        SearchResultController.Listener {
+        SearchResultController.Listener,
+        JSonViewerValueListener {
 
+    @Inject lateinit var jsonViewerActions: JsonViewerActions
     @Inject lateinit var controller: SearchResultController
     @Inject lateinit var session: Session
     @Inject lateinit var pollVotersFactory: PollVotersFactory
@@ -103,6 +108,10 @@ class SearchFragment :
 
     // The message the action sheet was opened on, for the actions that don't carry an event id.
     private var actionsTargetEventId: String? = null
+
+    override fun onJsonValueDoubleTapped(kind: JSonViewerValueKind, value: String) {
+        jsonViewerActions.open(this, fragmentArgs.roomId, kind, value)
+    }
 
     override fun getBinding(inflater: LayoutInflater, container: ViewGroup?): FragmentSearchBinding {
         return FragmentSearchBinding.inflate(inflater, container, false)

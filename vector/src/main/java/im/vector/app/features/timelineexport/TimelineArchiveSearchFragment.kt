@@ -26,6 +26,7 @@ import im.vector.app.core.epoxy.LoadingItem_
 import im.vector.app.core.epoxy.NoResultItem_
 import im.vector.app.core.platform.StateView
 import im.vector.app.core.platform.VectorBaseFragment
+import im.vector.app.core.utils.JsonViewerActions
 import im.vector.app.databinding.FragmentSearchBinding
 import im.vector.app.features.home.room.detail.search.SearchArgs
 import im.vector.app.features.home.room.detail.timeline.TimelineEventController
@@ -44,12 +45,17 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.billcarsonfr.jsonviewer.JSonViewerValueKind
+import org.billcarsonfr.jsonviewer.JSonViewerValueListener
 import org.matrix.android.sdk.api.session.Session
 import timber.log.Timber
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class TimelineArchiveSearchFragment : VectorBaseFragment<FragmentSearchBinding>() {
+class TimelineArchiveSearchFragment : VectorBaseFragment<FragmentSearchBinding>(),
+        JSonViewerValueListener {
+
+    @Inject lateinit var jsonViewerActions: JsonViewerActions
     @Inject lateinit var archives: TimelineArchiveStore
     @Inject lateinit var renderer: TimelineExportRenderer
     @Inject lateinit var session: Session
@@ -67,6 +73,12 @@ class TimelineArchiveSearchFragment : VectorBaseFragment<FragmentSearchBinding>(
         TimelineArchiveActions(requireActivity(), childFragmentManager, { document?.snapshot },
                 { archives.directory(session.myUserId, requireNotNull(searchArgs.archiveId)) }, ::profile,
                 { open(it) }, { open(it.id, "save", it.attachment) })
+    }
+
+    override fun onJsonValueDoubleTapped(kind: JSonViewerValueKind, value: String) {
+        messageActions.openJsonValue(kind, value) {
+            jsonViewerActions.open(this, null, kind, value)
+        }
     }
 
     override fun getBinding(inflater: LayoutInflater, container: ViewGroup?) = FragmentSearchBinding.inflate(inflater, container, false)

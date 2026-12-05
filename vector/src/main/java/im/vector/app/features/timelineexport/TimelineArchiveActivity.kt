@@ -35,6 +35,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import im.vector.app.R
 import im.vector.app.core.extensions.setExpandedContentView
 import im.vector.app.core.platform.VectorBaseActivity
+import im.vector.app.core.utils.JsonViewerActions
 import im.vector.app.core.utils.shareMedia
 import im.vector.app.features.home.room.detail.ScrollAnchorAlignment
 import im.vector.app.features.home.room.detail.ScrollAnchorMath
@@ -70,12 +71,17 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import org.billcarsonfr.jsonviewer.JSonViewerValueKind
+import org.billcarsonfr.jsonviewer.JSonViewerValueListener
 import timber.log.Timber
 import java.io.File
 import javax.inject.Inject
 
 @AndroidEntryPoint
-class TimelineArchiveActivity : VectorBaseActivity<ExportViewBinding>() {
+class TimelineArchiveActivity : VectorBaseActivity<ExportViewBinding>(),
+        JSonViewerValueListener {
+
+    @Inject lateinit var jsonViewerActions: JsonViewerActions
     @Inject lateinit var archives: TimelineArchiveStore
     @Inject lateinit var renderer: TimelineExportRenderer
     private lateinit var timeline: RecyclerView
@@ -95,6 +101,13 @@ class TimelineArchiveActivity : VectorBaseActivity<ExportViewBinding>() {
     private var initialOffset = 0
     private val audio by lazy { ArchiveAudioPlayback(this) }
     override val rootView: View get() = views.root
+
+    override fun onJsonValueDoubleTapped(kind: JSonViewerValueKind, value: String) {
+        messageActions.openJsonValue(kind, value) {
+            jsonViewerActions.open(this, this, null, kind, value)
+        }
+    }
+
     override fun getBinding(): ExportViewBinding {
         val root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
         archiveToolbar = MaterialToolbar(this).apply {

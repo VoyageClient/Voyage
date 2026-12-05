@@ -53,7 +53,7 @@ class MxcMediaOpener @Inject constructor(
     }
 
     /** Returns whether [media] went to the in-app viewer rather than to a chooser for another app. */
-    fun open(activity: Activity, roomId: String, media: Media, view: View): Boolean {
+    fun open(activity: Activity, roomId: String?, media: Media, view: View): Boolean {
         val imageData = ImageContentRenderer.Data(
                 eventId = media.mxcUrl,
                 filename = media.file.name,

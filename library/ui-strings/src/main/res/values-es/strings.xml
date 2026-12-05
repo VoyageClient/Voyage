@@ -4008,4 +4008,5 @@
     <string name="compression_any_size">Cualquier tamaño</string>
     <string name="compression_reset_confirmation">¿Restablecer estos ajustes de compresión a sus valores predeterminados?</string>
     <string name="compression_positive_number">Introduce un número mayor que 0 o déjalo vacío para usar el valor predeterminado</string>
+    <string name="json_viewer_event_room_unknown">No se ha encontrado en este dispositivo la sala a la que pertenece este evento.</string>
 </resources>

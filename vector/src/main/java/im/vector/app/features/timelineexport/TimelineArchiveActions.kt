@@ -17,6 +17,7 @@ import im.vector.app.core.utils.shareMedia
 import im.vector.app.features.home.room.detail.timeline.TimelineEventController
 import im.vector.app.features.home.room.detail.timeline.action.EventSharedAction
 import org.billcarsonfr.jsonviewer.JSonViewerDialog
+import org.billcarsonfr.jsonviewer.JSonViewerValueKind
 import org.matrix.android.sdk.api.session.permalinks.PermalinkData
 import org.matrix.android.sdk.api.session.permalinks.PermalinkParser
 import java.io.File
@@ -30,6 +31,22 @@ internal class TimelineArchiveActions(
         private val jump: (String) -> Unit,
         private val save: (ExportEvent) -> Unit,
 ) : TimelineEventController.UrlClickCallback {
+    fun openJsonValue(kind: JSonViewerValueKind, value: String, open: () -> Unit) {
+        when (kind) {
+            JSonViewerValueKind.USER_ID -> profile(value)
+            JSonViewerValueKind.EVENT_ID -> {
+                val target = snapshot()?.events?.firstOrNull { it.raw["event_id"] == value || it.id == value }
+                if (target == null) {
+                    open()
+                } else {
+                    (manager.findFragmentByTag("JSON_VIEWER") as? JSonViewerDialog)?.dismiss()
+                    jump(target.id)
+                }
+            }
+            else -> open()
+        }
+    }
+
     fun handle(action: EventSharedAction) {
         when (action) {
             is EventSharedAction.Copy -> copyToClipboard(activity, action.content)

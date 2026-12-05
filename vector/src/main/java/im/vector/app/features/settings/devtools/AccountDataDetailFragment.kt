@@ -34,6 +34,7 @@ import im.vector.app.core.extensions.registerStartForActivityResult
 import im.vector.app.core.platform.VectorBaseFragment
 import im.vector.app.core.platform.VectorMenuProvider
 import im.vector.app.core.resources.ColorProvider
+import im.vector.app.core.utils.JsonViewerActions
 import im.vector.app.core.utils.createJSonViewerStyleProvider
 import im.vector.app.databinding.FragmentAccountDataDetailBinding
 import im.vector.app.features.crypto.quads.AdkFlows
@@ -43,6 +44,8 @@ import im.vector.lib.core.utils.text.neutralizeDirectionOverrides
 import im.vector.lib.strings.CommonStrings
 import kotlinx.parcelize.Parcelize
 import org.billcarsonfr.jsonviewer.JSonViewerFragment
+import org.billcarsonfr.jsonviewer.JSonViewerValueKind
+import org.billcarsonfr.jsonviewer.JSonViewerValueListener
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.accountdata.UserAccountDataEvent
 import javax.inject.Inject
@@ -55,8 +58,10 @@ data class AccountDataDetailArgs(
 @AndroidEntryPoint
 class AccountDataDetailFragment :
         VectorBaseFragment<FragmentAccountDataDetailBinding>(),
-        VectorMenuProvider {
+        VectorMenuProvider,
+        JSonViewerValueListener {
 
+    @Inject lateinit var jsonViewerActions: JsonViewerActions
     @Inject lateinit var colorProvider: ColorProvider
     @Inject lateinit var session: Session
 
@@ -70,6 +75,10 @@ class AccountDataDetailFragment :
     private var searchMenuItem: MenuItem? = null
     private var searchQuery = ""
     private var pendingUpdate: AccountDataAction.UpdateAccountData? = null
+
+    override fun onJsonValueDoubleTapped(kind: JSonViewerValueKind, value: String) {
+        jsonViewerActions.open(this, null, kind, value)
+    }
 
     private val searchBackCallback = object : OnBackPressedCallback(false) {
         override fun handleOnBackPressed() {
