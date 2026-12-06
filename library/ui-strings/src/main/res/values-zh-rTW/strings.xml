@@ -3701,10 +3701,7 @@
     <string name="settings_swipe_actions_summary">為訊息滑動手勢指派操作</string>
     <string name="settings_swipe_left">向左滑動</string>
     <string name="settings_swipe_right">向右滑動</string>
-    <string name="settings_swipe_farther_left">向左滑動更遠</string>
-    <string name="settings_swipe_farther_right">向右滑動更遠</string>
     <string name="settings_swipe_short">滑動</string>
-    <string name="settings_swipe_farther">滑動更遠</string>
     <string name="settings_swipe_choose_action">選擇操作</string>
     <string name="settings_swipe_binding_description">%1$s：%2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">要將此聊天室的滑動操作重設為帳號層級的設定嗎？</string>
@@ -3942,4 +3939,7 @@
     <string name="json_viewer_event_room_unknown">在這部裝置上找不到此事件所屬的聊天室。</string>
     <string name="settings_animate_reaction_changes">以動畫顯示反應變更</string>
     <string name="settings_animate_reaction_changes_summary">在時間軸中新增或移除反應時，讓反應列淡入淡出並調整大小。</string>
+    <string name="settings_swipe_farther_left">向左滑動更遠並按住</string>
+    <string name="settings_swipe_farther_right">向右滑動更遠並按住</string>
+    <string name="settings_swipe_farther">滑動更遠並按住</string>
 </resources>

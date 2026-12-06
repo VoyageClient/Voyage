@@ -167,7 +167,7 @@ class TimelineEventController @Inject constructor(
                 highlightedEventId = state.highlightedEventId,
                 highlightNonce = state.highlightNonce,
                 roomSummary = state.asyncRoomSummary(),
-                canSendReaction = state.canSendReaction,
+                canSendReaction = state.actionPermissions.canReact,
                 rootThreadEventId = state.rootThreadEventId,
         )
 

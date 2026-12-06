@@ -3901,10 +3901,7 @@
     <string name="settings_swipe_actions_summary">הקצה פעולות למחוות החלקה על הודעות</string>
     <string name="settings_swipe_left">החלקה שמאלה</string>
     <string name="settings_swipe_right">החלקה ימינה</string>
-    <string name="settings_swipe_farther_left">החלקה ארוכה שמאלה</string>
-    <string name="settings_swipe_farther_right">החלקה ארוכה ימינה</string>
     <string name="settings_swipe_short">החלקה</string>
-    <string name="settings_swipe_farther">החלקה ארוכה</string>
     <string name="settings_swipe_choose_action">בחירת פעולה</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">לאפס את פעולות ההחלקה של חדר זה לאלה של החשבון כולו?</string>
@@ -4154,4 +4151,7 @@
     <string name="json_viewer_event_room_unknown">החדר של האירוע הזה לא נמצא במכשיר הזה.</string>
     <string name="settings_animate_reaction_changes">הנפש שינויים בתגובות</string>
     <string name="settings_animate_reaction_changes_summary">הצג או הסתר בהדרגה את שורת התגובות ושנה את גודלה כשמוסיפים או מסירים תגובות בציר הזמן.</string>
+    <string name="settings_swipe_farther_left">החלקה ארוכה שמאלה והשארת האצבע על המסך</string>
+    <string name="settings_swipe_farther_right">החלקה ארוכה ימינה והשארת האצבע על המסך</string>
+    <string name="settings_swipe_farther">החלקה ארוכה והשארת האצבע על המסך</string>
 </resources>

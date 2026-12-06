@@ -44,6 +44,7 @@ import im.vector.app.features.home.room.detail.pinned.GetPinnedEventsUseCase
 import im.vector.app.features.home.room.detail.poll.VoteToPollUseCase
 import im.vector.app.features.home.room.detail.sticker.StickerPickerActionHandler
 import im.vector.app.features.home.room.detail.timeline.action.RoomMessageActions
+import im.vector.app.features.home.room.detail.timeline.action.actionPermissions
 import im.vector.app.features.home.room.detail.timeline.factory.TimelineFactory
 import im.vector.app.features.home.room.detail.timeline.format.DecryptionFailureFormatter
 import im.vector.app.features.home.room.detail.timeline.helper.AudioMessagePlaybackTracker
@@ -389,7 +390,7 @@ class TimelineViewModel @AssistedInject constructor(
         if (room == null) return
         room.flow().liveRoomPowerLevels()
                 .map { powerLevels ->
-                    powerLevels.isUserAllowedToSend(session.myUserId, false, EventType.REACTION) to Triple(
+                    powerLevels.actionPermissions(session.myUserId) to Triple(
                             powerLevels.isUserAbleToInvite(session.myUserId),
                             // Re-reads the room's whole state from the DB: 200ms+ per emission, never on the main thread.
                             session.widgetService().hasPermissionsToHandleWidgets(room.roomId),
@@ -397,12 +398,12 @@ class TimelineViewModel @AssistedInject constructor(
                     )
                 }
                 .flowOn(Dispatchers.Default)
-                .onEach { (canSendReaction, permissions) ->
+                .onEach { (actionPermissions, permissions) ->
                     val (canInvite, isAllowedToManageWidgets, isAllowedToSetupEncryption) = permissions
                     setState {
                         copy(
                                 canInvite = canInvite,
-                                canSendReaction = canSendReaction,
+                                actionPermissions = actionPermissions,
                                 isAllowedToManageWidgets = isAllowedToManageWidgets,
                                 isAllowedToSetupEncryption = isAllowedToSetupEncryption
                         )

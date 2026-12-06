@@ -63,31 +63,22 @@ data class MessageSwipeBindings(val actions: Map<MessageSwipeSlot, MessageSwipeA
         else -> true
     }
 
-    fun resolve(distanceDp: Float, available: (MessageSwipeAction) -> Boolean = { true }): MessageSwipeAction {
-        if (abs(distanceDp) < SWIPE_DISTANCE_DP) return MessageSwipeAction.NONE
-        val near = if (distanceDp < 0) MessageSwipeSlot.LEFT else MessageSwipeSlot.RIGHT
-        val far = if (distanceDp < 0) MessageSwipeSlot.LEFT_FAR else MessageSwipeSlot.RIGHT_FAR
-        if (!isEnabled(far)) return MessageSwipeAction.NONE
-        val nearAction = get(near).takeIf { it != MessageSwipeAction.NONE && available(it) }
-        val farAction = get(far).takeIf { it != MessageSwipeAction.NONE && available(it) }
-        return if (abs(distanceDp) >= FARTHER_DISTANCE_DP) {
-            farAction ?: nearAction ?: MessageSwipeAction.NONE
-        } else nearAction ?: farAction ?: MessageSwipeAction.NONE
-    }
+    fun resolve(distanceDp: Float, held: Boolean = false, available: (MessageSwipeAction) -> Boolean = { true }): MessageSwipeAction =
+            if (abs(distanceDp) < SWIPE_DISTANCE_DP) MessageSwipeAction.NONE else hint(distanceDp, held, available)
 
-    fun hint(distanceDp: Float, available: (MessageSwipeAction) -> Boolean): MessageSwipeAction {
-        val resolved = resolve(distanceDp, available)
-        if (resolved != MessageSwipeAction.NONE || abs(distanceDp) >= FARTHER_DISTANCE_DP) return resolved
+    fun hint(distanceDp: Float, held: Boolean = false, available: (MessageSwipeAction) -> Boolean): MessageSwipeAction {
         val near = if (distanceDp < 0) MessageSwipeSlot.LEFT else MessageSwipeSlot.RIGHT
         val far = if (distanceDp < 0) MessageSwipeSlot.LEFT_FAR else MessageSwipeSlot.RIGHT_FAR
         if (!isEnabled(far)) return MessageSwipeAction.NONE
+        val secondary = get(far)
+        if (held && abs(distanceDp) >= FARTHER_DISTANCE_DP && secondary != MessageSwipeAction.NONE && available(secondary)) return secondary
         val nearAction = get(near)
         if (nearAction != MessageSwipeAction.NONE && available(nearAction)) return nearAction
-        return get(far).takeIf { it != MessageSwipeAction.NONE && available(it) } ?: MessageSwipeAction.NONE
+        return secondary.takeIf { it != MessageSwipeAction.NONE && available(it) } ?: MessageSwipeAction.NONE
     }
 
     companion object {
         const val SWIPE_DISTANCE_DP = 100f
-        const val FARTHER_DISTANCE_DP = 180f
+        const val FARTHER_DISTANCE_DP = 150f
     }
 }

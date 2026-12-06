@@ -3666,10 +3666,7 @@
     <string name="settings_swipe_actions_summary">संदेशों पर स्वाइप करने के इशारों के लिए कार्रवाइयाँ तय करें</string>
     <string name="settings_swipe_left">बाएँ स्वाइप करें</string>
     <string name="settings_swipe_right">दाएँ स्वाइप करें</string>
-    <string name="settings_swipe_farther_left">बाएँ और स्वाइप करें</string>
-    <string name="settings_swipe_farther_right">दाएँ और स्वाइप करें</string>
     <string name="settings_swipe_short">स्वाइप करें</string>
-    <string name="settings_swipe_farther">और स्वाइप करें</string>
     <string name="settings_swipe_choose_action">कार्रवाई चुनें</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">इस रूम की स्वाइप कार्रवाइयों को अपने खाते वाली पर रीसेट करें?</string>
@@ -3911,4 +3908,7 @@
     <string name="json_viewer_event_room_unknown">इस डिवाइस पर इस इवेंट का रूम नहीं मिला।</string>
     <string name="settings_animate_reaction_changes">प्रतिक्रियाओं में बदलाव को ऐनिमेट करें</string>
     <string name="settings_animate_reaction_changes_summary">टाइमलाइन में प्रतिक्रिया जोड़ने या हटाने पर प्रतिक्रियाओं की पंक्ति को फ़ेड करें और उसका आकार बदलें।</string>
+    <string name="settings_swipe_farther_left">बाएँ और स्वाइप करें और उंगली टिकाए रखें</string>
+    <string name="settings_swipe_farther_right">दाएँ और स्वाइप करें और उंगली टिकाए रखें</string>
+    <string name="settings_swipe_farther">और स्वाइप करें और उंगली टिकाए रखें</string>
 </resources>

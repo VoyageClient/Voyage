@@ -3993,10 +3993,7 @@
     <string name="settings_swipe_actions_summary">عيّن إجراءات لإيماءات السحب على الرسائل</string>
     <string name="settings_swipe_left">اسحب لليسار</string>
     <string name="settings_swipe_right">اسحب لليمين</string>
-    <string name="settings_swipe_farther_left">اسحب أكثر لليسار</string>
-    <string name="settings_swipe_farther_right">اسحب أكثر لليمين</string>
     <string name="settings_swipe_short">اسحب</string>
-    <string name="settings_swipe_farther">اسحب أكثر</string>
     <string name="settings_swipe_choose_action">اختر إجراءً</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">أتريد إعادة إجراءات السحب لهذه الغرفة إلى ما هو معيّن لحسابك عمومًا؟</string>
@@ -4254,4 +4251,7 @@
     <string name="json_viewer_event_room_unknown">تعذّر العثور على غرفة هذا الحدث على هذا الجهاز.</string>
     <string name="settings_animate_reaction_changes">حرّك تغييرات الانفعالات</string>
     <string name="settings_animate_reaction_changes_summary">استخدم تأثير التلاشي وغيّر حجم صف الانفعالات عند إضافة انفعال أو إزالته في الخط الزمني.</string>
+    <string name="settings_swipe_farther_left">اسحب أكثر لليسار وأبقِ إصبعك على الشاشة</string>
+    <string name="settings_swipe_farther_right">اسحب أكثر لليمين وأبقِ إصبعك على الشاشة</string>
+    <string name="settings_swipe_farther">اسحب أكثر وأبقِ إصبعك على الشاشة</string>
 </resources>

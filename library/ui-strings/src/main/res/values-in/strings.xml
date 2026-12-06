@@ -3699,10 +3699,7 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="settings_swipe_actions_summary">Tetapkan tindakan untuk gestur menggeser pesan</string>
     <string name="settings_swipe_left">Geser ke kiri</string>
     <string name="settings_swipe_right">Geser ke kanan</string>
-    <string name="settings_swipe_farther_left">Geser lebih jauh ke kiri</string>
-    <string name="settings_swipe_farther_right">Geser lebih jauh ke kanan</string>
     <string name="settings_swipe_short">Geser</string>
-    <string name="settings_swipe_farther">Geser lebih jauh</string>
     <string name="settings_swipe_choose_action">Pilih tindakan</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">Setel ulang tindakan geser ruangan ini ke yang berlaku di seluruh akun?</string>
@@ -3940,4 +3937,7 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="json_viewer_event_room_unknown">Ruangan untuk peristiwa ini tidak ditemukan di perangkat ini.</string>
     <string name="settings_animate_reaction_changes">Animasikan perubahan reaksi</string>
     <string name="settings_animate_reaction_changes_summary">Gunakan efek pudar dan ubah ukuran baris reaksi saat reaksi ditambahkan atau dihapus di lini masa.</string>
+    <string name="settings_swipe_farther_left">Geser lebih jauh ke kiri dan tahan</string>
+    <string name="settings_swipe_farther_right">Geser lebih jauh ke kanan dan tahan</string>
+    <string name="settings_swipe_farther">Geser lebih jauh dan tahan</string>
 </resources>

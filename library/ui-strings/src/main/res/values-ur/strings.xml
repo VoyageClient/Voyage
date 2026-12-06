@@ -3678,10 +3678,7 @@
     <string name="settings_swipe_actions_summary">پیغامات پر سوائپ کرنے کے اشاروں کے لیے کارروائیاں مقرر کریں</string>
     <string name="settings_swipe_left">بائیں سوائپ کریں</string>
     <string name="settings_swipe_right">دائیں سوائپ کریں</string>
-    <string name="settings_swipe_farther_left">بائیں مزید سوائپ کریں</string>
-    <string name="settings_swipe_farther_right">دائیں مزید سوائپ کریں</string>
     <string name="settings_swipe_short">سوائپ کریں</string>
-    <string name="settings_swipe_farther">مزید سوائپ کریں</string>
     <string name="settings_swipe_choose_action">کارروائی منتخب کریں</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">اس کمرے کی سوائپ کارروائیاں اپنے پورے کھاتے والی پر واپس لائیں؟</string>
@@ -3923,4 +3920,7 @@
     <string name="json_viewer_event_room_unknown">اس آلے پر اس واقعے کا کمرہ نہیں مل سکا۔</string>
     <string name="settings_animate_reaction_changes">ردعمل میں تبدیلی کو متحرک انداز میں دکھائیں</string>
     <string name="settings_animate_reaction_changes_summary">ٹائم لائن میں ردعمل شامل کرنے یا ہٹانے پر ردعمل کی قطار کو دھیرے سے ظاہر یا مدھم کریں اور اس کا سائز بدلیں۔</string>
+    <string name="settings_swipe_farther_left">بائیں مزید سوائپ کریں اور انگلی وہیں رکھیں</string>
+    <string name="settings_swipe_farther_right">دائیں مزید سوائپ کریں اور انگلی وہیں رکھیں</string>
+    <string name="settings_swipe_farther">مزید سوائپ کریں اور انگلی وہیں رکھیں</string>
 </resources>

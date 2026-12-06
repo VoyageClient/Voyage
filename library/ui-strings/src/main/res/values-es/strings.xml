@@ -3766,10 +3766,7 @@
     <string name="settings_swipe_actions_summary">Asigna acciones a los gestos de deslizar mensajes</string>
     <string name="settings_swipe_left">Deslizar a la izquierda</string>
     <string name="settings_swipe_right">Deslizar a la derecha</string>
-    <string name="settings_swipe_farther_left">Deslizar más a la izquierda</string>
-    <string name="settings_swipe_farther_right">Deslizar más a la derecha</string>
     <string name="settings_swipe_short">Deslizar</string>
-    <string name="settings_swipe_farther">Deslizar más</string>
     <string name="settings_swipe_choose_action">Elegir acción</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">¿Restablecer las acciones al deslizar de esta sala a las de toda tu cuenta?</string>
@@ -4011,4 +4008,7 @@
     <string name="json_viewer_event_room_unknown">No se ha encontrado en este dispositivo la sala a la que pertenece este evento.</string>
     <string name="settings_animate_reaction_changes">Animar los cambios en las reacciones</string>
     <string name="settings_animate_reaction_changes_summary">Aplicar un fundido y ajustar el tamaño de la fila de reacciones al añadir o quitar reacciones en la cronología.</string>
+    <string name="settings_swipe_farther_left">Deslizar más a la izquierda y mantener el dedo en la pantalla</string>
+    <string name="settings_swipe_farther_right">Deslizar más a la derecha y mantener el dedo en la pantalla</string>
+    <string name="settings_swipe_farther">Deslizar más y mantener el dedo en la pantalla</string>
 </resources>

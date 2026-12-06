@@ -1889,7 +1889,6 @@ class TimelineFragment :
                 }
 
                 override fun performAction(model: EpoxyModel<*>, action: MessageSwipeAction) {
-                    if (action !in availableActions(model, setOf(action))) return
                     val event = timelineEventOf(model) ?: return
                     val eventId = event.eventId
                     when (action) {
@@ -1929,8 +1928,9 @@ class TimelineFragment :
                 override fun availableActions(model: EpoxyModel<*>, candidates: Set<MessageSwipeAction>): Set<MessageSwipeAction> {
                     if (timelineViewModel.selection.isActive) return emptySet()
                     val event = timelineEventOf(model) ?: return emptySet()
-                    val permissions by lazy { messageActionEligibility.roomPermissions(timelineArgs.roomId) }
-                    val writable = !withState(timelineViewModel) { it.isReadOnlyTimeline() }
+                    val state = withState(timelineViewModel) { it }
+                    val writable = !state.isReadOnlyTimeline()
+                    val permissions = if (writable) state.actionPermissions else ActionPermissions()
                     val shown by lazy { shownContentOf(event) }
                     return candidates.filterTo(mutableSetOf()) { action ->
                         when {

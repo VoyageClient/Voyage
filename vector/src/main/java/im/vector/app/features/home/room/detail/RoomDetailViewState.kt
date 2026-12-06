@@ -12,6 +12,7 @@ import com.airbnb.mvrx.MavericksState
 import com.airbnb.mvrx.Uninitialized
 import im.vector.app.features.bulk.BulkActionProgress
 import im.vector.app.features.home.room.detail.arguments.TimelineArgs
+import im.vector.app.features.home.room.detail.timeline.action.ActionPermissions
 import im.vector.app.features.share.SharedData
 import org.matrix.android.sdk.api.extensions.orFalse
 import org.matrix.android.sdk.api.session.events.model.Event
@@ -70,7 +71,7 @@ data class RoomDetailViewState(
         val canShowJumpToReadMarker: Boolean = true,
         val changeMembershipState: ChangeMembershipState = ChangeMembershipState.Unknown,
         val canInvite: Boolean = true,
-        val canSendReaction: Boolean = false,
+        val actionPermissions: ActionPermissions = ActionPermissions(),
         val isAllowedToManageWidgets: Boolean = false,
         val isAllowedToSetupEncryption: Boolean = true,
         val hasFailedSending: Boolean = false,

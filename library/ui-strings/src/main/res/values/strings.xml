@@ -3294,10 +3294,10 @@
     <string name="settings_swipe_actions_summary">Assign actions to message swipe gestures</string>
     <string name="settings_swipe_left">Swipe left</string>
     <string name="settings_swipe_right">Swipe right</string>
-    <string name="settings_swipe_farther_left">Swipe farther left</string>
-    <string name="settings_swipe_farther_right">Swipe farther right</string>
+    <string name="settings_swipe_farther_left">Swipe farther left and hold</string>
+    <string name="settings_swipe_farther_right">Swipe farther right and hold</string>
     <string name="settings_swipe_short">Swipe</string>
-    <string name="settings_swipe_farther">Swipe farther</string>
+    <string name="settings_swipe_farther">Swipe farther and hold</string>
     <string name="settings_swipe_choose_action">Choose action</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">Reset this room\'s swipe actions to your account-wide ones?</string>

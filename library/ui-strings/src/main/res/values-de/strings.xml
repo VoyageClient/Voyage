@@ -3777,10 +3777,7 @@
     <string name="settings_swipe_actions_summary">Aktionen für Wischgesten auf Nachrichten festlegen</string>
     <string name="settings_swipe_left">Nach links wischen</string>
     <string name="settings_swipe_right">Nach rechts wischen</string>
-    <string name="settings_swipe_farther_left">Weiter nach links wischen</string>
-    <string name="settings_swipe_farther_right">Weiter nach rechts wischen</string>
     <string name="settings_swipe_short">Wischen</string>
-    <string name="settings_swipe_farther">Weiter wischen</string>
     <string name="settings_swipe_choose_action">Aktion auswählen</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">Wischaktionen dieses Raums auf die kontoweiten Einstellungen zurücksetzen?</string>
@@ -4022,4 +4019,7 @@
     <string name="json_viewer_event_room_unknown">Der Raum für dieses Ereignis wurde auf diesem Gerät nicht gefunden.</string>
     <string name="settings_animate_reaction_changes">Reaktionsänderungen animieren</string>
     <string name="settings_animate_reaction_changes_summary">Die Reaktionszeile beim Hinzufügen oder Entfernen von Reaktionen in der Zeitleiste ein- und ausblenden und ihre Größe animieren.</string>
+    <string name="settings_swipe_farther_left">Weiter nach links wischen und halten</string>
+    <string name="settings_swipe_farther_right">Weiter nach rechts wischen und halten</string>
+    <string name="settings_swipe_farther">Weiter wischen und halten</string>
 </resources>

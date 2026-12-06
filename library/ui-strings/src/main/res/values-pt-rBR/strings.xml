@@ -3778,10 +3778,7 @@
     <string name="settings_swipe_actions_summary">Atribua ações aos gestos de deslizar mensagens</string>
     <string name="settings_swipe_left">Deslizar para a esquerda</string>
     <string name="settings_swipe_right">Deslizar para a direita</string>
-    <string name="settings_swipe_farther_left">Deslizar mais para a esquerda</string>
-    <string name="settings_swipe_farther_right">Deslizar mais para a direita</string>
     <string name="settings_swipe_short">Deslizar</string>
-    <string name="settings_swipe_farther">Deslizar mais</string>
     <string name="settings_swipe_choose_action">Escolher ação</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">Redefinir as ações ao deslizar desta sala para as da sua conta?</string>
@@ -4023,4 +4020,7 @@
     <string name="json_viewer_event_room_unknown">Não foi possível encontrar neste dispositivo a sala deste evento.</string>
     <string name="settings_animate_reaction_changes">Animar mudanças nas reações</string>
     <string name="settings_animate_reaction_changes_summary">Aplicar um efeito de transição e redimensionar a linha de reações ao adicionar ou remover reações na linha do tempo.</string>
+    <string name="settings_swipe_farther_left">Deslizar mais para a esquerda e manter o dedo na tela</string>
+    <string name="settings_swipe_farther_right">Deslizar mais para a direita e manter o dedo na tela</string>
+    <string name="settings_swipe_farther">Deslizar mais e manter o dedo na tela</string>
 </resources>

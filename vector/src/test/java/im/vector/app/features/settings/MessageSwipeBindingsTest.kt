@@ -28,8 +28,9 @@ class MessageSwipeBindingsTest {
         val bindings = preferences.messageSwipeBindings()
         bindings.resolve(-99f) shouldBeEqualTo MessageSwipeAction.NONE
         bindings.resolve(-100f) shouldBeEqualTo MessageSwipeAction.REPLY
-        bindings.resolve(-179f) shouldBeEqualTo MessageSwipeAction.REPLY
-        bindings.resolve(-180f) shouldBeEqualTo MessageSwipeAction.EDIT
+        bindings.resolve(-300f) shouldBeEqualTo MessageSwipeAction.REPLY
+        bindings.resolve(-149f, held = true) shouldBeEqualTo MessageSwipeAction.REPLY
+        bindings.resolve(-150f, held = true) shouldBeEqualTo MessageSwipeAction.EDIT
         bindings.resolve(100f) shouldBeEqualTo MessageSwipeAction.NONE
         bindings.resolve(180f) shouldBeEqualTo MessageSwipeAction.NONE
     }
@@ -37,8 +38,8 @@ class MessageSwipeBindingsTest {
     @Test
     fun `unavailable farther action preserves the shorter action`() {
         val bindings = preferences.messageSwipeBindings()
-        bindings.resolve(-200f) { it != MessageSwipeAction.EDIT } shouldBeEqualTo MessageSwipeAction.REPLY
-        bindings.resolve(-200f) { false } shouldBeEqualTo MessageSwipeAction.NONE
+        bindings.resolve(-200f, held = true) { it != MessageSwipeAction.EDIT } shouldBeEqualTo MessageSwipeAction.REPLY
+        bindings.resolve(-200f, held = true) { false } shouldBeEqualTo MessageSwipeAction.NONE
     }
 
     @Test
@@ -123,11 +124,11 @@ class MessageSwipeBindingsTest {
             bindings[far] shouldBeEqualTo MessageSwipeAction.REDACT
             bindings.resolve(direction * 120f) shouldBeEqualTo MessageSwipeAction.NONE
             bindings.hint(direction * 120f) { true } shouldBeEqualTo MessageSwipeAction.NONE
-            bindings.resolve(direction * 180f) shouldBeEqualTo MessageSwipeAction.NONE
+            bindings.resolve(direction * 180f, held = true) shouldBeEqualTo MessageSwipeAction.NONE
 
             preferences.setMessageSwipeAction(near, MessageSwipeAction.REPLY)
             preferences.messageSwipeBindings().isEnabled(far) shouldBeEqualTo true
-            preferences.messageSwipeBindings().resolve(direction * 180f) shouldBeEqualTo MessageSwipeAction.REDACT
+            preferences.messageSwipeBindings().resolve(direction * 150f, held = true) shouldBeEqualTo MessageSwipeAction.REDACT
         }
     }
 

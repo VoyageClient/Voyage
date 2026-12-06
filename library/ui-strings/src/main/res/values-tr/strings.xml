@@ -3736,10 +3736,7 @@
     <string name="settings_swipe_actions_summary">İleti kaydırma hareketlerine eylemler atayın</string>
     <string name="settings_swipe_left">Sola kaydır</string>
     <string name="settings_swipe_right">Sağa kaydır</string>
-    <string name="settings_swipe_farther_left">Daha fazla sola kaydır</string>
-    <string name="settings_swipe_farther_right">Daha fazla sağa kaydır</string>
     <string name="settings_swipe_short">Kaydır</string>
-    <string name="settings_swipe_farther">Daha fazla kaydır</string>
     <string name="settings_swipe_choose_action">Eylem seç</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">Bu odanın kaydırma eylemleri hesap genelindeki değerlere sıfırlansın mı?</string>
@@ -3981,4 +3978,7 @@
     <string name="json_viewer_event_room_unknown">Bu olayın ait olduğu oda bu cihazda bulunamadı.</string>
     <string name="settings_animate_reaction_changes">Tepki değişikliklerini canlandır</string>
     <string name="settings_animate_reaction_changes_summary">Zaman akışında tepki eklendiğinde veya kaldırıldığında tepki satırını soldur ve boyutunu değiştir.</string>
+    <string name="settings_swipe_farther_left">Daha fazla sola kaydır ve basılı tut</string>
+    <string name="settings_swipe_farther_right">Daha fazla sağa kaydır ve basılı tut</string>
+    <string name="settings_swipe_farther">Daha fazla kaydır ve basılı tut</string>
 </resources>

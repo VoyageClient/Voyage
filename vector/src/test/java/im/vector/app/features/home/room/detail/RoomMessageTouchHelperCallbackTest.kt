@@ -8,6 +8,7 @@
 package im.vector.app.features.home.room.detail
 
 import android.graphics.Canvas
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.View
 import androidx.recyclerview.widget.ItemTouchHelper
@@ -32,6 +33,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSystemClock
+import java.time.Duration
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [21, 28])
@@ -39,7 +42,13 @@ class RoomMessageTouchHelperCallbackTest {
     private val context = RuntimeEnvironment.getApplication().apply {
         setTheme(im.vector.lib.ui.styles.R.style.Theme_Vector_Light)
     }
-    private val recycler = RecyclerView(context)
+    private val recycler = object : RecyclerView(context) {
+        var animationFrameRequested = false
+        override fun postInvalidateOnAnimation() {
+            animationFrameRequested = true
+            super.postInvalidateOnAnimation()
+        }
+    }
     private val handler = mockk<RoomMessageTouchHelperCallback.Handler>(relaxed = true) {
         every { availableActions(any(), any()) } answers { secondArg() }
     }
@@ -59,6 +68,8 @@ class RoomMessageTouchHelperCallbackTest {
         draw(first, -120f)
         touch(MotionEvent.ACTION_UP)
         draw(second, -190f)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+        draw(second, -190f, start = false)
         callback.clearView(recycler, first)
         touch(MotionEvent.ACTION_UP)
         verify(exactly = 1) { handler.performAction(first.model, MessageSwipeAction.REPLY) }
@@ -70,6 +81,8 @@ class RoomMessageTouchHelperCallbackTest {
         val holder = holder()
         callback.onSelectedChanged(holder, ItemTouchHelper.ACTION_STATE_SWIPE)
         touch(MotionEvent.ACTION_MOVE, 100f)
+        draw(holder, -190f, start = false)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(200))
         draw(holder, -190f, start = false)
         touch(MotionEvent.ACTION_UP, 170f)
         verify(exactly = 1) { handler.performAction(holder.model, MessageSwipeAction.REPLY) }
@@ -123,6 +136,8 @@ class RoomMessageTouchHelperCallbackTest {
     fun `permissions lost during a gesture fall back to the remaining action`() {
         val holder = holder()
         draw(holder, -190f)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+        draw(holder, -190f, start = false)
         every { handler.availableActions(any(), any()) } returns setOf(MessageSwipeAction.REPLY)
         touch(MotionEvent.ACTION_UP)
         verify(exactly = 1) { handler.performAction(holder.model, MessageSwipeAction.REPLY) }
@@ -203,11 +218,70 @@ class RoomMessageTouchHelperCallbackTest {
         recycler.layout(0, 0, width, 300)
         dispatch(MotionEvent.ACTION_DOWN, 500f)
         dispatch(MotionEvent.ACTION_MOVE, 480f)
+        recycler.draw(Canvas())
+        recycler.getChildAt(0).translationX shouldBeEqualTo -20f * context.resources.displayMetrics.density
         dispatch(MotionEvent.ACTION_MOVE, 380f)
         recycler.draw(Canvas())
-        dispatch(MotionEvent.ACTION_UP, 310f)
-        verify(exactly = 1) { handler.performAction(model, MessageSwipeAction.REDACT) }
-        verify(exactly = 0) { handler.performAction(any(), MessageSwipeAction.REPLY) }
+        dispatch(MotionEvent.ACTION_UP, 250f)
+        verify(exactly = 1) { handler.performAction(model, MessageSwipeAction.REPLY) }
+        verify(exactly = 0) { handler.performAction(any(), MessageSwipeAction.REDACT) }
+    }
+
+    @Test
+    fun `continuous rightward drag keeps primary and a stationary hold arms secondary`() {
+        bindings = MessageSwipeBindings(mapOf(MessageSwipeSlot.RIGHT to MessageSwipeAction.COPY, MessageSwipeSlot.RIGHT_FAR to MessageSwipeAction.PIN))
+        val holder = holder()
+        draw(holder, 150f)
+        for (distance in listOf(155f, 160f, 165f)) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(90))
+            touch(MotionEvent.ACTION_MOVE, 300f + distance)
+            draw(holder, distance, start = false)
+        }
+        touch(MotionEvent.ACTION_UP)
+        verify(exactly = 1) { handler.performAction(holder.model, MessageSwipeAction.COPY) }
+        draw(holder, 155f)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+        draw(holder, 155f, start = false)
+        touch(MotionEvent.ACTION_UP)
+        verify(exactly = 1) { handler.performAction(holder.model, MessageSwipeAction.PIN) }
+    }
+
+    @Test
+    fun `secondary icon schedules its own list frames until fully visible with the finger stationary`() {
+        val holder = holder()
+        var now = 1_000L
+        every { clock.epochMillis() } answers { now }
+        draw(holder, -160f)
+        ShadowSystemClock.advanceBy(Duration.ofMillis(200))
+        // The hold deadline redraws the decoration. Even a zero-delta frame must schedule the next one.
+        recycler.animationFrameRequested = false
+        draw(holder, -160f, start = false)
+        var frames = 0
+        while (recycler.animationFrameRequested && frames < 20) {
+            recycler.animationFrameRequested = false
+            now += 16
+            draw(holder, -160f, start = false)
+            frames++
+        }
+        (frames in 11..12) shouldBeEqualTo true
+        touch(MotionEvent.ACTION_UP)
+        verify(exactly = 1) { handler.performAction(holder.model, MessageSwipeAction.REDACT) }
+    }
+
+    @Test
+    fun `release crossing the primary threshold gives one haptic with or without an armed frame`() {
+        val view = spyk(View(context)) { every { performHapticFeedback(any()) } returns true }
+        val holder = EpoxyViewHolder(recycler, view, false).apply { bind(model(), null, emptyList(), 0) }
+        draw(holder, -95f)
+        touch(MotionEvent.ACTION_UP, 180f)
+        verify(exactly = 1) { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+        draw(holder, -120f)
+        touch(MotionEvent.ACTION_UP)
+        verify(exactly = 2) { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
+        every { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) } returnsMany listOf(false, true)
+        draw(holder, -120f)
+        touch(MotionEvent.ACTION_UP)
+        verify(exactly = 4) { view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS) }
     }
 
     private fun model() = object : EpoxyModel<View>() {

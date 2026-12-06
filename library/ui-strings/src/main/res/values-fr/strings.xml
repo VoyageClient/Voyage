@@ -3778,10 +3778,7 @@
     <string name="settings_swipe_actions_summary">Attribuez des actions aux gestes de balayage sur les messages</string>
     <string name="settings_swipe_left">Balayer vers la gauche</string>
     <string name="settings_swipe_right">Balayer vers la droite</string>
-    <string name="settings_swipe_farther_left">Balayer plus loin vers la gauche</string>
-    <string name="settings_swipe_farther_right">Balayer plus loin vers la droite</string>
     <string name="settings_swipe_short">Balayer</string>
-    <string name="settings_swipe_farther">Balayer plus loin</string>
     <string name="settings_swipe_choose_action">Choisir une action</string>
     <string name="settings_swipe_binding_description">%1$s : %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">Rétablir les actions par balayage de ce salon sur celles de votre compte ?</string>
@@ -4023,4 +4020,7 @@
     <string name="json_viewer_event_room_unknown">Impossible de trouver le salon de cet événement sur cet appareil.</string>
     <string name="settings_animate_reaction_changes">Animer les changements de réactions</string>
     <string name="settings_animate_reaction_changes_summary">Appliquer un fondu et redimensionner la rangée de réactions lors de l’ajout ou du retrait de réactions dans la chronologie.</string>
+    <string name="settings_swipe_farther_left">Balayer plus loin vers la gauche et maintenir le doigt sur l’écran</string>
+    <string name="settings_swipe_farther_right">Balayer plus loin vers la droite et maintenir le doigt sur l’écran</string>
+    <string name="settings_swipe_farther">Balayer plus loin et maintenir le doigt sur l’écran</string>
 </resources>

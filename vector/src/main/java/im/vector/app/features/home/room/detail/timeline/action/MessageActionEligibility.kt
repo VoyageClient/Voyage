@@ -62,13 +62,7 @@ class MessageActionEligibility @Inject constructor(
         val room = session.getRoom(roomId) ?: return ActionPermissions()
         if (room.roomSummary()?.membership != Membership.JOIN) return ActionPermissions()
         val levels = powerLevels ?: room.stateService().getRoomPowerLevels()
-        return ActionPermissions(
-                canSendMessage = levels.isUserAllowedToSend(session.myUserId, false, EventType.MESSAGE),
-                canReact = levels.isUserAllowedToSend(session.myUserId, false, EventType.REACTION),
-                canRedact = levels.isUserAbleToRedact(session.myUserId),
-                canPinUnpin = levels.isUserAllowedToSend(session.myUserId, true, EventType.STATE_ROOM_PINNED_EVENT),
-                canSendRedaction = levels.isUserAllowedToSend(session.myUserId, false, EventType.REDACTION),
-        )
+        return levels.actionPermissions(session.myUserId)
     }
 
     fun canReply(event: TimelineEvent, messageContent: MessageContent?, permissions: ActionPermissions): Boolean =
@@ -266,3 +260,11 @@ class MessageActionEligibility @Inject constructor(
 // The timeline shows an unknown msgtype as its body, so it takes the actions plain text does. Content with no
 // msgtype is shown the same way but, as in Element Web, is malformed and takes none of them.
 internal fun MessageContent?.isUnknownWithBody(): Boolean = this is MessageDefaultContent && msgType.isNotEmpty() && body.isNotBlank()
+
+internal fun RoomPowerLevels.actionPermissions(userId: String) = ActionPermissions(
+        canSendMessage = isUserAllowedToSend(userId, false, EventType.MESSAGE),
+        canReact = isUserAllowedToSend(userId, false, EventType.REACTION),
+        canRedact = isUserAbleToRedact(userId),
+        canPinUnpin = isUserAllowedToSend(userId, true, EventType.STATE_ROOM_PINNED_EVENT),
+        canSendRedaction = isUserAllowedToSend(userId, false, EventType.REDACTION),
+)

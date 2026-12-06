@@ -3932,10 +3932,7 @@
     <string name="settings_swipe_actions_summary">Назначьте действия жестам смахивания сообщений</string>
     <string name="settings_swipe_left">Смахнуть влево</string>
     <string name="settings_swipe_right">Смахнуть вправо</string>
-    <string name="settings_swipe_farther_left">Смахнуть дальше влево</string>
-    <string name="settings_swipe_farther_right">Смахнуть дальше вправо</string>
     <string name="settings_swipe_short">Смахнуть</string>
-    <string name="settings_swipe_farther">Смахнуть дальше</string>
     <string name="settings_swipe_choose_action">Выбрать действие</string>
     <string name="settings_swipe_binding_description">%1$s: %2$s</string>
     <string name="room_personalization_swipe_reset_confirmation">Вернуть действия при смахивании в этой комнате к настройкам вашей учётной записи?</string>
@@ -4185,4 +4182,7 @@
     <string name="json_viewer_event_room_unknown">На этом устройстве не удалось найти комнату, к которой относится это событие.</string>
     <string name="settings_animate_reaction_changes">Анимировать изменения реакций</string>
     <string name="settings_animate_reaction_changes_summary">При добавлении или удалении реакций в ленте плавно менять прозрачность и размер строки реакций.</string>
+    <string name="settings_swipe_farther_left">Смахнуть дальше влево и удерживать палец</string>
+    <string name="settings_swipe_farther_right">Смахнуть дальше вправо и удерживать палец</string>
+    <string name="settings_swipe_farther">Смахнуть дальше и удерживать палец</string>
 </resources>
