@@ -235,6 +235,7 @@ class VectorPreferences @Inject constructor(
         private const val SETTINGS_SHOW_ACL_EVENTS_KEY = "SETTINGS_SHOW_ACL_EVENTS_KEY"
         private const val SETTINGS_SHOW_ROOM_SETTINGS_EVENTS_KEY = "SETTINGS_SHOW_ROOM_SETTINGS_EVENTS_KEY"
         private const val SETTINGS_SHOW_REACTIONS_KEY = "SETTINGS_SHOW_REACTIONS_KEY"
+        private const val SETTINGS_ANIMATE_REACTION_CHANGES_KEY = "SETTINGS_ANIMATE_REACTION_CHANGES_KEY"
         private const val SETTINGS_SHOW_MESSAGE_MARKERS_KEY = "SETTINGS_SHOW_MESSAGE_MARKERS_KEY"
         private const val SETTINGS_VIBRATE_ON_MENTION_KEY = "SETTINGS_VIBRATE_ON_MENTION_KEY"
         private const val SETTINGS_SEND_MESSAGE_WITH_ENTER = "SETTINGS_SEND_MESSAGE_WITH_ENTER"
@@ -429,6 +430,7 @@ class VectorPreferences @Inject constructor(
                 SETTINGS_SHOW_AVATAR_DISPLAY_NAME_CHANGES_MESSAGES_KEY,
                 SETTINGS_SHOW_ACL_EVENTS_KEY,
                 SETTINGS_SHOW_REACTIONS_KEY,
+                SETTINGS_ANIMATE_REACTION_CHANGES_KEY,
                 SETTINGS_SHOW_MESSAGE_MARKERS_KEY,
                 SETTINGS_SHOW_ROOM_SETTINGS_EVENTS_KEY,
                 SETTINGS_SEND_MESSAGE_WITH_ENTER,
@@ -902,6 +904,10 @@ class VectorPreferences @Inject constructor(
 
     fun showReactions(roomId: String? = null): Boolean {
         return timelineVisibility(TimelineVisibilityRule.REACTIONS, roomId)
+    }
+
+    fun animateReactionChanges(): Boolean {
+        return defaultPrefs.getBoolean(SETTINGS_ANIMATE_REACTION_CHANGES_KEY, true)
     }
 
     /** Whether "(edited)" and the translation-language label follow message bodies. */

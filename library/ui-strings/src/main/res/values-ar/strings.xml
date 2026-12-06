@@ -4252,4 +4252,6 @@
     <string name="compression_reset_confirmation">إعادة ضبط إعدادات الضغط هذه إلى القيم الافتراضية؟</string>
     <string name="compression_positive_number">أدخل رقمًا أكبر من 0 أو اتركه فارغًا لاستخدام الافتراضي</string>
     <string name="json_viewer_event_room_unknown">تعذّر العثور على غرفة هذا الحدث على هذا الجهاز.</string>
+    <string name="settings_animate_reaction_changes">حرّك تغييرات الانفعالات</string>
+    <string name="settings_animate_reaction_changes_summary">استخدم تأثير التلاشي وغيّر حجم صف الانفعالات عند إضافة انفعال أو إزالته في الخط الزمني.</string>
 </resources>

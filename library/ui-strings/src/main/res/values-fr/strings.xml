@@ -4021,4 +4021,6 @@
     <string name="compression_reset_confirmation">Réinitialiser ces paramètres de compression à leurs valeurs par défaut ?</string>
     <string name="compression_positive_number">Saisissez un nombre supérieur à 0 ou laissez vide pour la valeur par défaut</string>
     <string name="json_viewer_event_room_unknown">Impossible de trouver le salon de cet événement sur cet appareil.</string>
+    <string name="settings_animate_reaction_changes">Animer les changements de réactions</string>
+    <string name="settings_animate_reaction_changes_summary">Appliquer un fondu et redimensionner la rangée de réactions lors de l’ajout ou du retrait de réactions dans la chronologie.</string>
 </resources>

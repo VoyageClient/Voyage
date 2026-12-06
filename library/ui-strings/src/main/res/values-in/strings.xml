@@ -3938,4 +3938,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="compression_reset_confirmation">Setel ulang pengaturan kompresi ini ke bawaan?</string>
     <string name="compression_positive_number">Masukkan angka di atas 0, atau kosongkan untuk bawaan</string>
     <string name="json_viewer_event_room_unknown">Ruangan untuk peristiwa ini tidak ditemukan di perangkat ini.</string>
+    <string name="settings_animate_reaction_changes">Animasikan perubahan reaksi</string>
+    <string name="settings_animate_reaction_changes_summary">Gunakan efek pudar dan ubah ukuran baris reaksi saat reaksi ditambahkan atau dihapus di lini masa.</string>
 </resources>

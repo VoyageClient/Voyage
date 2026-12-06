@@ -3669,6 +3669,8 @@
     <string name="settings_show_acl_events_summary">Show ACL list changes in the timeline.</string>
     <string name="settings_show_reactions">Show reactions</string>
     <string name="settings_show_reactions_summary">Show reactions in the timeline.</string>
+    <string name="settings_animate_reaction_changes">Animate reaction changes</string>
+    <string name="settings_animate_reaction_changes_summary">Fade and resize the reaction row when reactions are added or removed in the timeline.</string>
     <string name="settings_show_message_markers">Show edited and translated labels</string>
     <string name="settings_show_message_markers_summary">Show \"(edited)\" and the original language after a message</string>
     <string name="crash_report_copy_prompt">The application has crashed last time. Would you like to copy the crash report?</string>

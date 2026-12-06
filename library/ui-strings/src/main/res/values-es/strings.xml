@@ -4009,4 +4009,6 @@
     <string name="compression_reset_confirmation">¿Restablecer estos ajustes de compresión a sus valores predeterminados?</string>
     <string name="compression_positive_number">Introduce un número mayor que 0 o déjalo vacío para usar el valor predeterminado</string>
     <string name="json_viewer_event_room_unknown">No se ha encontrado en este dispositivo la sala a la que pertenece este evento.</string>
+    <string name="settings_animate_reaction_changes">Animar los cambios en las reacciones</string>
+    <string name="settings_animate_reaction_changes_summary">Aplicar un fundido y ajustar el tamaño de la fila de reacciones al añadir o quitar reacciones en la cronología.</string>
 </resources>

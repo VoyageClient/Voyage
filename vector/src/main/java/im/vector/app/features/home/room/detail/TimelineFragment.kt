@@ -457,7 +457,7 @@ class TimelineFragment :
 
     // Effective media-preview mode at the last resume, to detect an edit made in the room profile.
     private var lastMediaPreviewMode: MediaPreviewMode? = null
-    private var lastTimelineVisibility: List<Boolean>? = null
+    private var lastTimelineDisplaySettings: List<Boolean>? = null
     private var pinnedBannerJumpApplied = false
     private var renderedPins: List<TimelineEvent>? = null
     private var renderedPinsDirect = false
@@ -1567,7 +1567,7 @@ class TimelineFragment :
         roomDetailPendingActionStore.data?.let { handlePendingAction(it) }
         roomDetailPendingActionStore.data = null
         refreshOnMediaVisibilityChange()
-        refreshOnTimelineVisibilityChange()
+        refreshOnTimelineDisplaySettingsChange()
         views.pinnedMessagesBanner.bindPreviewSpans()
     }
 
@@ -1618,18 +1618,19 @@ class TimelineFragment :
         lastMediaPreviewMode = mode
     }
 
-    private fun refreshOnTimelineVisibilityChange() {
-        val visibility = VectorPreferences.TimelineVisibilityRule.values().map {
+    private fun refreshOnTimelineDisplaySettingsChange() {
+        val displaySettings = VectorPreferences.TimelineVisibilityRule.values().map {
             vectorPreferences.timelineVisibility(it, timelineArgs.roomId)
         } + listOf(
                 vectorPreferences.showMessageTimestamps(),
+                vectorPreferences.animateReactionChanges(),
                 redactionPreservationSettings.preserveRedactedFor(timelineArgs.roomId),
                 redactionPreservationSettings.preserveOwnRedactedFor(timelineArgs.roomId),
         )
-        if (lastTimelineVisibility != null && lastTimelineVisibility != visibility) {
+        if (lastTimelineDisplaySettings != null && lastTimelineDisplaySettings != displaySettings) {
             timelineEventController.invalidateAllCache()
         }
-        lastTimelineVisibility = visibility
+        lastTimelineDisplaySettings = displaySettings
     }
 
     private fun handlePendingAction(roomDetailPendingAction: RoomDetailPendingAction) {

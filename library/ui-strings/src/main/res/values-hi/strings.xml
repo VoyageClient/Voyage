@@ -3909,4 +3909,6 @@
     <string name="compression_reset_confirmation">इन कंप्रेशन सेटिंग को डिफ़ॉल्ट पर रीसेट करें?</string>
     <string name="compression_positive_number">0 से बड़ी संख्या डालें, या डिफ़ॉल्ट के लिए खाली छोड़ दें</string>
     <string name="json_viewer_event_room_unknown">इस डिवाइस पर इस इवेंट का रूम नहीं मिला।</string>
+    <string name="settings_animate_reaction_changes">प्रतिक्रियाओं में बदलाव को ऐनिमेट करें</string>
+    <string name="settings_animate_reaction_changes_summary">टाइमलाइन में प्रतिक्रिया जोड़ने या हटाने पर प्रतिक्रियाओं की पंक्ति को फ़ेड करें और उसका आकार बदलें।</string>
 </resources>

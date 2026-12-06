@@ -3938,4 +3938,6 @@
     <string name="compression_reset_confirmation">要将这些压缩设置重置为默认值吗？</string>
     <string name="compression_positive_number">请输入大于 0 的数字，或留空以使用默认值</string>
     <string name="json_viewer_event_room_unknown">无法在此设备上找到该事件所属的房间。</string>
+    <string name="settings_animate_reaction_changes">为回应变化播放动画</string>
+    <string name="settings_animate_reaction_changes_summary">在时间线中添加或移除回应时，让回应栏淡入淡出并调整大小。</string>
 </resources>

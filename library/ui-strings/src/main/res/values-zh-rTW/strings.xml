@@ -3940,4 +3940,6 @@
     <string name="compression_reset_confirmation">要將這些壓縮設定重設為預設值嗎？</string>
     <string name="compression_positive_number">請輸入大於 0 的數字，或留空以使用預設值</string>
     <string name="json_viewer_event_room_unknown">在這部裝置上找不到此事件所屬的聊天室。</string>
+    <string name="settings_animate_reaction_changes">以動畫顯示反應變更</string>
+    <string name="settings_animate_reaction_changes_summary">在時間軸中新增或移除反應時，讓反應列淡入淡出並調整大小。</string>
 </resources>

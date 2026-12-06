@@ -4183,4 +4183,6 @@
     <string name="compression_reset_confirmation">Сбросить эти настройки сжатия до значений по умолчанию?</string>
     <string name="compression_positive_number">Введите число больше 0 или оставьте поле пустым для значения по умолчанию</string>
     <string name="json_viewer_event_room_unknown">На этом устройстве не удалось найти комнату, к которой относится это событие.</string>
+    <string name="settings_animate_reaction_changes">Анимировать изменения реакций</string>
+    <string name="settings_animate_reaction_changes_summary">При добавлении или удалении реакций в ленте плавно менять прозрачность и размер строки реакций.</string>
 </resources>

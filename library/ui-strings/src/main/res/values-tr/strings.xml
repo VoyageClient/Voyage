@@ -3979,4 +3979,6 @@
     <string name="compression_reset_confirmation">Bu sıkıştırma ayarları varsayılanlara sıfırlansın mı?</string>
     <string name="compression_positive_number">Sıfırdan büyük bir sayı girin veya varsayılan için boş bırakın</string>
     <string name="json_viewer_event_room_unknown">Bu olayın ait olduğu oda bu cihazda bulunamadı.</string>
+    <string name="settings_animate_reaction_changes">Tepki değişikliklerini canlandır</string>
+    <string name="settings_animate_reaction_changes_summary">Zaman akışında tepki eklendiğinde veya kaldırıldığında tepki satırını soldur ve boyutunu değiştir.</string>
 </resources>

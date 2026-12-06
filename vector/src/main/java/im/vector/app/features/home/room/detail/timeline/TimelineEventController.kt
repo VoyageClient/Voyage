@@ -942,6 +942,7 @@ class TimelineEventController @Inject constructor(
             return
         }
         var numberOfEventsToBuild = 0
+        val animateReactionChanges = vectorPreferences.animateReactionChanges()
         val perfEnabled = PerfTrace.isEnabled
         // Reuse the per-snapshot O(n) work across budget passes over the same (unchanged) snapshot. A collapse
         // toggle bumps the factory's generation, invalidating this so runs + collapsed-set + neighbours redo.
@@ -1092,7 +1093,7 @@ class TimelineEventController @Inject constructor(
                                 onAddMoreClicked = { reactionListFactory.onAddMoreClicked(callback, event) },
                                 onShowLessClicked = { reactionListFactory.onShowLessClicked(event.eventId) },
                                 onShowMoreClicked = { reactionListFactory.onShowMoreClicked(event.eventId) },
-                                animateChanges = true,
+                                animateChanges = animateReactionChanges,
                         ),
                         forcedVisibleEventIds = forcedVisibleEditIds
                 )

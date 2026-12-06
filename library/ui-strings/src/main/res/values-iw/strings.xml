@@ -4152,4 +4152,6 @@
     <string name="compression_reset_confirmation">לאפס את הגדרות הדחיסה האלה לברירות המחדל?</string>
     <string name="compression_positive_number">יש להזין מספר גדול מ-0, או להשאיר ריק לברירת המחדל</string>
     <string name="json_viewer_event_room_unknown">החדר של האירוע הזה לא נמצא במכשיר הזה.</string>
+    <string name="settings_animate_reaction_changes">הנפש שינויים בתגובות</string>
+    <string name="settings_animate_reaction_changes_summary">הצג או הסתר בהדרגה את שורת התגובות ושנה את גודלה כשמוסיפים או מסירים תגובות בציר הזמן.</string>
 </resources>

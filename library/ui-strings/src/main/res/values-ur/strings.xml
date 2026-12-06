@@ -3921,4 +3921,6 @@
     <string name="compression_reset_confirmation">کمپریشن کی یہ ترتیبات ڈیفالٹ پر دوبارہ ترتیب دیں؟</string>
     <string name="compression_positive_number">0 سے بڑا نمبر درج کریں، یا ڈیفالٹ کے لیے خالی چھوڑ دیں</string>
     <string name="json_viewer_event_room_unknown">اس آلے پر اس واقعے کا کمرہ نہیں مل سکا۔</string>
+    <string name="settings_animate_reaction_changes">ردعمل میں تبدیلی کو متحرک انداز میں دکھائیں</string>
+    <string name="settings_animate_reaction_changes_summary">ٹائم لائن میں ردعمل شامل کرنے یا ہٹانے پر ردعمل کی قطار کو دھیرے سے ظاہر یا مدھم کریں اور اس کا سائز بدلیں۔</string>
 </resources>
