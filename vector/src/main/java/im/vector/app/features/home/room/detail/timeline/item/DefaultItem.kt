@@ -66,6 +66,7 @@ abstract class DefaultItem : BaseEventItem<DefaultItem.Holder>(R.layout.item_tim
 
     override fun unbind(holder: Holder) {
         attributes.avatarRenderer.clear(holder.avatarImageView)
+        ReactionsContainerRenderer.clear(holder.reactionsContainer)
         holder.reactionsContainer.setOnLongClickListener(null)
         super.unbind(holder)
     }

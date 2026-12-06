@@ -127,6 +127,7 @@ abstract class NoticeItem : BaseEventItem<NoticeItem.Holder>(R.layout.item_timel
         holder.noticeTextView.alpha = 1f
         holder.noticeTextView.text = null
         attributes.avatarRenderer.clear(holder.avatarImageView)
+        ReactionsContainerRenderer.clear(holder.reactionsContainer)
         holder.reactionsContainer.setOnLongClickListener(null)
         super.unbind(holder)
     }

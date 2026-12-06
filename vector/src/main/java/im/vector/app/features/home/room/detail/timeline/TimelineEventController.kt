@@ -1091,7 +1091,8 @@ class TimelineEventController @Inject constructor(
                         reactionsSummaryEvents = ReactionsSummaryEvents(
                                 onAddMoreClicked = { reactionListFactory.onAddMoreClicked(callback, event) },
                                 onShowLessClicked = { reactionListFactory.onShowLessClicked(event.eventId) },
-                                onShowMoreClicked = { reactionListFactory.onShowMoreClicked(event.eventId) }
+                                onShowMoreClicked = { reactionListFactory.onShowMoreClicked(event.eventId) },
+                                animateChanges = true,
                         ),
                         forcedVisibleEventIds = forcedVisibleEditIds
                 )

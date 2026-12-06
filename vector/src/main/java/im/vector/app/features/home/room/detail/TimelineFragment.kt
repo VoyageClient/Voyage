@@ -1667,7 +1667,8 @@ class TimelineFragment :
         if (activityResult.resultCode == Activity.RESULT_OK) {
             val eventId = EmojiReactionPickerActivity.getOutputEventId(activityResult.data)
             val reaction = EmojiReactionPickerActivity.getOutputReaction(activityResult.data)
-            if (eventId != null && reaction != null) {
+            if (eventId != null && reaction != null && timelineViewModel.canSendReaction()) {
+                reactionsSummaryFactory.onReactionToggled(eventId, reaction, addedByMe = true)
                 timelineViewModel.handle(RoomDetailAction.SendReaction(eventId, reaction))
             }
         }
@@ -3430,7 +3431,9 @@ class TimelineFragment :
                 ).show(childFragmentManager, JSON_VIEWER_TAG)
             }
             is EventSharedAction.QuickReact -> {
-                // eventId,ClickedOn,Add
+                if (timelineViewModel.canSendReaction()) {
+                    reactionsSummaryFactory.onReactionToggled(action.eventId, action.clickedOn, action.add)
+                }
                 timelineViewModel.handle(RoomDetailAction.UpdateQuickReactAction(action.eventId, action.clickedOn, action.add))
             }
             is EventSharedAction.Edit -> {

@@ -102,6 +102,7 @@ abstract class AbsBaseMessageItem<H : AbsBaseMessageItem.Holder>(@LayoutRes layo
     }
 
     override fun unbind(holder: H) {
+        ReactionsContainerRenderer.clear(holder.reactionsContainer)
         holder.reactionsContainer.setOnLongClickListener(null)
         super.unbind(holder)
     }

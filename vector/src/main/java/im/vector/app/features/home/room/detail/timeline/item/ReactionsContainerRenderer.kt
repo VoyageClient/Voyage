@@ -39,14 +39,41 @@ object ReactionsContainerRenderer {
             reactionsSummaryEvents: ReactionsSummaryEvents?,
             longClickListener: View.OnLongClickListener?,
     ) {
-        val reactions = reactionsSummary.reactions
-        if (reactions.isNullOrEmpty()) {
-            container.isVisible = false
+        val reactions = reactionsSummary.reactions.orEmpty()
+        val reactionsToShow = if (reactionsSummary.showAll) reactions else reactions.take(MAX_REACTIONS_TO_SHOW)
+        val bind = {
+            bindReactions(container, reactionsSummary, reactions.size, reactionsToShow, hideMediaReactions, reactedListener, reactionsSummaryEvents)
+        }
+        if (reactionsSummaryEvents?.animateChanges == true) {
+            val transition = container.getTag(R.id.reactionsContainer) as? ReactionRowTransition
+                    ?: ReactionRowTransition(container).also { container.setTag(R.id.reactionsContainer, it) }
+            transition.update(reactionsToShow.map { it.key }, bind)
+        } else {
+            clear(container)
+            bind()
+            container.isVisible = reactionsToShow.isNotEmpty()
+        }
+        container.setOnLongClickListener(longClickListener)
+    }
+
+    fun clear(container: ViewGroup) {
+        (container.getTag(R.id.reactionsContainer) as? ReactionRowTransition)?.reset()
+        container.setTag(R.id.reactionsContainer, null)
+    }
+
+    private fun bindReactions(
+            container: ViewGroup,
+            reactionsSummary: ReactionsSummaryData,
+            reactionCount: Int,
+            reactionsToShow: List<ReactionInfoData>,
+            hideMediaReactions: Boolean,
+            reactedListener: ReactionButton.ReactedListener,
+            reactionsSummaryEvents: ReactionsSummaryEvents?,
+    ) {
+        if (reactionsToShow.isEmpty()) {
             if (container.childCount > 0) container.removeAllViews()
             return
         }
-        container.isVisible = true
-        val reactionsToShow = if (reactionsSummary.showAll) reactions else reactions.take(MAX_REACTIONS_TO_SHOW)
 
         // Reuse existing ReactionButtons: drop trailing non-buttons (show-more / add) and surplus buttons first.
         while (container.childCount > 0 && container.getChildAt(container.childCount - 1) !is ReactionButton) {
@@ -67,13 +94,13 @@ object ReactionsContainerRenderer {
             // While previewing a tap would only fake a toggle; long-press (who reacted) stays live.
             reactionButton.readOnly = !reactionsSummary.canAddReaction
         }
-        if (reactions.count() > MAX_REACTIONS_TO_SHOW) {
+        if (reactionCount > MAX_REACTIONS_TO_SHOW) {
             val showReactionsTextView = createReactionTextView(container.context)
             if (reactionsSummary.showAll) {
                 showReactionsTextView.setText(CommonStrings.message_reaction_show_less)
                 showReactionsTextView.onClick { reactionsSummaryEvents?.onShowLessClicked?.invoke() }
             } else {
-                val moreCount = reactions.count() - MAX_REACTIONS_TO_SHOW
+                val moreCount = reactionCount - MAX_REACTIONS_TO_SHOW
                 showReactionsTextView.text = container.resources.getQuantityString(CommonPlurals.message_reaction_show_more, moreCount, moreCount)
                 showReactionsTextView.onClick { reactionsSummaryEvents?.onShowMoreClicked?.invoke() }
             }
@@ -85,7 +112,6 @@ object ReactionsContainerRenderer {
             addMoreReactionsTextView.onClick { reactionsSummaryEvents?.onAddMoreClicked?.invoke() }
             container.addView(addMoreReactionsTextView)
         }
-        container.setOnLongClickListener(longClickListener)
     }
 
     private fun createReactionTextView(context: Context): TextView {

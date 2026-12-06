@@ -113,7 +113,8 @@ data class ReactionsSummaryData(
 data class ReactionsSummaryEvents(
         val onShowMoreClicked: () -> Unit,
         val onShowLessClicked: () -> Unit,
-        val onAddMoreClicked: () -> Unit
+        val onAddMoreClicked: () -> Unit,
+        val animateChanges: Boolean = false,
 )
 
 @Parcelize
