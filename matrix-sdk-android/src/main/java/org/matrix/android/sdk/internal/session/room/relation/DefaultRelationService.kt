@@ -45,6 +45,7 @@ import org.matrix.android.sdk.internal.database.sql.store.SessionStores
 import org.matrix.android.sdk.internal.database.sqldelight.awaitDbTransaction
 import org.matrix.android.sdk.internal.di.SessionDatabase
 import org.matrix.android.sdk.internal.network.executeRequest
+import org.matrix.android.sdk.internal.session.room.event.FilterAndStoreEventsTask
 import org.matrix.android.sdk.internal.session.room.relation.poll.FetchPollResponseEventsTask
 import org.matrix.android.sdk.internal.session.room.send.LocalEchoEventFactory
 import org.matrix.android.sdk.internal.session.room.send.queue.EventSenderProcessor
@@ -60,6 +61,7 @@ internal class DefaultRelationService @AssistedInject constructor(
         private val findReactionEventForUndoTask: FindReactionEventForUndoTask,
         private val fetchEditHistoryTask: FetchEditHistoryTask,
         private val fetchReactionsTask: FetchReactionsTask,
+        private val filterAndStoreEventsTask: FilterAndStoreEventsTask,
         private val fetchPollResponseEventsTask: FetchPollResponseEventsTask,
         private val fetchUserEventsTask: FetchUserEventsTask,
         private val getEventTask: GetEventTask,
@@ -156,6 +158,12 @@ internal class DefaultRelationService @AssistedInject constructor(
     override suspend fun fetchReactions(eventId: String): List<Event> {
         val remoteId = remoteIdOf(eventId) ?: return emptyList()
         return fetchReactionsTask.execute(FetchReactionsTask.Params(roomId, remoteId))
+    }
+
+    override suspend fun fetchAndStoreReactions(eventId: String) {
+        val reactions = fetchReactions(eventId)
+        if (reactions.isEmpty()) return
+        filterAndStoreEventsTask.execute(FilterAndStoreEventsTask.Params(roomId, reactions) { it.type == EventType.REACTION })
     }
 
     override suspend fun fetchPollResponses(pollEventId: String) {

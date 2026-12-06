@@ -28,6 +28,7 @@ import im.vector.app.core.platform.StateView
 import im.vector.app.core.platform.VectorBaseFragment
 import im.vector.app.core.utils.JsonViewerActions
 import im.vector.app.databinding.FragmentSearchBinding
+import im.vector.app.features.home.room.detail.search.SearchActivity
 import im.vector.app.features.home.room.detail.search.SearchArgs
 import im.vector.app.features.home.room.detail.timeline.TimelineEventController
 import im.vector.app.features.home.room.detail.timeline.action.MessageActionsBottomSheet
@@ -93,6 +94,9 @@ class TimelineArchiveSearchFragment : VectorBaseFragment<FragmentSearchBinding>(
         views.searchResultRecycler.itemAnimator = null
         views.searchResultRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) { loadMedia() }
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) (activity as? SearchActivity)?.onResultsDragged()
+            }
         })
         activityViewModelProvider.get(MessageSharedActionViewModel::class.java).stream().onEach(messageActions::handle).launchIn(viewLifecycleOwner.lifecycleScope)
         if (query.isNotBlank()) renderResults()

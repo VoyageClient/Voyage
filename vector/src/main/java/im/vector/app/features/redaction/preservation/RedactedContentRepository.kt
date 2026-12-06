@@ -7,8 +7,10 @@
 
 package im.vector.app.features.redaction.preservation
 
+import androidx.annotation.StringRes
 import dagger.Lazy
 import im.vector.app.core.di.ActiveSessionHolder
+import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,20 +39,20 @@ import javax.inject.Singleton
 data class RevealFailureEvent(val roomId: String, val eventId: String, val reason: RevealFailure)
 
 /** Why a reveal couldn't produce content, so the UI can say something specific. */
-enum class RevealFailure {
+enum class RevealFailure(@StringRes val messageRes: Int) {
     /** The server's retention window has elapsed; the content is gone for good. */
-    CONTENT_DELETED,
+    CONTENT_DELETED(CommonStrings.message_reveal_failed_deleted),
 
     /** The server never held the original. */
-    CONTENT_NOT_RECEIVED,
+    CONTENT_NOT_RECEIVED(CommonStrings.message_reveal_failed_not_received),
 
     /** Not a moderator here, and not a server admin. */
-    FORBIDDEN,
+    FORBIDDEN(CommonStrings.message_reveal_failed_forbidden),
 
     /** The homeserver doesn't implement MSC2815. */
-    UNSUPPORTED,
+    UNSUPPORTED(CommonStrings.message_reveal_failed_unsupported),
 
-    NETWORK;
+    NETWORK(CommonStrings.message_reveal_failed_network);
 
     /** Asking again can only give the same answer, so it isn't worth retrying. */
     val isPermanent get() = this != NETWORK

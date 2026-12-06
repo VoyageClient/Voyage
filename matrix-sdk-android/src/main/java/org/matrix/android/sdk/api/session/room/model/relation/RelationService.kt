@@ -145,6 +145,8 @@ interface RelationService {
      */
     suspend fun fetchReactions(eventId: String): List<Event>
 
+    suspend fun fetchAndStoreReactions(eventId: String)
+
     /**
      * Fetch every response to the given poll from the server and store them, so the poll's vote summary is
      * complete even when this device never synced the responses (e.g. a poll found through search).

@@ -42,7 +42,6 @@ import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.DrawableCompat
 import androidx.core.graphics.drawable.toDrawable
-import androidx.core.net.toUri
 import androidx.core.util.Pair
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -91,7 +90,6 @@ import im.vector.app.core.files.asExternallyShareable
 import im.vector.app.core.glide.GlideApp
 import im.vector.app.core.glide.GlideRequests
 import im.vector.app.core.intent.getFilenameFromUri
-import im.vector.app.core.intent.getMimeTypeFromUri
 import im.vector.app.core.platform.ButtonStateView
 import im.vector.app.core.platform.SystemBarDebug
 import im.vector.app.core.platform.VectorBaseBottomSheetDialogFragment
@@ -122,11 +120,9 @@ import im.vector.app.core.utils.hideImeQuickly
 import im.vector.app.core.utils.isTappableLink
 import im.vector.app.core.utils.onPermissionDeniedDialog
 import im.vector.app.core.utils.openExternalLinkWithConfirmation
-import im.vector.app.core.utils.openLocation
 import im.vector.app.core.utils.registerForPermissionsResult
+import im.vector.app.core.utils.revokeReadUriPermission
 import im.vector.app.core.utils.safeStartActivity
-import im.vector.app.core.utils.saveMedia
-import im.vector.app.core.utils.shareMedia
 import im.vector.app.core.utils.shareText
 import im.vector.app.core.utils.startInstallFromSourceIntent
 import im.vector.app.core.utils.toast
@@ -153,6 +149,7 @@ import im.vector.app.features.home.room.detail.timeline.action.ActionPermissions
 import im.vector.app.features.home.room.detail.timeline.action.EventSharedAction
 import im.vector.app.features.home.room.detail.timeline.action.MessageActionEligibility
 import im.vector.app.features.home.room.detail.timeline.action.MessageActionsBottomSheet
+import im.vector.app.features.home.room.detail.timeline.action.MessageMediaActions
 import im.vector.app.features.home.room.detail.timeline.action.MessageSharedActionViewModel
 import im.vector.app.features.home.room.detail.timeline.action.canBeEditedBy
 import im.vector.app.features.home.room.detail.timeline.action.jumpToRelationAction
@@ -200,7 +197,6 @@ import im.vector.app.features.media.hasPoster
 import im.vector.app.features.media.isMediaHiddenInRoom
 import im.vector.app.features.media.shouldHideAvatars
 import im.vector.app.features.notifications.NotificationDrawerManager
-import im.vector.app.features.notifications.NotificationUtils
 import im.vector.app.features.permalink.NavigationInterceptor
 import im.vector.app.features.permalink.PermalinkFactory
 import im.vector.app.features.permalink.PermalinkHandler
@@ -212,7 +208,6 @@ import im.vector.app.features.redaction.preservation.RedactedContentRepository
 import im.vector.app.features.redaction.preservation.RedactedContentRestorer
 import im.vector.app.features.redaction.preservation.RedactedContentRevealManager
 import im.vector.app.features.redaction.preservation.RedactionPreservationSettings
-import im.vector.app.features.redaction.preservation.RevealFailure
 import im.vector.app.features.roomprofile.RoomProfileActivity
 import im.vector.app.features.session.coroutineScope
 import im.vector.app.features.settings.MediaPreviewMode
@@ -274,16 +269,12 @@ import org.matrix.android.sdk.api.session.room.model.Membership
 import org.matrix.android.sdk.api.session.room.model.RoomSummary
 import org.matrix.android.sdk.api.session.room.model.message.MessageAudioContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageBeaconInfoContent
-import org.matrix.android.sdk.api.session.room.model.message.MessageEmoteContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageImageInfoContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageLocationContent
-import org.matrix.android.sdk.api.session.room.model.message.MessageNoticeContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageStickerContent
-import org.matrix.android.sdk.api.session.room.model.message.MessageTextContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageVerificationRequestContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageVideoContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageWithAttachmentContent
-import org.matrix.android.sdk.api.session.room.model.message.getFileName
 import org.matrix.android.sdk.api.session.room.model.tombstone.RoomTombstoneContent
 import org.matrix.android.sdk.api.session.room.send.SendState
 import org.matrix.android.sdk.api.session.room.timeline.Timeline
@@ -334,7 +325,7 @@ class TimelineFragment :
     @Inject lateinit var colorProvider: ColorProvider
     @Inject lateinit var dimensionConverter: DimensionConverter
     @Inject lateinit var userPreferencesProvider: UserPreferencesProvider
-    @Inject lateinit var notificationUtils: NotificationUtils
+    @Inject lateinit var messageMediaActions: MessageMediaActions
     @Inject lateinit var matrixItemColorProvider: MatrixItemColorProvider
     @Inject lateinit var codeBlockHighlighter: im.vector.app.features.html.highlight.CodeBlockHighlighter
     @Inject lateinit var imageContentRenderer: ImageContentRenderer
@@ -727,7 +718,7 @@ class TimelineFragment :
                     navigator.openBigImageViewer(requireActivity(), item)
                 }
                 RoomDetailViewEvents.RoomReplacementStarted -> handleRoomReplacement()
-                is RoomDetailViewEvents.RevokeFilePermission -> revokeFilePermission(it)
+                is RoomDetailViewEvents.RevokeFilePermission -> requireContext().revokeReadUriPermission(it.uri)
             }
         }
         RoomOpenTrace.stage("fragment.onViewCreated")
@@ -3197,103 +3188,23 @@ class TimelineFragment :
         ) { reason -> redact(reason) }
     }
 
-    private fun onForwardActionClicked(action: EventSharedAction.Forward) {
-        val payloadId = ForwardPayloadHolder.put(action.content)
-        startActivity(IncomingShareActivity.forwardIntent(requireContext(), action.eventType, payloadId))
-    }
-
-    private fun onShareActionClicked(action: EventSharedAction.Share) {
-        when (action.messageContent) {
-            is MessageTextContent, is MessageEmoteContent, is MessageNoticeContent -> shareText(requireContext(), action.messageContent.body)
-            is MessageLocationContent -> {
-                action.messageContent.toLocationData()?.let {
-                    openLocation(requireActivity(), it.latitude, it.longitude)
-                }
-            }
-            is MessageWithAttachmentContent -> {
-                lifecycleScope.launch {
-                    val result = runCatching { session.fileService().downloadFile(messageContent = action.messageContent) }
-                    if (!isAdded) return@launch
-                    result.fold(
-                            { shareMedia(requireContext(), it, getMimeTypeFromUri(requireContext(), it.toUri())) },
-                            { showErrorInSnackbar(it) }
-                    )
-                }
-            }
-        }
-    }
-
     private val saveActionActivityResultLauncher = registerForPermissionsResult { allGranted, deniedPermanently ->
+        val pending = sharedActionViewModel.pendingAction
+        sharedActionViewModel.pendingAction = null
         if (allGranted) {
-            sharedActionViewModel.pendingAction?.let {
-                handleActions(it)
-                sharedActionViewModel.pendingAction = null
-            }
-        } else {
-            if (deniedPermanently) {
-                activity?.onPermissionDeniedDialog(CommonStrings.denied_permission_generic)
-            }
-            cleanUpAfterPermissionNotGranted()
+            pending?.let(::handleActions)
+        } else if (deniedPermanently) {
+            activity?.onPermissionDeniedDialog(CommonStrings.denied_permission_generic)
         }
     }
 
-    private fun cleanUpAfterPermissionNotGranted() {
-        // Reset all pending data
-        timelineViewModel.pendingAction = null
-    }
-
-    private fun onSaveActionClicked(action: EventSharedAction.Save) {
+    private fun saveAttachments(action: EventSharedAction, items: List<MessageWithAttachmentContent>) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
                 !checkPermissions(PERMISSIONS_FOR_WRITING_FILES, requireActivity(), saveActionActivityResultLauncher)) {
             sharedActionViewModel.pendingAction = action
             return
         }
-        session.coroutineScope.launch {
-            val result = runCatching { session.fileService().downloadFile(messageContent = action.messageContent) }
-            if (!isAdded) return@launch
-            result.mapCatching {
-                saveMedia(
-                        context = requireContext(),
-                        file = it,
-                        title = action.messageContent.getFileName(),
-                        mediaMimeType = action.messageContent.mimeType ?: getMimeTypeFromUri(requireContext(), it.toUri()),
-                        notificationUtils = notificationUtils,
-                        currentTimeMillis = clock.epochMillis()
-                )
-            }
-                    .onFailure {
-                        if (!isAdded) return@onFailure
-                        showErrorInSnackbar(it)
-                    }
-        }
-    }
-
-    private fun onSaveAllActionClicked(action: EventSharedAction.SaveAll) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
-                !checkPermissions(PERMISSIONS_FOR_WRITING_FILES, requireActivity(), saveActionActivityResultLauncher)) {
-            sharedActionViewModel.pendingAction = action
-            return
-        }
-        session.coroutineScope.launch {
-            action.items.forEach { item ->
-                val result = runCatching { session.fileService().downloadFile(messageContent = item) }
-                if (!isAdded) return@launch
-                result.mapCatching {
-                    saveMedia(
-                            context = requireContext(),
-                            file = it,
-                            title = item.getFileName(),
-                            mediaMimeType = item.mimeType ?: getMimeTypeFromUri(requireContext(), it.toUri()),
-                            notificationUtils = notificationUtils,
-                            currentTimeMillis = clock.epochMillis()
-                    )
-                }
-                        .onFailure {
-                            if (!isAdded) return@onFailure
-                            showErrorInSnackbar(it)
-                        }
-            }
-        }
+        messageMediaActions.save(this, items, ::showErrorInSnackbar)
     }
 
     // An action chosen on another screen (a search result) that needed this one to carry it out. The
@@ -3387,7 +3298,6 @@ class TimelineFragment :
             }
             is EventSharedAction.RevealRedacted -> {
                 redactedContentRevealManager.setRevealedWithEdits(timelineArgs.roomId, action.eventId, true)
-                redactedContentRepository.requestContent(timelineArgs.roomId, action.eventId)
             }
             is EventSharedAction.HideRedacted -> {
                 redactedContentRevealManager.setRevealedWithEdits(timelineArgs.roomId, action.eventId, false)
@@ -3399,19 +3309,19 @@ class TimelineFragment :
                 messageTranslationStore.untranslate(action.eventId)
             }
             is EventSharedAction.Forward -> {
-                onForwardActionClicked(action)
+                messageMediaActions.forward(this, action)
             }
             is EventSharedAction.Select -> {
                 toggleSelection(action.eventId)
             }
             is EventSharedAction.Share -> {
-                onShareActionClicked(action)
+                messageMediaActions.share(this, action.messageContent, ::showErrorInSnackbar)
             }
             is EventSharedAction.Save -> {
-                onSaveActionClicked(action)
+                saveAttachments(action, listOf(action.messageContent))
             }
             is EventSharedAction.SaveAll -> {
-                onSaveAllActionClicked(action)
+                saveAttachments(action, action.items)
             }
             is EventSharedAction.ViewEditHistory -> {
                 onEditedDecorationClicked(action.messageInformationData)
@@ -3604,17 +3514,7 @@ class TimelineFragment :
                 // otherwise queue a snackbar per event.
                 .debounce(300)
                 .onEach { failure ->
-                    showSnackWithMessage(
-                            getString(
-                                    when (failure.reason) {
-                                        RevealFailure.CONTENT_DELETED -> CommonStrings.message_reveal_failed_deleted
-                                        RevealFailure.CONTENT_NOT_RECEIVED -> CommonStrings.message_reveal_failed_not_received
-                                        RevealFailure.FORBIDDEN -> CommonStrings.message_reveal_failed_forbidden
-                                        RevealFailure.UNSUPPORTED -> CommonStrings.message_reveal_failed_unsupported
-                                        RevealFailure.NETWORK -> CommonStrings.message_reveal_failed_network
-                                    }
-                            )
-                    )
+                    showSnackWithMessage(getString(failure.reason.messageRes))
                 }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
     }
@@ -3732,21 +3632,6 @@ class TimelineFragment :
     private fun onViewWidgetsClicked() {
         RoomWidgetsBottomSheet.newInstance()
                 .show(childFragmentManager, "ROOM_WIDGETS_BOTTOM_SHEET")
-    }
-
-    private fun revokeFilePermission(revokeFilePermission: RoomDetailViewEvents.RevokeFilePermission) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            requireContext().revokeUriPermission(
-                    requireContext().applicationContext.packageName,
-                    revokeFilePermission.uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        } else {
-            requireContext().revokeUriPermission(
-                    revokeFilePermission.uri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-            )
-        }
     }
 
     /**

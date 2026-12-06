@@ -90,13 +90,10 @@ internal class SqlTimelineEventDataSource @Inject constructor(
                     }
 
     // SQLDelight notifies per table, so every room's writes wake this: re-read on the collector's thread,
-    // not by queueing the query on the single write dispatcher.
+    // not by queueing the query on the single write dispatcher. Watching `event` too catches redactions
+    // and decryptions, which only rewrite the event row.
     fun getTimelineEventsFlow(roomId: String, eventIds: List<String>): Flow<List<TimelineEvent>> =
-            merge(
-                    database.timelineEventQueries.selectByRoomAndEventIds(roomId, eventIds).asFlow().map { },
-                    // Decryption writes the event table, which the query above doesn't watch.
-                    decryptionSignal.rooms.filter { it == roomId }.map { },
-            )
+            database.timelineEventQueries.selectRootsByRoomAndEventIds(roomId, eventIds).asFlow()
                     .conflate()
                     .map { stores.timelineEvent.getByRoomAndEventIds(roomId, eventIds).map { timelineEventMapper.map(it) } }
                     .distinctUntilChanged()

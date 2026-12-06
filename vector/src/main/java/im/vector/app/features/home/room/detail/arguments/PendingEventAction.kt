@@ -15,6 +15,8 @@ enum class PendingEventAction {
     REPLY,
     REPLY_IN_THREAD,
     EDIT,
+
+    // Search now runs the rest itself; they stay so older saved room arguments still unparcel.
     REACT,
     FORWARD,
     SHARE,

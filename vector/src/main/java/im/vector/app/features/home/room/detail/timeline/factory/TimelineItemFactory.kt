@@ -56,7 +56,8 @@ class TimelineItemFactory @Inject constructor(
                             highlightedEventId = params.highlightedEventId,
                             isFromThreadTimeline = params.isFromThreadTimeline(),
                             rootThreadEventId = params.rootThreadEventId,
-                            forcedVisibleEventIds = params.forcedVisibleEventIds
+                            forcedVisibleEventIds = params.forcedVisibleEventIds,
+                            showThreadReplies = params.showThreadReplies,
                     )) {
                 return buildEmptyItem(
                         event,

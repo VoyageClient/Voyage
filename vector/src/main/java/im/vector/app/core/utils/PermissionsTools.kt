@@ -9,7 +9,11 @@ package im.vector.app.core.utils
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.activity.result.ActivityResultLauncher
 import androidx.activity.result.contract.ActivityResultContracts
@@ -167,4 +171,12 @@ fun FragmentActivity.onPermissionDeniedDialog(@StringRes rationaleMessage: Int) 
             }
             .setNegativeButton(CommonStrings.action_cancel, null)
             .show()
+}
+
+fun Context.revokeReadUriPermission(uri: Uri) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        revokeUriPermission(applicationContext.packageName, uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    } else {
+        revokeUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+    }
 }

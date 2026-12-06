@@ -105,6 +105,7 @@ class RedactedContentRevealManager @Inject constructor(
      */
     fun setRevealedWithEdits(roomId: String, eventId: String, revealed: Boolean) {
         setRevealed(eventId, revealed)
+        if (revealed) repository.requestContent(roomId, eventId)
         val session = activeSessionHolder.get().getSafeActiveSession() ?: return
         scope.launch {
             val service = session.redactedContentService()

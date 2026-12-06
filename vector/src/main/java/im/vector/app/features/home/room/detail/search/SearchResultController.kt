@@ -25,11 +25,13 @@ import im.vector.app.features.home.room.detail.RoomDetailAction
 import im.vector.app.features.home.room.detail.timeline.TimelineEventController
 import im.vector.app.features.home.room.detail.timeline.factory.TimelineItemFactory
 import im.vector.app.features.home.room.detail.timeline.factory.TimelineItemFactoryParams
+import im.vector.app.features.home.room.detail.timeline.helper.ReactionsSummaryFactory
 import im.vector.app.features.home.room.detail.timeline.helper.StubTimelineEventCallback
 import im.vector.app.features.home.room.detail.timeline.helper.TimelineRetrieversFactory
 import im.vector.app.features.home.room.detail.timeline.item.DaySeparatorItem_
 import im.vector.app.features.home.room.detail.timeline.item.MessageInformationData
 import im.vector.app.features.home.room.detail.timeline.item.MessageTextItem_
+import im.vector.app.features.home.room.detail.timeline.item.ReactionsSummaryEvents
 import im.vector.app.features.media.AttachmentData
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.VideoContentRenderer
@@ -40,6 +42,7 @@ import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.CoroutineScope
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.events.model.Event
+import org.matrix.android.sdk.api.session.events.model.isRedacted
 import org.matrix.android.sdk.api.session.room.model.EditAggregatedSummary
 import org.matrix.android.sdk.api.session.room.model.EventAnnotationsSummary
 import org.matrix.android.sdk.api.session.room.model.RoomSummary
@@ -49,6 +52,7 @@ import org.matrix.android.sdk.api.session.room.model.message.MessageVideoContent
 import org.matrix.android.sdk.api.session.room.send.SendState
 import org.matrix.android.sdk.api.session.room.sender.SenderInfo
 import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
+import org.matrix.android.sdk.api.session.threads.ThreadDetails
 import java.util.Calendar
 import javax.inject.Inject
 
@@ -68,11 +72,10 @@ class SearchResultController @Inject constructor(
         private val timelineRetrieversFactory: TimelineRetrieversFactory,
         private val stubCallback: StubTimelineEventCallback,
         private val vectorPreferences: VectorPreferences,
+        private val reactionsSummaryFactory: ReactionsSummaryFactory,
 ) : TypedEpoxyController<SearchViewState>(), TimelineEventController.Callback by stubCallback {
 
     var listener: Listener? = null
-
-    private var idx = 0
 
     // Some cells hand the long press to a child view and let the press-release reach the item's own
     // click listener, which here would navigate away from the actions sheet just opened. The release
@@ -102,27 +105,41 @@ class SearchResultController @Inject constructor(
         fun onVoiceControlButtonClicked(stableId: String, eventId: String, messageAudioContent: MessageAudioContent)
         fun onAudioSeekBarMovedTo(eventId: String, duration: Int, percentage: Float)
         fun onAvatarClicked(userId: String)
-        fun onEventLongClicked(informationData: MessageInformationData): Boolean
+        fun onEventLongClicked(informationData: MessageInformationData, galleryItemIndex: Int? = null): Boolean
         fun onUrlLongClicked(url: String): Boolean
         fun onVoteToPoll(pollEventId: String, optionId: String)
         fun onPollOptionLongClicked(pollStartEventId: String, optionId: String, optionAnswer: String): Boolean
+        fun onAddReaction(eventId: String)
+        fun onToggleReaction(eventId: String, reaction: String, add: Boolean)
+        fun onViewReactions(informationData: MessageInformationData)
     }
 
     /** Must be called once before the first [setData]. */
     fun start(roomId: String, coroutineScope: CoroutineScope) {
         roomSummary = session.roomService().getRoomSummary(roomId)
         stubCallback.retrievers = timelineRetrieversFactory.create(roomId, coroutineScope)
+        reactionsSummaryFactory.onRequestBuild = ::refreshResults
+    }
+
+    fun refreshResults() {
+        currentData?.let(::setData)
+    }
+
+    fun stop() {
+        reactionsSummaryFactory.onRequestBuild = null
+        reactionsSummaryFactory.clearPendingToggles()
+        listener = null
     }
 
     override fun buildModels(data: SearchViewState?) {
         data ?: return
+        reactionsSummaryFactory.canAddReaction = data.canReact
 
         val host = this
 
-        if (data.hasMoreResult) {
+        if (data.nextBatch != null) {
             LoadingItem_()
-                    // Always use a different id, because we can be notified several times of visibility state changed
-                    .id("loadMore${host.idx++}")
+                    .id("loadMore-${data.nextBatch}")
                     .onVisibilityStateChanged { _, _, visibilityState ->
                         if (visibilityState == VisibilityState.VISIBLE) {
                             host.listener?.loadMore()
@@ -151,8 +168,15 @@ class SearchResultController @Inject constructor(
         eventsById.clear()
 
         data.searchResult.forEach { eventAndSender ->
-            val event = eventAndSender.event
-            val eventId = event.eventId ?: return@forEach
+            val hit = eventAndSender.event
+            val eventId = hit.eventId ?: return@forEach
+            val liveEvent = data.liveEvents[eventId]
+            val content = liveEvent?.takeIf { it.isRedacted() } ?: data.originals[eventId] ?: hit
+            val event = content.copyAll(
+                    roomId = data.roomId,
+                    sendState = liveEvent?.sendState?.takeUnless { it == SendState.UNKNOWN } ?: SendState.SYNCED,
+                    threadDetails = liveEvent?.threadDetails?.takeIf { it.isRootThread } ?: content.searchThreadDetails(),
+            )
             eventsById[eventId] = event
 
             val eventDate = Calendar.getInstance().apply {
@@ -166,15 +190,23 @@ class SearchResultController @Inject constructor(
             }
             lastDate = eventDate
 
-            val timelineEvent = (data.originals[eventId] ?: event).toTimelineEvent(
+            val timelineEvent = event.toTimelineEvent(
                     eventAndSender.sender?.displayName,
                     eventAndSender.sender?.avatarUrl,
                     data.annotations[eventId].withEdit(data.fetchedEdits[eventId]),
             )
+            // Every row is rebuilt here anyway; this only drains the factory's per-event rebuild request.
+            reactionsSummaryFactory.needsRebuild(timelineEvent)
             val params = TimelineItemFactoryParams(
                     event = timelineEvent,
                     partialState = TimelineEventController.PartialState(roomSummary = roomSummary),
                     callback = this,
+                    showThreadReplies = true,
+                    reactionsSummaryEvents = ReactionsSummaryEvents(
+                            onAddMoreClicked = { listener?.onAddReaction(eventId) },
+                            onShowMoreClicked = { reactionsSummaryFactory.onShowMoreClicked(eventId) },
+                            onShowLessClicked = { reactionsSummaryFactory.onShowLessClicked(eventId) },
+                    ),
                     preserveSenderInfo = !vectorPreferences.showLiveSenderInfo(),
             )
             val model = timelineItemFactory.create(params)
@@ -182,6 +214,20 @@ class SearchResultController @Inject constructor(
             model.id("search-$eventId")
             model.addTo(this)
         }
+    }
+
+    private fun Event.searchThreadDetails(): ThreadDetails? {
+        threadDetails?.takeIf { it.isRootThread }?.let { return it }
+        val summary = unsignedData?.relations?.latestThread ?: return threadDetails
+        val count = summary.count?.takeIf { it > 0 } ?: return threadDetails
+        val latest = summary.event?.copyAll(roomId = roomId)
+        return ThreadDetails(
+                isRootThread = true,
+                numberOfThreads = count,
+                threadSummaryLatestEvent = latest,
+                threadSummarySenderInfo = latest?.senderId?.let { SenderInfo(it, null, true, null) },
+                lastMessageTimestamp = latest?.originServerTs,
+        )
     }
 
     private fun EventAnnotationsSummary?.withEdit(edit: Event?): EventAnnotationsSummary? {
@@ -203,8 +249,6 @@ class SearchResultController @Inject constructor(
             senderAvatarUrl: String?,
             annotations: EventAnnotationsSummary?,
     ): TimelineEvent {
-        // Search hits come from the server, but arrive with UNKNOWN, which items render as still sending.
-        sendState = SendState.SYNCED
         return TimelineEvent(
                 root = this,
                 localId = eventId.hashCode().toLong(),
@@ -248,6 +292,12 @@ class SearchResultController @Inject constructor(
 
     override fun onEventLongClicked(informationData: MessageInformationData, messageContent: Any?, view: View): Boolean {
         val handled = listener?.onEventLongClicked(informationData) == true
+        swallowNextClick = handled
+        return handled
+    }
+
+    override fun onGalleryItemLongClicked(informationData: MessageInformationData, itemIndex: Int): Boolean {
+        val handled = listener?.onEventLongClicked(informationData, itemIndex) == true
         swallowNextClick = handled
         return handled
     }
@@ -324,6 +374,14 @@ class SearchResultController @Inject constructor(
         val event = eventsById[eventId] ?: return false
         listener?.onThreadSummaryClicked(event)
         return true
+    }
+
+    override fun onClickOnReactionPill(informationData: MessageInformationData, reaction: String, on: Boolean) {
+        listener?.onToggleReaction(informationData.eventId, reaction, on)
+    }
+
+    override fun onLongClickOnReactionPill(informationData: MessageInformationData, reaction: String) {
+        listener?.onViewReactions(informationData)
     }
 
     override fun onRepliedToEventClicked(sourceEventId: String?, targetEventId: String) {

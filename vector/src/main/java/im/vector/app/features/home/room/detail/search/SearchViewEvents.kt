@@ -7,8 +7,12 @@
 
 package im.vector.app.features.home.room.detail.search
 
+import android.net.Uri
 import im.vector.app.core.platform.VectorViewEvents
 
 sealed class SearchViewEvents : VectorViewEvents {
     data class Failure(val throwable: Throwable) : SearchViewEvents()
+    data class MessageActionFailed(val throwable: Throwable) : SearchViewEvents()
+    data class RevokeFilePermission(val uri: Uri) : SearchViewEvents()
+    object KeyRequested : SearchViewEvents()
 }

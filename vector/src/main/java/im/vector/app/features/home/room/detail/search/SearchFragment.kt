@@ -7,6 +7,8 @@
 
 package im.vector.app.features.home.room.detail.search
 
+import android.app.Activity
+import android.os.Build
 import android.os.Bundle
 import android.os.Parcelable
 import android.view.HapticFeedbackConstants
@@ -16,27 +18,36 @@ import android.view.ViewGroup
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
 import com.airbnb.mvrx.Fail
 import com.airbnb.mvrx.Loading
 import com.airbnb.mvrx.Success
 import com.airbnb.mvrx.args
 import com.airbnb.mvrx.fragmentViewModel
 import com.airbnb.mvrx.withState
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import dagger.hilt.android.AndroidEntryPoint
 import im.vector.app.R
+import im.vector.app.core.dialogs.ConfirmationDialogBuilder
 import im.vector.app.core.extensions.cleanup
 import im.vector.app.core.extensions.configureWith
 import im.vector.app.core.extensions.hideKeyboard
+import im.vector.app.core.extensions.registerStartForActivityResult
 import im.vector.app.core.extensions.trackItemsVisibilityChange
 import im.vector.app.core.platform.StateView
 import im.vector.app.core.platform.VectorBaseFragment
 import im.vector.app.core.platform.showOptimizedSnackbar
 import im.vector.app.core.resources.ColorProvider
 import im.vector.app.core.utils.JsonViewerActions
+import im.vector.app.core.utils.PERMISSIONS_FOR_WRITING_FILES
+import im.vector.app.core.utils.checkPermissions
 import im.vector.app.core.utils.copyToClipboard
 import im.vector.app.core.utils.createJSonViewerStyleProvider
 import im.vector.app.core.utils.isTappableLink
+import im.vector.app.core.utils.onPermissionDeniedDialog
 import im.vector.app.core.utils.openUrlInExternalBrowser
+import im.vector.app.core.utils.registerForPermissionsResult
+import im.vector.app.core.utils.revokeReadUriPermission
 import im.vector.app.core.utils.toast
 import im.vector.app.databinding.FragmentSearchBinding
 import im.vector.app.features.audio.AudioGalleryData
@@ -46,9 +57,11 @@ import im.vector.app.features.home.room.detail.arguments.PendingEventAction
 import im.vector.app.features.home.room.detail.composer.AudioMessageHelper
 import im.vector.app.features.home.room.detail.timeline.action.EventSharedAction
 import im.vector.app.features.home.room.detail.timeline.action.MessageActionsBottomSheet
+import im.vector.app.features.home.room.detail.timeline.action.MessageMediaActions
 import im.vector.app.features.home.room.detail.timeline.action.MessageSharedActionViewModel
 import im.vector.app.features.home.room.detail.timeline.edithistory.ViewEditHistoryBottomSheet
 import im.vector.app.features.home.room.detail.timeline.helper.PollVotersFactory
+import im.vector.app.features.home.room.detail.timeline.helper.ReactionsSummaryFactory
 import im.vector.app.features.home.room.detail.timeline.item.MessageInformationData
 import im.vector.app.features.home.room.detail.timeline.reactions.ViewReactionsBottomSheet
 import im.vector.app.features.home.room.threads.arguments.ThreadTimelineArgs
@@ -57,9 +70,13 @@ import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.VideoContentRenderer
 import im.vector.app.features.media.hasPoster
 import im.vector.app.features.permalink.openPermalinkInApp
+import im.vector.app.features.reactions.EmojiReactionPickerActivity
 import im.vector.app.features.redaction.preservation.RedactedContentRepository
 import im.vector.app.features.redaction.preservation.RedactedContentRevealManager
+import im.vector.app.features.settings.VectorPreferences
 import im.vector.lib.strings.CommonStrings
+import kotlinx.coroutines.flow.debounce
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
@@ -75,6 +92,7 @@ import org.matrix.android.sdk.api.session.room.getTimelineEvent
 import org.matrix.android.sdk.api.session.room.model.message.MessageAudioContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageImageInfoContent
 import org.matrix.android.sdk.api.session.room.model.message.MessageVideoContent
+import org.matrix.android.sdk.api.session.room.model.message.MessageWithAttachmentContent
 import javax.inject.Inject
 
 @Parcelize
@@ -102,12 +120,47 @@ class SearchFragment :
     @Inject lateinit var messageTranslationStore: im.vector.app.features.translation.MessageTranslationStore
     @Inject lateinit var redactedContentRepository: RedactedContentRepository
     @Inject lateinit var redactedContentRevealManager: RedactedContentRevealManager
+    @Inject lateinit var messageMediaActions: MessageMediaActions
+    @Inject lateinit var reactionsSummaryFactory: ReactionsSummaryFactory
+    @Inject lateinit var vectorPreferences: VectorPreferences
     private val fragmentArgs: SearchArgs by args()
     private val searchViewModel: SearchViewModel by fragmentViewModel()
     private lateinit var sharedActionViewModel: MessageSharedActionViewModel
 
-    // The message the action sheet was opened on, for the actions that don't carry an event id.
     private var actionsTargetEventId: String? = null
+
+    private val emojiPicker = registerStartForActivityResult { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val eventId = EmojiReactionPickerActivity.getOutputEventId(result.data)
+            val reaction = EmojiReactionPickerActivity.getOutputReaction(result.data)
+            if (eventId != null && reaction != null) onToggleReaction(eventId, reaction, true)
+        }
+    }
+
+    private val savePermission = registerForPermissionsResult { granted, deniedPermanently ->
+        val pending = sharedActionViewModel.pendingAction
+        sharedActionViewModel.pendingAction = null
+        if (granted) {
+            pending?.let(::handleSharedAction)
+        } else if (deniedPermanently) {
+            activity?.onPermissionDeniedDialog(CommonStrings.denied_permission_generic)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        searchViewModel.observeViewEvents { event ->
+            when (event) {
+                is SearchViewEvents.Failure -> Unit
+                is SearchViewEvents.MessageActionFailed -> {
+                    reactionsSummaryFactory.clearPendingToggles()
+                    showErrorInSnackbar(event.throwable)
+                }
+                is SearchViewEvents.RevokeFilePermission -> requireContext().revokeReadUriPermission(event.uri)
+                SearchViewEvents.KeyRequested -> view?.showOptimizedSnackbar(getString(CommonStrings.e2e_re_request_encryption_key_dialog_content))
+            }
+        }
+    }
 
     override fun onJsonValueDoubleTapped(kind: JSonViewerValueKind, value: String) {
         jsonViewerActions.open(this, fragmentArgs.roomId, kind, value)
@@ -135,6 +188,14 @@ class SearchFragment :
                     }
                 }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
+        redactedContentRepository.failures
+                .filter { failure ->
+                    failure.roomId == fragmentArgs.roomId &&
+                            withState(searchViewModel) { state -> state.searchResult.any { it.event.eventId == failure.eventId } }
+                }
+                .debounce(300)
+                .onEach { view.showOptimizedSnackbar(getString(it.reason.messageRes)) }
+                .launchIn(viewLifecycleOwner.lifecycleScope)
         messageTranslationStore.errors
                 .onEach { requireActivity().toast(it) }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
@@ -148,6 +209,11 @@ class SearchFragment :
         views.searchResultRecycler.configureWith(controller)
         (views.searchResultRecycler.layoutManager as? LinearLayoutManager)?.stackFromEnd = true
         controller.listener = this
+        views.searchResultRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_DRAGGING) (activity as? SearchActivity)?.onResultsDragged()
+            }
+        })
         // When the keyboard closes the viewport grows, but the stacked-from-end layout keeps its
         // anchor and leaves a keyboard-sized blank band at the top; re-anchor to the bottom.
         views.searchResultRecycler.addOnLayoutChangeListener { v, _, top, _, bottom, _, oldTop, _, oldBottom ->
@@ -163,7 +229,7 @@ class SearchFragment :
 
     override fun onDestroyView() {
         views.searchResultRecycler.cleanup()
-        controller.listener = null
+        controller.stop()
         super.onDestroyView()
     }
 
@@ -309,11 +375,30 @@ class SearchFragment :
         return true
     }
 
-    override fun onEventLongClicked(informationData: MessageInformationData): Boolean {
+    override fun onAddReaction(eventId: String) {
+        if (searchViewModel.canReact()) emojiPicker.launch(EmojiReactionPickerActivity.intent(requireContext(), eventId, fragmentArgs.roomId))
+    }
+
+    override fun onToggleReaction(eventId: String, reaction: String, add: Boolean) {
+        if (!searchViewModel.canReact()) {
+            reactionsSummaryFactory.clearPendingToggles()
+            controller.refreshResults()
+            return
+        }
+        reactionsSummaryFactory.onReactionToggled(eventId, reaction, add)
+        searchViewModel.handleMessageAction(EventSharedAction.QuickReact(eventId, reaction, add))
+    }
+
+    override fun onViewReactions(informationData: MessageInformationData) {
+        ViewReactionsBottomSheet.newInstance(fragmentArgs.roomId, informationData)
+                .show(requireActivity().supportFragmentManager, "DISPLAY_REACTIONS")
+    }
+
+    override fun onEventLongClicked(informationData: MessageInformationData, galleryItemIndex: Int?): Boolean {
         view?.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
         actionsTargetEventId = informationData.eventId
         MessageActionsBottomSheet
-                .newInstance(fragmentArgs.roomId, informationData, false)
+                .newInstance(fragmentArgs.roomId, informationData, false, galleryItemIndex)
                 .show(requireActivity().supportFragmentManager, "MESSAGE_CONTEXTUAL_ACTIONS")
         return true
     }
@@ -330,10 +415,10 @@ class SearchFragment :
             is EventSharedAction.ViewDecryptedSource -> showJsonDialog(action.content)
             is EventSharedAction.Translate -> messageTranslationStore.translate(action.eventId, action.source, action.text, action.formattedBody)
             is EventSharedAction.Untranslate -> messageTranslationStore.untranslate(action.eventId)
+            is EventSharedAction.RevealRedacted -> redactedContentRevealManager.setRevealedWithEdits(fragmentArgs.roomId, action.eventId, true)
+            is EventSharedAction.HideRedacted -> redactedContentRevealManager.setRevealedWithEdits(fragmentArgs.roomId, action.eventId, false)
             is EventSharedAction.OpenUserProfile -> onAvatarClicked(action.userId)
-            is EventSharedAction.ViewReactions ->
-                ViewReactionsBottomSheet.newInstance(fragmentArgs.roomId, action.messageInformationData)
-                        .show(requireActivity().supportFragmentManager, "DISPLAY_REACTIONS")
+            is EventSharedAction.ViewReactions -> onViewReactions(action.messageInformationData)
             is EventSharedAction.ViewEditHistory ->
                 ViewEditHistoryBottomSheet.newInstance(fragmentArgs.roomId, action.messageInformationData)
                         .show(requireActivity().supportFragmentManager, "DISPLAY_EDITS")
@@ -358,60 +443,75 @@ class SearchFragment :
             is EventSharedAction.OnUrlLongClicked -> copyUrl(action.url)
             EventSharedAction.UseKeyBackup -> startActivity(KeysBackupRestoreActivity.intent(requireContext()))
             EventSharedAction.ViewInRoom -> actionsTargetEventId?.let { openRoom(fragmentArgs.roomId, it) }
-            EventSharedAction.Separator -> Unit
-            else -> {
-                // The rest needs the room screen (composer, pickers, send queue): open it on this
-                // message and let it run the action there instead of dropping it.
-                val pending = action.toPendingEventAction()
-                val eventId = action.targetEventId() ?: actionsTargetEventId
-                navigator.openRoom(
-                        context = requireContext(),
-                        roomId = fragmentArgs.roomId,
-                        eventId = eventId,
-                        pendingEventAction = pending,
-                )
-            }
+            is EventSharedAction.Reply -> openComposer(action.eventId, PendingEventAction.REPLY)
+            is EventSharedAction.ReplyInThread -> openComposer(action.eventId, PendingEventAction.REPLY_IN_THREAD)
+            is EventSharedAction.Edit -> openComposer(action.eventId, PendingEventAction.EDIT)
+            is EventSharedAction.Forward -> messageMediaActions.forward(this, action)
+            is EventSharedAction.Share -> messageMediaActions.share(this, action.messageContent, ::showErrorInSnackbar)
+            is EventSharedAction.Save -> saveAttachments(action, listOf(action.messageContent))
+            is EventSharedAction.SaveAll -> saveAttachments(action, action.items)
+            is EventSharedAction.AddReaction -> onAddReaction(action.eventId)
+            is EventSharedAction.QuickReact -> onToggleReaction(action.eventId, action.clickedOn, action.add)
+            is EventSharedAction.Redact -> redactMessage(action)
+            is EventSharedAction.EndPoll -> confirmAction(
+                    action,
+                    CommonStrings.end_poll_confirmation_title,
+                    CommonStrings.end_poll_confirmation_description,
+                    CommonStrings.end_poll_confirmation_approve_button,
+                    im.vector.lib.ui.styles.R.style.ThemeOverlay_Vector_MaterialAlertDialog,
+            )
+            is EventSharedAction.IgnoreUser -> if (action.senderId != null) confirmAction(
+                    action,
+                    CommonStrings.room_participants_action_ignore_title,
+                    CommonStrings.room_participants_action_ignore_prompt_msg,
+                    CommonStrings.room_participants_action_ignore,
+                    im.vector.lib.ui.styles.R.style.ThemeOverlay_Vector_MaterialAlertDialog_Destructive,
+            )
+            is EventSharedAction.Resend,
+            is EventSharedAction.Pin,
+            is EventSharedAction.Unpin,
+            is EventSharedAction.ReRequestKey,
+            is EventSharedAction.SkipCompression -> searchViewModel.handleMessageAction(action)
+            is EventSharedAction.Select, EventSharedAction.Separator -> Unit
         }
     }
 
-    private fun EventSharedAction.toPendingEventAction() = when (this) {
-        is EventSharedAction.Reply -> PendingEventAction.REPLY
-        is EventSharedAction.ReplyInThread -> PendingEventAction.REPLY_IN_THREAD
-        is EventSharedAction.Edit -> PendingEventAction.EDIT
-        is EventSharedAction.AddReaction, is EventSharedAction.QuickReact -> PendingEventAction.REACT
-        is EventSharedAction.Forward -> PendingEventAction.FORWARD
-        is EventSharedAction.Share -> PendingEventAction.SHARE
-        is EventSharedAction.Save, is EventSharedAction.SaveAll -> PendingEventAction.SAVE
-        is EventSharedAction.Redact -> PendingEventAction.REDACT
-        is EventSharedAction.Resend -> PendingEventAction.RESEND
-        is EventSharedAction.Pin -> PendingEventAction.PIN
-        is EventSharedAction.Unpin -> PendingEventAction.UNPIN
-        is EventSharedAction.EndPoll -> PendingEventAction.END_POLL
-        is EventSharedAction.ReRequestKey -> PendingEventAction.RE_REQUEST_KEY
-        is EventSharedAction.IgnoreUser -> PendingEventAction.IGNORE_USER
-        is EventSharedAction.RevealRedacted -> PendingEventAction.REVEAL_REDACTED
-        is EventSharedAction.HideRedacted -> PendingEventAction.HIDE_REDACTED
-        else -> null
+    private fun openComposer(eventId: String, action: PendingEventAction) {
+        navigator.openRoom(requireContext(), fragmentArgs.roomId, eventId, pendingEventAction = action)
     }
 
-    private fun EventSharedAction.targetEventId() = when (this) {
-        is EventSharedAction.Reply -> eventId
-        is EventSharedAction.ReplyInThread -> eventId
-        is EventSharedAction.Edit -> eventId
-        is EventSharedAction.AddReaction -> eventId
-        is EventSharedAction.QuickReact -> eventId
-        is EventSharedAction.Forward -> eventId
-        is EventSharedAction.Share -> eventId
-        is EventSharedAction.Save -> eventId
-        is EventSharedAction.SaveAll -> eventId
-        is EventSharedAction.Redact -> eventId
-        is EventSharedAction.EndPoll -> eventId
-        is EventSharedAction.Pin -> eventId
-        is EventSharedAction.Unpin -> eventId
-        is EventSharedAction.ReRequestKey -> eventId
-        is EventSharedAction.RevealRedacted -> eventId
-        is EventSharedAction.HideRedacted -> eventId
-        else -> null
+    private fun saveAttachments(action: EventSharedAction, items: List<MessageWithAttachmentContent>) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+                !checkPermissions(PERMISSIONS_FOR_WRITING_FILES, requireActivity(), savePermission)) {
+            sharedActionViewModel.pendingAction = action
+            return
+        }
+        messageMediaActions.save(this, items, ::showErrorInSnackbar)
+    }
+
+    private fun redactMessage(action: EventSharedAction.Redact) {
+        val failed = session.getRoom(fragmentArgs.roomId)?.getTimelineEvent(action.eventId)?.root?.sendState?.hasFailed() == true
+        if (failed || vectorPreferences.skipRedactionConfirmation()) {
+            searchViewModel.redactMessage(action.eventId, reason = null)
+        } else {
+            ConfirmationDialogBuilder.show(
+                    activity = requireActivity(),
+                    askForReason = action.askForReason,
+                    confirmationRes = action.dialogDescriptionRes,
+                    positiveRes = CommonStrings.action_redact,
+                    reasonHintRes = CommonStrings.redact_event_dialog_reason_hint,
+                    titleRes = action.dialogTitleRes,
+            ) { reason -> searchViewModel.redactMessage(action.eventId, reason) }
+        }
+    }
+
+    private fun confirmAction(action: EventSharedAction, title: Int, description: Int, positive: Int, theme: Int) {
+        MaterialAlertDialogBuilder(requireContext(), theme)
+                .setTitle(title)
+                .setMessage(description)
+                .setNegativeButton(CommonStrings.action_cancel, null)
+                .setPositiveButton(positive) { _, _ -> searchViewModel.handleMessageAction(action) }
+                .show()
     }
 
     override fun onUrlLongClicked(url: String): Boolean {

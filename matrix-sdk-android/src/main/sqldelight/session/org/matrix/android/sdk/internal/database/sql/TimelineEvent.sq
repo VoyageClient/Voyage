@@ -177,6 +177,11 @@ SELECT * FROM timeline_event WHERE room_id = ? AND event_id = ? LIMIT 1;
 selectByRoomAndEventIds:
 SELECT * FROM timeline_event WHERE room_id = ? AND event_id IN ?;
 
+selectRootsByRoomAndEventIds:
+SELECT event.id FROM timeline_event
+INNER JOIN event ON event.id = timeline_event.root_event_db_id
+WHERE timeline_event.room_id = ? AND timeline_event.event_id IN ?;
+
 -- Unsent messages, oldest first. Ordered by insertion: they have no timestamp from the server yet.
 selectSendingByRoom:
 SELECT * FROM timeline_event WHERE room_id = ? AND chunk_id IS NULL ORDER BY id;

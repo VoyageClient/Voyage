@@ -10,7 +10,6 @@ package im.vector.app.features.home.room.detail
 import android.content.SharedPreferences
 import android.net.Uri
 import androidx.annotation.IdRes
-import androidx.core.net.toUri
 import com.airbnb.mvrx.Async
 import com.airbnb.mvrx.Fail
 import com.airbnb.mvrx.Loading
@@ -41,10 +40,10 @@ import im.vector.app.features.createdirect.DirectRoomHelper
 import im.vector.app.features.crypto.keysrequest.OutboundSessionKeySharingStrategy
 import im.vector.app.features.crypto.verification.SupportedVerificationMethodsProvider
 import im.vector.app.features.home.room.detail.error.RoomNotFound
-import im.vector.app.features.home.room.detail.location.RedactLiveLocationShareEventUseCase
 import im.vector.app.features.home.room.detail.pinned.GetPinnedEventsUseCase
 import im.vector.app.features.home.room.detail.poll.VoteToPollUseCase
 import im.vector.app.features.home.room.detail.sticker.StickerPickerActionHandler
+import im.vector.app.features.home.room.detail.timeline.action.RoomMessageActions
 import im.vector.app.features.home.room.detail.timeline.factory.TimelineFactory
 import im.vector.app.features.home.room.detail.timeline.format.DecryptionFailureFormatter
 import im.vector.app.features.home.room.detail.timeline.helper.AudioMessagePlaybackTracker
@@ -63,8 +62,6 @@ import im.vector.app.features.pgp.PgpRoomEncryptor
 import im.vector.app.features.raw.wellknown.CryptoConfig
 import im.vector.app.features.raw.wellknown.getOutboundSessionKeySharingStrategyOrDefault
 import im.vector.app.features.raw.wellknown.withElementWellKnown
-import im.vector.app.features.reactions.data.RecentEmojiDataSource
-import im.vector.app.features.redaction.preservation.RedactedContentRepository
 import im.vector.app.features.redaction.preservation.RedactedContentRestorer
 import im.vector.app.features.roomdirectory.roompreview.RoomPreviewData
 import im.vector.app.features.session.coroutineScope
@@ -97,7 +94,6 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.matrix.android.sdk.api.MatrixPatterns
-import org.matrix.android.sdk.api.MatrixUrls.isMxcUrl
 import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.debug.DiagnosticContext
 import org.matrix.android.sdk.api.debug.NetworkDiagnostics
@@ -116,8 +112,6 @@ import org.matrix.android.sdk.api.session.events.model.getRootThreadEventId
 import org.matrix.android.sdk.api.session.events.model.isAttachmentMessage
 import org.matrix.android.sdk.api.session.events.model.isGalleryMessage
 import org.matrix.android.sdk.api.session.events.model.isSticker
-import org.matrix.android.sdk.api.session.events.model.isTextLikeMessage
-import org.matrix.android.sdk.api.session.events.model.toContent
 import org.matrix.android.sdk.api.session.events.model.toModel
 import org.matrix.android.sdk.api.session.file.FileService
 import org.matrix.android.sdk.api.session.getRoom
@@ -134,17 +128,13 @@ import org.matrix.android.sdk.api.session.room.model.Membership
 import org.matrix.android.sdk.api.session.room.model.RoomJoinRules
 import org.matrix.android.sdk.api.session.room.model.RoomMemberContent
 import org.matrix.android.sdk.api.session.room.model.RoomMemberSummary
-import org.matrix.android.sdk.api.session.room.model.RoomPinnedEventsContent
 import org.matrix.android.sdk.api.session.room.model.RoomSummary
 import org.matrix.android.sdk.api.session.room.model.localecho.RoomLocalEcho
-import org.matrix.android.sdk.api.session.room.model.message.MessageContent
-import org.matrix.android.sdk.api.session.room.model.message.MessageWithAttachmentContent
 import org.matrix.android.sdk.api.session.room.model.message.getFileUrl
 import org.matrix.android.sdk.api.session.room.model.tombstone.RoomTombstoneContent
 import org.matrix.android.sdk.api.session.room.read.ReadService
 import org.matrix.android.sdk.api.session.room.timeline.Timeline
 import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
-import org.matrix.android.sdk.api.session.room.timeline.isLiveLocation
 import org.matrix.android.sdk.api.session.sync.SyncRequestState
 import org.matrix.android.sdk.api.session.threads.ThreadNotificationBadgeState
 import org.matrix.android.sdk.api.session.threads.ThreadNotificationState
@@ -175,18 +165,16 @@ class TimelineViewModel @AssistedInject constructor(
         private val notificationDrawerManager: NotificationDrawerManager,
         private val locationSharingServiceConnection: LocationSharingServiceConnection,
         private val stopLiveLocationShareUseCase: StopLiveLocationShareUseCase,
-        private val redactLiveLocationShareEventUseCase: RedactLiveLocationShareEventUseCase,
         private val cryptoConfig: CryptoConfig,
         timelineFactory: TimelineFactory,
         private val spaceStateHandler: SpaceStateHandler,
         private val voteToPollUseCase: VoteToPollUseCase,
         private val getPinnedEventsUseCase: GetPinnedEventsUseCase,
         private val bulkActionQueue: BulkActionQueue,
-        private val recentEmojiDataSource: RecentEmojiDataSource,
+        private val roomMessageActions: RoomMessageActions,
         timelineRetrieversFactory: TimelineRetrieversFactory,
         private val pgpRoomEncryptor: PgpRoomEncryptor,
         private val vectorOverrides: VectorOverrides,
-        private val redactedContentRepository: RedactedContentRepository,
         private val redactedContentRestorer: RedactedContentRestorer,
         private val sendMediaMaterializer: SendMediaMaterializer,
         private val lightweightSettingsStorage: LightweightSettingsStorage,
@@ -1069,109 +1057,18 @@ private fun handleSelectStickerAttachment() {
 
     // PRIVATE METHODS *****************************************************************************
 
-    fun canSendReaction(): Boolean = room?.let {
-        it.roomSummary()?.membership == Membership.JOIN &&
-                it.stateService().getRoomPowerLevels().isUserAllowedToSend(session.myUserId, false, EventType.REACTION)
-    } ?: false
+    fun canSendReaction(): Boolean = room?.let(roomMessageActions::canReact) == true
 
     private fun handleSendReaction(action: RoomDetailAction.SendReaction) {
-        if (room == null || !canSendReaction()) return
-        room.relationService().sendReaction(action.targetEventId, action.reaction)
-        recentEmojiDataSource.recordEmojiUse(listOf(action.reaction))
+        room?.let { roomMessageActions.addReaction(it, action.targetEventId, action.reaction) }
     }
 
     private fun handleRedactEvent(action: RoomDetailAction.RedactAction) {
         im.vector.app.core.utils.PerfTrace.time("redact.dispatch") {
             val event = room?.getTimelineEvent(action.targetEventId) ?: return@time
-            when {
-                event.isLiveLocation() -> {
-                    viewModelScope.launch {
-                        redactLiveLocationShareEventUseCase.execute(event.root, room, action.reason)
-                    }
-                }
-                else -> {
-                    if (event.root.sendState.isSending()) {
-                        // Redacting an in-flight send cancels it (SDK side); release the attachment's
-                        // content-uri grant like the old explicit Cancel did.
-                        revokeUnsentAttachmentPermission(event)
-                    }
-                    discardPreservedContentIfNeverUploaded(event)
-                    room.sendService().redactEvent(event.root, action.reason)
-                    redactAssociatedEdits(room, event, action.reason)
-                    redactAssociatedReactions(room, event, action.reason)
-                }
+            roomMessageActions.redact(room, event.root, event.annotations, action.reason, viewModelScope) {
+                _viewEvents.post(RoomDetailViewEvents.RevokeFilePermission(it))
             }
-        }
-    }
-
-    private fun revokeUnsentAttachmentPermission(event: TimelineEvent) {
-        val messageContent = event.root.getClearContent()?.toModel<MessageContent>() as? MessageWithAttachmentContent
-        messageContent?.getFileUrl()?.takeIf { !it.isMxcUrl() }?.let {
-            _viewEvents.post(RoomDetailViewEvents.RevokeFilePermission(it.toUri()))
-        }
-    }
-
-    // Redacting an attachment whose bytes never reached the server (upload cancelled with the send)
-    // must also void the message logger's preserved copy — it describes media no one can ever fetch,
-    // and revealing it would render a phantom "uploaded" attachment. An empty tombstone replaces it,
-    // so Reveal still works and honestly shows a content-less event.
-    private fun discardPreservedContentIfNeverUploaded(event: TimelineEvent) {
-        val messageContent = event.root.getClearContent()?.toModel<MessageContent>() as? MessageWithAttachmentContent ?: return
-        val url = messageContent.getFileUrl() ?: return
-        val neverUploaded = !url.isMxcUrl() || session.fileService().isUploadPending(url)
-        if (neverUploaded) {
-            redactedContentRepository.markNeverUploaded(
-                    roomId = event.roomId,
-                    eventId = event.eventId,
-                    clearType = event.root.getClearType(),
-                    senderId = event.root.senderId,
-                    originServerTs = event.root.originServerTs,
-            )
-        }
-    }
-
-    // Edits are separate m.replace events; redacting the original leaves them intact on the server (and
-    // their content re-surfaces on re-aggregation). Redact the editions we've already aggregated locally
-    // first (cheap, no round-trip), then fetch the full edit history from the server to catch any this
-    // device never synced. Only edits we haven't already redacted are sent again.
-    private fun redactAssociatedEdits(room: Room, event: TimelineEvent, reason: String?) {
-        val redacted = HashSet<String>()
-        event.annotations?.editSummary?.sourceEvents?.forEach { editEventId ->
-            room.getTimelineEvent(editEventId)?.let {
-                room.sendService().redactEvent(it.root, reason)
-                redacted.add(editEventId)
-            }
-        }
-        viewModelScope.launch {
-            val history = tryOrNull { room.relationService().fetchEditHistory(event.eventId) }.orEmpty()
-            history.forEach { editEvent ->
-                val editEventId = editEvent.eventId ?: return@forEach
-                if (editEventId != event.eventId && redacted.add(editEventId)) {
-                    room.sendService().redactEvent(editEvent, reason)
-                }
-            }
-        }
-    }
-
-    // Reactions are separate m.reaction events, one per user. Redact the ones this device already
-    // aggregated first, then page the server's full reaction list to catch any we never synced (the local
-    // counter is derived from synced reactions, so it can undercount). Our own reactions can always be
-    // redacted; other users' need the room's redact power level, so gate on it rather than firing rejected
-    // redactions.
-    private fun redactAssociatedReactions(room: Room, event: TimelineEvent, reason: String?) {
-        viewModelScope.launch {
-            val myUserId = session.myUserId
-            val canRedactOthers = tryOrNull { room.stateService().getRoomPowerLevels().isUserAbleToRedact(myUserId) } ?: false
-            val redacted = HashSet<String>()
-            fun redactReaction(reactionEvent: Event) {
-                val reactionEventId = reactionEvent.eventId ?: return
-                if (reactionEvent.senderId != myUserId && !canRedactOthers) return
-                if (redacted.add(reactionEventId)) room.sendService().redactEvent(reactionEvent, reason)
-            }
-            event.annotations?.reactionsSummary?.flatMap { it.sourceEvents }?.forEach { reactionEventId ->
-                room.getTimelineEvent(reactionEventId)?.let { redactReaction(it.root) }
-            }
-            tryOrNull { room.relationService().fetchReactions(event.eventId) }.orEmpty().forEach { redactReaction(it) }
         }
     }
 
@@ -1187,9 +1084,7 @@ private fun handleSelectStickerAttachment() {
     private fun handleUpdateQuickReaction(action: RoomDetailAction.UpdateQuickReactAction) {
         if (room == null) return
         if (action.add) {
-            if (!canSendReaction()) return
-            room.relationService().sendReaction(action.targetEventId, action.selectedReaction)
-            recentEmojiDataSource.recordEmojiUse(listOf(action.selectedReaction))
+            roomMessageActions.addReaction(room, action.targetEventId, action.selectedReaction)
         } else {
             viewModelScope.launch {
                 tryOrNull {
@@ -1571,37 +1466,14 @@ private fun handleSelectStickerAttachment() {
     }
 
     private fun handleResendEvent(action: RoomDetailAction.ResendMessage) {
-        if (room == null) return
-        val targetEventId = action.eventId
-        room.getTimelineEvent(targetEventId)?.let {
-            // State must be UNDELIVERED or Failed
-            if (!it.root.sendState.hasFailed()) {
-                Timber.e("Cannot resend message, it is not failed, Cancel first")
-                return
-            }
-            when {
-                it.root.isTextLikeMessage() -> room.sendService().resendTextMessage(it)
-                it.root.isAttachmentMessage() || it.root.isGalleryMessage() || it.root.isSticker() -> room.sendService().resendMediaMessage(it)
-                else -> {
-                    // TODO
-                }
-            }
-        }
+        val event = room?.getTimelineEvent(action.eventId) ?: return
+        roomMessageActions.resend(room, event)
     }
 
     private fun handleRemove(action: RoomDetailAction.RemoveFailedEcho) {
-        if (room == null) return
-        val targetEventId = action.eventId
-        room.getTimelineEvent(targetEventId)?.let {
-            // State must be UNDELIVERED or Failed
-            if (!it.root.sendState.hasFailed()) {
-                Timber.e("Cannot remove message, it is not failed")
-                return
-            }
-            // cancelSend rather than deleteFailedEcho: it also tears down any upload work and
-            // buffered bytes the failed attachment send left behind.
-            room.sendService().cancelSend(it.eventId)
-            revokeUnsentAttachmentPermission(it)
+        val event = room?.getTimelineEvent(action.eventId) ?: return
+        roomMessageActions.removeFailedEcho(room, event) {
+            _viewEvents.post(RoomDetailViewEvents.RevokeFilePermission(it))
         }
     }
 
@@ -1834,24 +1706,7 @@ private fun handleSelectStickerAttachment() {
         val room = this.room ?: return
         viewModelScope.launch {
             try {
-                val current = room.stateService()
-                        .getStateEvent(EventType.STATE_ROOM_PINNED_EVENT, QueryStringValue.IsEmpty)
-                        ?.content
-                        .toModel<RoomPinnedEventsContent>()
-                        ?.pinned
-                        .orEmpty()
-                val updated = if (pin) {
-                    if (eventId in current) current else current + eventId
-                } else {
-                    current - eventId
-                }
-                if (updated != current) {
-                    room.stateService().sendStateEvent(
-                            eventType = EventType.STATE_ROOM_PINNED_EVENT,
-                            stateKey = "",
-                            body = RoomPinnedEventsContent(pinned = updated).toContent()
-                    )
-                }
+                roomMessageActions.pin(room, eventId, pin)
             } catch (failure: Throwable) {
                 _viewEvents.post(RoomDetailViewEvents.Failure(failure))
             }

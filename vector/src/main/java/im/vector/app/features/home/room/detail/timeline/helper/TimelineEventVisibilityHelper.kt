@@ -97,7 +97,8 @@ class TimelineEventVisibilityHelper @Inject constructor(
             highlightedEventId: String?,
             isFromThreadTimeline: Boolean,
             rootThreadEventId: String?,
-            forcedVisibleEventIds: Set<String> = emptySet()
+            forcedVisibleEventIds: Set<String> = emptySet(),
+            showThreadReplies: Boolean = false,
     ): Boolean {
         if (isFromThreadTimeline && timelineEvent.isNonThreadRelationToRoot(rootThreadEventId)) return false
         if (timelineEvent.isHiddenByVisibilityRules()) {
@@ -107,7 +108,7 @@ class TimelineEventVisibilityHelper @Inject constructor(
                 return false
             }
         }
-        val threadRootId = timelineEvent.threadRootId(rootThreadEventId, isFromThreadTimeline)
+        val threadRootId = if (showThreadReplies && timelineEvent.root.isThread()) null else timelineEvent.threadRootId(rootThreadEventId, isFromThreadTimeline)
         if (isFromThreadTimeline && threadRootId != null && threadRootId != rootThreadEventId) return false
         if (!isFromThreadTimeline && threadRootId != null && !userPreferencesProvider.shouldShowHiddenThreadEvents(timelineEvent.roomId)) return false
         // A media "edit" that changed the media itself is rejected as an edit and shown as its own

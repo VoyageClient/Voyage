@@ -65,6 +65,7 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
     private var members: List<RoomMemberSummary> = emptyList()
     private var suggestionsRoomId: String? = null
     private var heightAnimator: ValueAnimator? = null
+    private var suggestionsActive = false
     private lateinit var keyboardStateUtils: KeyboardStateUtils
 
     private val searchEditText: EditText?
@@ -101,6 +102,10 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
         setKeyboardRestoreState(WindowManager.LayoutParams.SOFT_INPUT_STATE_ALWAYS_HIDDEN)
     }
 
+    fun onResultsDragged() {
+        if (suggestionsActive) dismissSearchKeyboard()
+    }
+
     private fun setKeyboardRestoreState(state: Int) {
         val mode = window.attributes.softInputMode
         window.setSoftInputMode((mode and WindowManager.LayoutParams.SOFT_INPUT_MASK_STATE.inv()) or state)
@@ -114,9 +119,14 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
         }
         setupSuggestions(fragmentArgs.roomId)
         views.searchView.setupUserTextInput()
+        views.searchView.setOnQueryTextFocusChangeListener { _, hasFocus ->
+            suggestionsActive = hasFocus
+            renderSuggestions()
+        }
         views.searchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
             override fun onQueryTextSubmit(query: String): Boolean {
-                renderSuggestions(null)
+                suggestionsActive = false
+                renderSuggestions()
                 searchFragment?.search(SearchFilterSuggestions.resolveIds(query, members))
                 (supportFragmentManager.findFragmentByTag("ArchiveSearchFragment") as? TimelineArchiveSearchFragment)?.search(query)
                 dismissSearchKeyboard()
@@ -124,7 +134,7 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
             }
 
             override fun onQueryTextChange(newText: String): Boolean {
-                renderSuggestions(newText)
+                renderSuggestions()
                 return true
             }
         })
@@ -148,8 +158,6 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
                     })
                 }
         )
-        // The filter keys are worth showing before anything is typed — that is how they get discovered.
-        renderSuggestions("")
         lifecycleScope.launch {
             val archiveId = intent?.extras?.getParcelableCompat<SearchArgs>(Mavericks.KEY_ARG)?.archiveId
             if (archiveId != null) {
@@ -159,7 +167,7 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
                     RoomMemberSummary(Membership.JOIN, it.id, displayName = it.name,
                             avatarUrl = it.avatar?.let { path -> Uri.fromFile(java.io.File(archives.directory(session.myUserId, archiveId), path)).toString() })
                 }
-                renderSuggestions(views.searchView.query?.toString())
+                renderSuggestions()
                 return@launch
             }
             val membershipService = session.getRoom(roomId)?.membershipService()
@@ -173,10 +181,10 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
                         .sortedBy { (it.displayName ?: it.userId).lowercase() }
             }
             members = readMembers()
-            renderSuggestions(views.searchView.query?.toString())
+            renderSuggestions()
             tryOrNull { membershipService?.loadRoomMembersIfNeeded() }
             members = readMembers()
-            renderSuggestions(views.searchView.query?.toString())
+            renderSuggestions()
         }
     }
 
@@ -201,17 +209,18 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
         views.searchView.setQuery(query, false)
     }
 
-    private fun renderSuggestions(term: String?) {
-        val suggestions = term?.let { SearchFilterSuggestions.suggestionsFor(it, members) }.orEmpty()
+    private fun renderSuggestions() {
+        val suggestions = views.searchView.query.takeIf { suggestionsActive }?.toString()
+                ?.let { SearchFilterSuggestions.suggestionsFor(it, members) }.orEmpty()
                 .map { suggestion -> suggestion.copy(avatar = suggestion.avatar?.let { avatarRenderer.displayedItem(it, suggestionsRoomId) }) }
-        suggestionAdapter.submitList(suggestions) { animateToContentHeight(suggestions.isNotEmpty()) }
+        suggestionAdapter.submitList(suggestions) { animateToContentHeight() }
     }
 
     // The list is revealed by growing its own height, never by moving what is inside it: a layout
     // transition on the parent repositions the rows mid-animation, which reads as them flying in.
-    private fun animateToContentHeight(hasSuggestions: Boolean) {
+    private fun animateToContentHeight() {
         val list = views.searchSuggestions
-        if (!hasSuggestions) {
+        if (!suggestionsActive || suggestionAdapter.currentList.isEmpty()) {
             animateHeight(list, 0)
             return
         }
@@ -220,7 +229,7 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
             list.visibility = View.VISIBLE
         }
         if (list.width == 0) {
-            list.post { animateToContentHeight(hasSuggestions = true) }
+            list.post(::animateToContentHeight)
             return
         }
         val maxHeight = (MAX_HEIGHT_DP * resources.displayMetrics.density).toInt()
@@ -234,6 +243,7 @@ class SearchActivity : VectorBaseActivity<ActivitySearchBinding>() {
     private fun animateHeight(list: View, target: Int) {
         heightAnimator?.cancel()
         val from = if (list.visibility == View.VISIBLE) list.height else 0
+        if (target > 0) list.visibility = View.VISIBLE
         if (from == target) {
             if (target == 0) list.visibility = View.GONE
             return
