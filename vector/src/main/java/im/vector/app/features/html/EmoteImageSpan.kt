@@ -9,6 +9,7 @@
 
 package im.vector.app.features.html
 
+import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -23,6 +24,7 @@ import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
 import com.bumptech.glide.request.target.SimpleTarget
 import com.bumptech.glide.request.transition.Transition
+import im.vector.app.BuildConfig
 import im.vector.app.R
 import im.vector.app.core.glide.GlideApp
 import im.vector.app.core.ui.PerformanceMode
@@ -30,6 +32,7 @@ import im.vector.app.features.imagepack.EmoteFrameCache
 import im.vector.app.features.reactions.EmojiDrawView
 import org.matrix.android.sdk.api.session.room.send.MatrixEmoteSpan
 import java.lang.ref.WeakReference
+import java.util.WeakHashMap
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -51,10 +54,25 @@ class EmoteImageSpan(
 ) : ReplacementSpan(), MatrixEmoteSpan {
 
     companion object {
+        private const val FADE_DURATION_MS = 220L
         private const val PLACEHOLDER = "❓"
+
+        private val debugBoundSpans by lazy { WeakHashMap<EmoteImageSpan, Unit>() }
+        private var debugPlaceholders = false
+
+        fun setDebugPlaceholders(enabled: Boolean) {
+            if (!BuildConfig.DEBUG || debugPlaceholders == enabled) return
+            debugPlaceholders = enabled
+            debugBoundSpans.keys.toList().forEach { span ->
+                val text = span.tv?.get()?.text as? Spanned ?: return@forEach
+                if (text.getSpanStart(span) >= 0) span.repaint()
+            }
+        }
     }
 
     private var drawable: Drawable? = null
+    private var placeholderDrawn = false
+    private var imageAlpha = 255
     private var frameCached = false
     private var tv: WeakReference<TextView>? = null
 
@@ -94,12 +112,30 @@ class EmoteImageSpan(
         }
     }
 
+    private fun fadeFromPlaceholder() {
+        placeholderDrawn = false
+        val view = tv?.get() ?: return
+        imageAlpha = 0
+        // Starting the animator can repaint a selectable span synchronously. Finish drawing this frame first.
+        view.post {
+            ValueAnimator.ofInt(0, 255).apply {
+                duration = FADE_DURATION_MS
+                addUpdateListener {
+                    imageAlpha = it.animatedValue as Int
+                    repaint()
+                }
+                start()
+            }
+        }
+    }
+
     private fun repaint() {
         tv?.get()?.repaintSpan(this)
     }
 
     fun bind(textView: TextView) {
         tv = WeakReference(textView)
+        if (BuildConfig.DEBUG) debugBoundSpans[this] = Unit
         if (bitmapProvider != null) return
         if (drawable == null) {
             EmoteFrameCache.get(mxcUrl)?.let {
@@ -148,13 +184,17 @@ class EmoteImageSpan(
     }
 
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-        val dr = if (bitmapProvider != null) {
+        val dr = if (BuildConfig.DEBUG && debugPlaceholders && tv?.get() != null) {
+            null
+        } else if (bitmapProvider != null) {
             bitmapProvider.invoke()?.let { BitmapDrawable(it) }
         } else drawable
         if (dr == null) {
+            placeholderDrawn = true
             drawPlaceholder(canvas, x, y, paint)
             return
         }
+        if (placeholderDrawn) fadeFromPlaceholder()
         if (bitmapProvider == null && !frameCached) {
             // Taken here rather than on load: an animated emote has decoded nothing yet at that point.
             frameCached = true
@@ -169,8 +209,20 @@ class EmoteImageSpan(
         val w = (intrinsicW * scale).roundToInt().coerceAtLeast(1)
         val h = (intrinsicH * scale).roundToInt().coerceAtLeast(1)
         dr.setBounds(0, 0, w, h)
-        canvas.save()
-        canvas.translate(x + (box - w) / 2f, y + paintFm.ascent + (box - h) / 2f)
+        val left = x + (box - w) / 2f
+        val imageTop = y + paintFm.ascent + (box - h) / 2f
+        if (imageAlpha < 255) {
+            val originalAlpha = paint.alpha
+            paint.alpha = originalAlpha * (255 - imageAlpha) / 255
+            drawPlaceholder(canvas, x, y, paint)
+            paint.alpha = originalAlpha
+
+            // Glide can share a drawable between spans. Apply opacity only to this draw.
+            canvas.saveLayerAlpha(left, imageTop, left + w, imageTop + h, imageAlpha, Canvas.ALL_SAVE_FLAG)
+        } else {
+            canvas.save()
+        }
+        canvas.translate(left, imageTop)
         dr.draw(canvas)
         canvas.restore()
     }

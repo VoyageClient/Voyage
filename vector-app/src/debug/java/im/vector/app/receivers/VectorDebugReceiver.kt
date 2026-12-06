@@ -25,6 +25,7 @@ import im.vector.app.core.utils.lsFiles
 import im.vector.app.features.home.room.detail.timeline.format.DebugNoticePronouns
 import im.vector.app.features.home.room.detail.timeline.helper.MatrixItemColorProvider
 import im.vector.app.features.home.room.typing.DebugTypingUsers
+import im.vector.app.features.html.EmoteImageSpan
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -58,6 +59,7 @@ class VectorDebugReceiver @Inject constructor(
     private val paginating = AtomicBoolean(false)
     private val watchingSync = AtomicBoolean(false)
     private val registered = AtomicBoolean(false)
+    private var emoteReload: Job? = null
     private var fakeTypingStop: Job? = null
     private var fakePronounsStop: Job? = null
 
@@ -100,6 +102,7 @@ class VectorDebugReceiver @Inject constructor(
                 it.endsWith(DEBUG_ACTION_FREEZE_MAIN) -> freezeMain(intent)
                 it.endsWith(DEBUG_ACTION_PROFILE_COLOR) -> changeProfileColor(intent)
                 it.endsWith(DEBUG_ACTION_CLEAR_PROFILE_COLORS) -> clearProfileColors()
+                it.endsWith(DEBUG_ACTION_RELOAD_EMOTES) -> reloadEmotes()
                 it.endsWith(DEBUG_ACTION_FAKE_TYPING) -> fakeTyping(intent)
                 it.endsWith(DEBUG_ACTION_FAKE_PRONOUNS) -> fakePronouns(intent)
             }
@@ -502,6 +505,15 @@ class VectorDebugReceiver @Inject constructor(
         Timber.i("Profile color debug: cleared cached profile colors")
     }
 
+    private fun reloadEmotes() {
+        emoteReload?.cancel()
+        EmoteImageSpan.setDebugPlaceholders(true)
+        emoteReload = scope.launch {
+            delay(5_000L)
+            EmoteImageSpan.setDebugPlaceholders(false)
+        }
+    }
+
     /**
      * Shows made-up users typing, in one room or (without room_id) in every room; count 0 stops it.
      * With seconds, it stops by itself after that long; with long, the names are long enough to need shortening.
@@ -598,6 +610,7 @@ class VectorDebugReceiver @Inject constructor(
         private const val DEBUG_ACTION_FREEZE_MAIN = ".DEBUG_ACTION_FREEZE_MAIN"
         private const val DEBUG_ACTION_PROFILE_COLOR = ".DEBUG_ACTION_PROFILE_COLOR"
         private const val DEBUG_ACTION_CLEAR_PROFILE_COLORS = ".DEBUG_ACTION_CLEAR_PROFILE_COLORS"
+        private const val DEBUG_ACTION_RELOAD_EMOTES = ".DEBUG_ACTION_RELOAD_EMOTES"
         private const val DEBUG_ACTION_FAKE_TYPING = ".DEBUG_ACTION_FAKE_TYPING"
         private const val DEBUG_ACTION_FAKE_PRONOUNS = ".DEBUG_ACTION_FAKE_PRONOUNS"
         private val FAKE_TYPING_NAMES = listOf("Alice", "Bob", "Carol", "Dave", "Erin")
@@ -619,6 +632,7 @@ class VectorDebugReceiver @Inject constructor(
             addAction(context.packageName + DEBUG_ACTION_FREEZE_MAIN)
             addAction(context.packageName + DEBUG_ACTION_PROFILE_COLOR)
             addAction(context.packageName + DEBUG_ACTION_CLEAR_PROFILE_COLORS)
+            addAction(context.packageName + DEBUG_ACTION_RELOAD_EMOTES)
             addAction(context.packageName + DEBUG_ACTION_FAKE_TYPING)
             addAction(context.packageName + DEBUG_ACTION_FAKE_PRONOUNS)
         }
