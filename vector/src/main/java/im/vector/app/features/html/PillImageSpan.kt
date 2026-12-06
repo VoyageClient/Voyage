@@ -148,6 +148,8 @@ class PillImageSpan(
         if (avatarRenderer.animatesAvatars()) rawIcon?.restartAnimation()
         resolveItemIfNeeded(withAvatar = true)
         if (useGenericIcon || hasCachedAvatar) return
+        // Replacing a live request briefly restores its placeholder on every preview rebind.
+        if (target.request?.let { it.isRunning || it.isComplete } == true) return
         avatarRenderer.render(glideRequests, matrixItem, target, forceCircle = true, roomId = roomId)
     }
 
