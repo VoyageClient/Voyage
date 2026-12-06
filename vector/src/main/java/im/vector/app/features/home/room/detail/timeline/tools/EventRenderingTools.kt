@@ -34,16 +34,12 @@ import im.vector.app.features.home.room.detail.timeline.TimelineEventController
 import im.vector.app.features.home.room.detail.timeline.item.ItemWithEvents
 import im.vector.app.features.html.EmoteImageSpan
 import im.vector.app.features.html.HtmlCodeSpan
-import im.vector.app.features.html.PillImageSpan
 import im.vector.app.features.html.SpoilerSpan
 import im.vector.app.features.permalink.isMatrixUri
 import im.vector.app.features.permalink.openPermalinkInApp
 import im.vector.lib.core.utils.text.neutralizeDirectionOverrides
 import im.vector.lib.core.utils.text.neutralizeDirectionOverridesInput
 import im.vector.lib.strings.CommonStrings
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
 import org.matrix.android.sdk.api.session.permalinks.MatrixLinkify
 import org.matrix.android.sdk.api.session.permalinks.MatrixPermalinkSpan
 
@@ -189,14 +185,6 @@ fun CharSequence.asEmoteBody(senderName: CharSequence, senderNameSpan: SenderNam
             .append(" ")
             .append(this)
             .apply { setSpan(StyleSpan(Typeface.ITALIC), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-}
-
-// Main thread only: reading spans off-thread races with edits and throws on a half-written span.
-fun CharSequence.findPillsAndProcess(scope: CoroutineScope, processBlock: (PillImageSpan) -> Unit) {
-    val spanned = this as? Spanned ?: return
-    scope.launch(Dispatchers.Main) {
-        spanned.getSpans(0, spanned.length, PillImageSpan::class.java).forEach { processBlock(it) }
-    }
 }
 
 // BlurMaskFilter (used by hidden spoilers) is ignored on a hardware layer, so switch the view to a

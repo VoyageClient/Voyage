@@ -14,11 +14,14 @@ import im.vector.app.features.home.room.detail.timeline.helper.ForwardedMessageP
 import im.vector.app.features.home.room.detail.timeline.helper.MatrixItemColorProvider
 import im.vector.app.features.html.EventHtmlRenderer
 import im.vector.app.features.html.PillImageSpan
+import im.vector.app.features.themes.ThemeUtils
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.verify
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -104,7 +107,7 @@ class PreviewCacheTest {
     }
 
     @Test
-    fun `invalidating pill previews only drops those with pills`() {
+    fun `invalidating pill previews rechecks only previews with pills`() {
         assertFalse(formatter.invalidatePillPreviews())
         preview(PLAIN_HTML)
         assertFalse(formatter.invalidatePillPreviews())
@@ -118,6 +121,39 @@ class PreviewCacheTest {
         verify(exactly = 1) { htmlRenderer.render(PLAIN_HTML) }
         verify(exactly = 2) { htmlRenderer.render(PILL_HTML) }
     }
+
+    @Test
+    fun `refreshing a preview keeps an unchanged pill and replaces one with updated metadata`() {
+        val original = mockk<PillImageSpan>()
+        val unchanged = mockk<PillImageSpan>()
+        val updated = mockk<PillImageSpan>()
+        every { original.canReuseForPreview(unchanged, reusePlaceholders = true) } returns true
+        every { original.canReuseForPreview(unchanged, reusePlaceholders = false) } returns true
+        every { original.canReuseForPreview(updated, reusePlaceholders = true) } returns false
+        var parsedPill = original
+        every { htmlRenderer.render(PILL_HTML) } answers {
+            SpannableString("@bob").apply { setSpan(parsedPill, 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
+        }
+
+        assertSame(original, preview(PILL_HTML).pill())
+        parsedPill = unchanged
+        assertTrue(formatter.invalidatePillPreviews())
+        assertSame(original, preview(PILL_HTML).pill())
+        colorChanges.value = 1L
+        assertSame(original, preview(PILL_HTML).pill())
+        val generation = ThemeUtils.themeGeneration + 1
+        mockkObject(ThemeUtils) {
+            every { ThemeUtils.themeGeneration } returns generation
+            assertSame(original, preview(PILL_HTML).pill())
+            verify(exactly = 4) { htmlRenderer.render(PILL_HTML) }
+            parsedPill = updated
+            assertTrue(formatter.invalidatePillPreviews())
+            assertSame(updated, preview(PILL_HTML).pill())
+        }
+    }
+
+    private fun CharSequence.pill(): PillImageSpan =
+            (this as Spanned).getSpans(0, length, PillImageSpan::class.java).single()
 
     private companion object {
         const val PLAIN_HTML = "<b>plain</b>"

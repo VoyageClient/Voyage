@@ -25,6 +25,7 @@ import im.vector.app.features.html.applyEmoteLineSpacing
 import im.vector.app.features.html.bindEmoteImageSpans
 import im.vector.app.features.html.bindPillImageSpans
 import im.vector.app.features.html.limitPillWidthsToView
+import im.vector.app.features.html.reusePillAvatars
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.strings.CommonStrings
 
@@ -113,7 +114,8 @@ class PinnedMessagesBannerView @JvmOverloads constructor(
     private fun updateUi() {
         val eventId = eventIds.getOrNull(currentIndex) ?: return
         val preview = previewProvider(eventId)
-        views.pinnedMessagesPreview.text = preview.text
+        val text = if (loadMentionAvatars) views.pinnedMessagesPreview.reusePillAvatars(preview.text) else preview.text
+        views.pinnedMessagesPreview.text = text
         if (preview.isRedacted) {
             views.pinnedMessagesPreview.setRedactedPreviewStyle()
         } else {
@@ -133,10 +135,6 @@ class PinnedMessagesBannerView @JvmOverloads constructor(
         renderIndicators()
     }
 
-    /**
-     * Re-attach the preview's pills and emotes to this view. The formatter's preview cache shares span
-     * instances, and each span repaints only the last view that bound it (e.g. the pinned messages list).
-     */
     fun bindPreviewSpans() {
         if (!isVisible) return
         val preview = views.pinnedMessagesPreview

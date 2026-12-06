@@ -29,7 +29,6 @@ import im.vector.app.features.home.room.detail.timeline.render.RichMessageBodyRe
 import im.vector.app.features.home.room.detail.timeline.render.staticTimelineHost
 import im.vector.app.features.home.room.detail.timeline.style.TimelineMessageLayout
 import im.vector.app.features.home.room.detail.timeline.tools.bindSenderNameFades
-import im.vector.app.features.home.room.detail.timeline.tools.findPillsAndProcess
 import im.vector.app.features.home.room.detail.timeline.url.PreviewUrlRetriever
 import im.vector.app.features.home.room.detail.timeline.url.PreviewUrlView
 import im.vector.app.features.home.room.detail.timeline.url.PreviewUrlViewUpdater
@@ -38,10 +37,14 @@ import im.vector.app.features.html.BodySegment
 import im.vector.app.features.html.EventHtmlRenderer
 import im.vector.app.features.html.PillImageSpan
 import im.vector.app.features.html.applyEmoteLineSpacing
+import im.vector.app.features.html.bindPillImageSpans
+import im.vector.app.features.html.reusePillAvatars
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.MediaContentRevealManager
 import im.vector.lib.core.utils.epoxy.charsequence.EpoxyCharSequence
 import io.noties.markwon.MarkwonPlugin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.matrix.android.sdk.api.extensions.orFalse
 
 @EpoxyModelClass
@@ -161,23 +164,23 @@ abstract class MessageTextItem : AbsMessageItem<MessageTextItem.Holder>() {
         val activeBody = if (showBlocked) blockedMessage else message
         val activeMessage = activeBody?.charSequence
         val activeOptions = if (showBlocked) blockedBindingOptions else bindingOptions
+        val stableId = attributes.informationData.stableId
+        val setBody = holder.renderedStableId != stableId ||
+                holder.renderedBody != activeBody ||
+                holder.renderedBindingOptions != activeOptions ||
+                holder.renderedNoticeStyle != noticeStyle ||
+                holder.renderedBigFont != useBigFont
+        val staticHost = messageView.context.staticTimelineHost() != null
+        val displayedMessage = if (setBody && searchForPills && !staticHost) messageView.reusePillAvatars(activeMessage) else activeMessage
         messageView.applyEmoteLineSpacing(activeMessage)
         if (useBigFont) {
             messageView.textSize = 44F
         } else {
             messageView.textSize = 15.5F
         }
-        if (messageView.context.staticTimelineHost() != null) {
+        if (staticHost) {
             (activeMessage as? Spanned)?.getSpans(0, activeMessage.length, PillImageSpan::class.java)
                     ?.forEach { it.bind(messageView) }
-        } else if (searchForPills) {
-            val stableId = attributes.informationData.stableId
-            activeMessage?.findPillsAndProcess(coroutineScope) {
-                // Posted to the main thread: by the time it runs the row may have been recycled onto
-                // another message, and pointing the span at a view that no longer holds it strands the
-                // pill's avatar on the row that does.
-                if (holder.boundStableId == stableId) it.bind(messageView)
-            }
         }
         val defaultColorAttr = if (noticeStyle) {
             im.vector.lib.ui.styles.R.attr.vctr_content_secondary
@@ -187,7 +190,7 @@ abstract class MessageTextItem : AbsMessageItem<MessageTextItem.Holder>() {
         // Set before beforeSetText: the LaTeX plugin tints its cached renders with this color.
         messageView.setTextColor(resolveThemeColor(messageView, defaultColorAttr))
         im.vector.app.core.utils.PerfTrace.time("bind.text.beforeText") {
-            activeMessage.let { charSequence ->
+            displayedMessage.let { charSequence ->
                 markwonPlugins?.forEach { plugin -> plugin.beforeSetText(messageView, charSequence as Spanned) }
             }
         }
@@ -206,13 +209,9 @@ abstract class MessageTextItem : AbsMessageItem<MessageTextItem.Holder>() {
             messageView.onClick(attributes.itemClickListener)
         }
         messageView.onLongClickIgnoringLinksSelectingCode(attributes.itemLongClickListener)
-        if (holder.renderedStableId != attributes.informationData.stableId ||
-                holder.renderedBody != activeBody ||
-                holder.renderedBindingOptions != activeOptions ||
-                holder.renderedNoticeStyle != noticeStyle ||
-                holder.renderedBigFont != useBigFont) {
+        if (setBody) {
             im.vector.app.core.utils.PerfTrace.time("bind.text.setText") {
-                messageView.setTextWithEmojiSupport(activeMessage, activeOptions)
+                messageView.setTextWithEmojiSupport(displayedMessage, activeOptions)
             }
             holder.renderedStableId = attributes.informationData.stableId
             holder.renderedBody = activeBody
@@ -224,6 +223,11 @@ abstract class MessageTextItem : AbsMessageItem<MessageTextItem.Holder>() {
         messageView.post { messageView.bindSenderNameFades() }
         im.vector.app.core.utils.PerfTrace.time("bind.text.afterText") {
             markwonPlugins?.forEach { plugin -> plugin.afterSetText(messageView) }
+        }
+        if (!staticHost && searchForPills && displayedMessage is Spanned) {
+            coroutineScope.launch(Dispatchers.Main) {
+                if (holder.boundStableId == stableId) messageView.bindPillImageSpans()
+            }
         }
     }
 

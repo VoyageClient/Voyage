@@ -384,9 +384,10 @@ class EventHtmlRenderer @Inject constructor(
      * Plain `textView.text = …` skips both, leaving emoticons as their alt text with a stray newline.
      */
     fun setTextWithPlugins(textView: TextView, text: CharSequence?) {
+        val displayedText = textView.reusePillAvatars(text)
         val markwonPlugins = plugins
-        (text as? Spanned)?.let { spanned -> markwonPlugins.forEach { it.beforeSetText(textView, spanned) } }
-        textView.text = text
+        (displayedText as? Spanned)?.let { spanned -> markwonPlugins.forEach { it.beforeSetText(textView, spanned) } }
+        textView.text = displayedText
         markwonPlugins.forEach { it.afterSetText(textView) }
     }
 

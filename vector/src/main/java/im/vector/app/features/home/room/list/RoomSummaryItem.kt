@@ -36,6 +36,7 @@ import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
 import im.vector.app.features.html.bindEmoteImageSpans
 import im.vector.app.features.html.bindPillImageSpans
 import im.vector.app.features.html.limitPillWidthsToView
+import im.vector.app.features.html.reusePillAvatars
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.core.utils.epoxy.charsequence.EpoxyCharSequence
 import org.matrix.android.sdk.api.session.crypto.model.RoomEncryptionTrustLevel
@@ -170,7 +171,8 @@ abstract class RoomSummaryItem : VectorEpoxyModel<RoomSummaryItem.Holder>(R.layo
     }
 
     private fun renderForDefaultDisplayMode(holder: Holder) {
-        holder.subtitleView.text = lastFormattedEvent.charSequence
+        val text = lastFormattedEvent.charSequence
+        holder.subtitleView.text = if (loadMentionAvatars) holder.subtitleView.reusePillAvatars(text) else text
         if (lastEventRedacted) holder.subtitleView.setRedactedPreviewStyle()
         holder.subtitleView.bindEmoteImageSpans()
         holder.subtitleView.limitPillWidthsToView()

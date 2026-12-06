@@ -37,25 +37,23 @@ class PillItemResolver @Inject constructor(
     private val resolved = mutableMapOf<String, Profile?>()
     private val pending = mutableMapOf<String, MutableList<(Profile) -> Unit>>()
 
-    /** Calls [onResolved] on the main thread, at most once, and only if the lookup adds something. */
-    fun resolve(item: MatrixItem, onResolved: (MatrixItem) -> Unit) {
+    /** Returns a cached change immediately, or delivers a fresh change via [onResolved] on the main thread. */
+    fun resolve(item: MatrixItem, onResolved: (MatrixItem) -> Unit): MatrixItem? {
         val id = item.id
         val callback: (Profile) -> Unit = { profile -> item.mergedWith(profile)?.let(onResolved) }
         synchronized(lock) {
             if (resolved.containsKey(id)) {
-                val profile = resolved[id] ?: return
-                coroutineScope.launch { callback(profile) }
-                return
+                return resolved[id]?.let { item.mergedWith(it) }
             }
             pending[id]?.let {
                 it.add(callback)
-                return
+                return null
             }
             pending[id] = mutableListOf(callback)
         }
         val session = activeSessionHolder.getSafeActiveSession() ?: run {
             synchronized(lock) { pending.remove(id) }
-            return
+            return null
         }
         coroutineScope.launch {
             val profile = withContext(Dispatchers.IO) {
@@ -68,6 +66,7 @@ class PillItemResolver @Inject constructor(
             profile ?: return@launch
             waiting?.forEach { it(profile) }
         }
+        return null
     }
 
     // getProfileAsUser, not userService().resolveUser: the latter answers from the local store, which is

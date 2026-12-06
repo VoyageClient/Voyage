@@ -119,7 +119,7 @@ class AvatarRenderer @Inject constructor(
 
         private const val MAX_PRELOADED_AVATARS = 128
 
-        private const val FADE_MS = 220L
+        internal const val FADE_MS = 220L
     }
 
     /**
@@ -191,7 +191,7 @@ class AvatarRenderer @Inject constructor(
         override fun getIntrinsicHeight(): Int = inner.intrinsicHeight
     }
 
-    private class FadeOverlayDrawable(private val inner: Drawable) : Drawable() {
+    internal class FadeOverlayDrawable(private val inner: Drawable) : Drawable() {
         var overlayAlpha = 255
             set(value) {
                 field = value

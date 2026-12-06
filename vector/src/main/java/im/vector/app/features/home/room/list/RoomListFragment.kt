@@ -68,6 +68,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
 import kotlinx.parcelize.Parcelize
+import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.extensions.orTrue
 import org.matrix.android.sdk.api.session.room.RoomSummaryQueryParams
 import org.matrix.android.sdk.api.session.room.model.Membership
@@ -189,35 +190,35 @@ class RoomListFragment :
         // preview would stay as the raw armored ciphertext.
         pgpDecryptor.updates
                 .sample(300)
-                .onEach { requestForcedRebuildWhenVisible() }
+                .onEach { requestForcedRebuildWhenVisible("pgp-decrypted") }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
 
         // Same forced rebuild when a last message gets translated / untranslated.
         messageTranslationStore.updates
                 .sample(300)
-                .onEach { requestForcedRebuildWhenVisible() }
+                .onEach { requestForcedRebuildWhenVisible("translation") }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
 
         // Flip the room-list PGP lock the moment the global/per-room toggle changes.
         pgpKeyStore.changes
-                .onEach { requestForcedRebuildWhenVisible() }
+                .onEach { requestForcedRebuildWhenVisible("pgp-key") }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
 
         vectorPreferences.roomBadgeChanges()
-                .onEach { requestForcedRebuildWhenVisible() }
+                .onEach { requestForcedRebuildWhenVisible("room-badge") }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
 
         // A preview's pills are built when the model is, so a recolor needs the models rebuilt and
         // not merely re-bound like the rest of the list.
         matrixItemColorProvider.changes
                 .drop(1)
-                .onEach { requestForcedRebuildWhenVisible() }
+                .onEach { requestForcedRebuildWhenVisible("name-colors") }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
 
         // Recolor the code in previews right away, while settings is still in front, so it never shows the swap.
         codeBlockHighlighter.paletteChanges
                 .drop(1)
-                .onEach { requestForcedRebuild() }
+                .onEach { requestForcedRebuild("code-palette") }
                 .launchIn(viewLifecycleOwner.lifecycleScope)
 
         roomListViewModel.onEach(RoomListViewState::roomMembershipChanges) { ms ->
@@ -240,20 +241,25 @@ class RoomListFragment :
         super.onResume()
         // Linked rooms can gain metadata while this list is paused without changing the source room summaries.
         val pillsInvalidated = pagedControllerFactory.invalidatePillPreviews()
-        if (pillsInvalidated || forcedRebuildPending) requestForcedRebuild()
+        if (pillsInvalidated || forcedRebuildPending) {
+            DebugLog.i { "ROOMPREVIEWDBG resume layout=legacy pillsInvalidated=$pillsInvalidated pending=$forcedRebuildPending" }
+            requestForcedRebuild("resume")
+        }
     }
 
     // A forced rebuild re-renders every loaded room on the main thread (seconds on a large account),
     // so a list hidden behind another screen defers it to onResume instead of freezing that screen.
-    private fun requestForcedRebuildWhenVisible() {
+    private fun requestForcedRebuildWhenVisible(reason: String) {
         if (viewLifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
-            requestForcedRebuild()
+            requestForcedRebuild(reason)
         } else {
+            DebugLog.i { "ROOMPREVIEWDBG rebuild deferred layout=legacy reason=$reason" }
             forcedRebuildPending = true
         }
     }
 
-    private fun requestForcedRebuild() {
+    private fun requestForcedRebuild(reason: String) {
+        DebugLog.i { "ROOMPREVIEWDBG rebuild layout=legacy reason=$reason" }
         forcedRebuildPending = false
         adapterInfosList.forEach { (it.contentEpoxyController as? RoomSummaryPagedController)?.requestForcedRebuild() }
     }

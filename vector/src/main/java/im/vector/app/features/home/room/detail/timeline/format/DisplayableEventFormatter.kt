@@ -32,6 +32,8 @@ import im.vector.app.features.html.PillImageSpan
 import im.vector.app.features.html.PillsPostProcessor
 import im.vector.app.features.html.copyEmoteImageSpans
 import im.vector.app.features.html.highlight.CodeBlockHighlighter
+import im.vector.app.features.html.highlight.CodePalette
+import im.vector.app.features.html.reusePillsFrom
 import im.vector.app.features.pgp.PgpDecryptor
 import im.vector.app.features.settings.VectorPreferences
 import im.vector.app.features.themes.ThemeUtils
@@ -40,6 +42,7 @@ import im.vector.lib.core.utils.text.neutralizeDirectionOverrides
 import im.vector.lib.core.utils.text.withUiDirection
 import im.vector.lib.strings.CommonStrings
 import me.gujun.android.span.span
+import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.session.events.model.Event
 import org.matrix.android.sdk.api.session.events.model.EventType
 import org.matrix.android.sdk.api.session.events.model.getMsgType
@@ -57,6 +60,7 @@ import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
 import org.matrix.android.sdk.api.util.ContentUtils
 import org.matrix.android.sdk.api.util.MatrixItem
 import org.matrix.android.sdk.api.util.toMatrixItem
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 class DisplayableEventFormatter @Inject constructor(
@@ -81,24 +85,31 @@ class DisplayableEventFormatter @Inject constructor(
     // on each update, and parsing the same HTML again cost hundreds of ms on the main thread.
     // Must exceed the room count: a full list rebuild walks every room in order, so a smaller LRU evicts
     // each entry before it is reused and every rebuild misses.
-    private val previewCache = android.util.LruCache<String, SpannedString>(2048)
+    private data class PreviewKey(val roomId: String?, val source: RoomMentionSource, val body: String, val formatted: Boolean)
+    private data class PreviewStyle(val themeGeneration: Int, val codePalette: CodePalette)
+    private data class CachedPreview(
+            val text: SpannedString,
+            val hasPills: Boolean,
+            val pillRevision: Long,
+            val pillColorGeneration: Long,
+            val style: PreviewStyle,
+    )
 
-    // Only pills depend on other rooms' and users' metadata and colors, so only these need re-rendering
-    // when that metadata or a name color changes.
-    private val pillPreviewKeys: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
+    private val previewCache = android.util.LruCache<PreviewKey, CachedPreview>(2048)
+    private val pillRevision = AtomicLong()
 
     // textColorLink and the code colors are stamped into the spans at render time.
-    private fun currentPreviewGeneration() = ThemeUtils.themeGeneration to vectorPreferences.codeBlockPalette()
+    private fun currentPreviewStyle() = PreviewStyle(ThemeUtils.themeGeneration, vectorPreferences.codeBlockPalette())
 
-    private var previewCacheGeneration = currentPreviewGeneration()
+    private var previewStyle = currentPreviewStyle()
     private var pillColorGeneration = matrixItemColorProvider.changes.value
 
-    /** Drops cached previews containing pills; returns whether there were any. */
+    /** Rechecks source metadata on resume while retaining the live avatar for unchanged pills. */
     fun invalidatePillPreviews(): Boolean {
-        if (pillPreviewKeys.isEmpty()) return false
-        val keys = pillPreviewKeys.toList()
-        pillPreviewKeys.removeAll(keys)
-        keys.forEach { previewCache.remove(it) }
+        val revision = pillRevision.get()
+        val count = previewCache.snapshot().values.count { it.hasPills && it.pillRevision == revision }
+        if (count == 0 || !pillRevision.compareAndSet(revision, revision + 1)) return false
+        DebugLog.i { "ROOMPREVIEWDBG invalidate reason=resume scope=pills count=$count" }
         return true
     }
 
@@ -383,33 +394,56 @@ class DisplayableEventFormatter @Inject constructor(
 
     // Render a formatted preview the way the timeline does: mentions/rooms become pills (pillsPostProcessor),
     // matrix.to message links become "Message in Room" pills (EventTextRenderer), then bare links get coloured.
-    private fun renderFormattedPreview(roomId: String?, formattedBody: String, source: RoomMentionSource): CharSequence {
-        val generation = currentPreviewGeneration()
-        if (generation != previewCacheGeneration) {
-            previewCacheGeneration = generation
-            previewCache.evictAll()
-            pillPreviewKeys.clear()
+    private fun renderFormattedPreview(roomId: String?, formattedBody: String, source: RoomMentionSource): CharSequence =
+            cachedPreview(PreviewKey(roomId, source, formattedBody, formatted = true)) {
+                codeBlockHighlighter.prepareHtml(formattedBody)
+                // The link colour pass needs the block code spans that sanitizing will drop.
+                val rendered = if (roomId == null) {
+                    htmlRenderer.get().render(formattedBody)
+                } else {
+                    val (pills, textRenderer) = pillProcessorsFor(roomId)
+                    textRenderer.render(htmlRenderer.get().render(formattedBody, pills), source)
+                }
+                rendered.colorLinks().sanitizeForPreview().flattenForPreview().trimForPreview()
+            }
+
+    private inline fun cachedPreview(key: PreviewKey, render: () -> CharSequence): CharSequence {
+        val style = currentPreviewStyle()
+        if (style != previewStyle) {
+            DebugLog.i {
+                "ROOMPREVIEWDBG invalidate scope=all themeChanged=${style.themeGeneration != previewStyle.themeGeneration} " +
+                        "paletteChanged=${style.codePalette != previewStyle.codePalette}"
+            }
+            previewStyle = style
         }
         val colorGeneration = matrixItemColorProvider.changes.value
         if (colorGeneration != pillColorGeneration) {
             pillColorGeneration = colorGeneration
-            invalidatePillPreviews()
+            DebugLog.i { "ROOMPREVIEWDBG invalidate reason=name-colors scope=pills" }
         }
-        val key = "${roomId.orEmpty()}\u0000${source.senderId}\u0000${source.mentionsRoom}\u0000$formattedBody"
+        val revision = pillRevision.get()
+        val previous = previewCache.get(key)
         // EmojiCompat mutates the text, and an emote span owns a single view's image request and fade.
-        previewCache.get(key)?.let { return it.copyEmoteImageSpans() ?: SpannableStringBuilder(it) }
-        // Highlight the message's code now, so it's already colored when the room is opened.
-        codeBlockHighlighter.prepareHtml(formattedBody)
-        // colorLinks must run before sanitizeForPreview, which strips block-level code spans it relies
-        // on to leave URLs inside a code block un-coloured.
-        val rendered = if (roomId == null) {
-            htmlRenderer.get().render(formattedBody).colorLinks().sanitizeForPreview().flattenForPreview().trimForPreview()
-        } else {
-            val (pills, textRenderer) = pillProcessorsFor(roomId)
-            textRenderer.render(htmlRenderer.get().render(formattedBody, pills), source).colorLinks().sanitizeForPreview().flattenForPreview().trimForPreview()
+        if (previous != null && previous.style == style &&
+                (!previous.hasPills || (previous.pillRevision == revision && previous.pillColorGeneration == colorGeneration))) {
+            tracePillPreview(previous.text, "cache-hit")
+            return previous.text.copyEmoteImageSpans() ?: SpannableStringBuilder(previous.text)
         }
-        previewCache.put(key, SpannedString((rendered as? Spanned)?.copyEmoteImageSpans() ?: rendered))
-        if (rendered is Spanned && rendered.getSpans(0, rendered.length, PillImageSpan::class.java).isNotEmpty()) pillPreviewKeys.add(key)
+        val fresh = render()
+        val rendered = if (previous != null && fresh is Spanned) {
+            val reusePlaceholders = previous.style.themeGeneration == style.themeGeneration && previous.pillColorGeneration == colorGeneration
+            fresh.reusePillsFrom(reusePlaceholders, sameRanges = true) { previous.text }
+        } else {
+            fresh
+        }
+        val hasPills = rendered is Spanned && rendered.getSpans(0, rendered.length, PillImageSpan::class.java).isNotEmpty()
+        if (key.formatted || hasPills) {
+            val text = SpannedString((rendered as? Spanned)?.copyEmoteImageSpans() ?: rendered)
+            previewCache.put(key, CachedPreview(text, hasPills, revision, colorGeneration, style))
+        } else if (previous != null) {
+            previewCache.remove(key)
+        }
+        tracePillPreview(rendered, if (key.formatted) "formatted" else "plain")
         return rendered
     }
 
@@ -447,9 +481,20 @@ class DisplayableEventFormatter @Inject constructor(
     }
 
     // Plain-text preview: still run the text renderer so a bare permalink / @room pills, then colour links.
-    private fun renderPlainPreview(roomId: String?, plainBody: CharSequence, source: RoomMentionSource): CharSequence {
-        val resolved = if (roomId == null) plainBody else pillProcessorsFor(roomId).second.render(plainBody, source)
-        return resolved.colorLinks().flattenForPreview().trimForPreview()
+    private fun renderPlainPreview(roomId: String?, plainBody: String, source: RoomMentionSource): CharSequence =
+            cachedPreview(PreviewKey(roomId, source, plainBody, formatted = false)) {
+                val resolved = if (roomId == null) plainBody else pillProcessorsFor(roomId).second.render(plainBody, source)
+                resolved.colorLinks().flattenForPreview().trimForPreview()
+            }
+
+    private fun tracePillPreview(text: CharSequence, source: String) {
+        if (!DebugLog.enabled || text !is Spanned) return
+        val pills = text.getSpans(0, text.length, PillImageSpan::class.java)
+        if (pills.isNotEmpty()) {
+            DebugLog.i {
+                "ROOMPREVIEWDBG render source=$source pillCount=${pills.size} firstSpan=${System.identityHashCode(pills.first())}"
+            }
+        }
     }
 
     // The room-list / thread preview is a single line, so a block element (blockquote, code, list) must

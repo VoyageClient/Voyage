@@ -9,6 +9,9 @@
 
 package im.vector.app.features.html
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ValueAnimator
 import android.content.Context
 import android.content.res.ColorStateList
 import android.graphics.BlurMaskFilter
@@ -18,6 +21,7 @@ import android.graphics.Typeface
 import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
+import android.graphics.drawable.LayerDrawable
 import android.os.SystemClock
 import android.text.Editable
 import android.text.Layout
@@ -55,11 +59,13 @@ import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.core.utils.epoxy.charsequence.ContentHashedSpan
 import im.vector.lib.core.utils.text.neutralizeDirectionOverrides
 import im.vector.lib.strings.CommonStrings
+import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.extensions.orTrue
 import org.matrix.android.sdk.api.session.room.send.MatrixItemSpan
 import org.matrix.android.sdk.api.util.MatrixItem
 import java.lang.ref.WeakReference
 import java.text.BreakIterator
+import java.util.WeakHashMap
 import kotlin.math.ceil
 
 /**
@@ -82,10 +88,21 @@ class PillImageSpan(
         private val roomId: String? = null,
 ) : ReplacementSpan(), MatrixItemSpan, ContentHashedSpan {
 
+    private val sourceItem = matrixItem
+    private val animateAvatars = avatarRenderer.animatesAvatars()
+
     override var matrixItem: MatrixItem = (matrixItem as? MatrixItem.UserItem)?.copy(presentationRoomId = roomId) ?: matrixItem
         private set
 
-    override fun contentHash() = matrixItem.hashCode()
+    override fun contentHash() = 31 * matrixItem.hashCode() + ThemeUtils.themeGeneration
+
+    internal fun canReuseForPreview(other: PillImageSpan, reusePlaceholders: Boolean): Boolean =
+            (reusePlaceholders || (!isAvatarPlaceholder && rawIcon != null)) &&
+                    ((sourceItem == other.sourceItem && itemResolver === other.itemResolver) ||
+                            (rawIcon != null && !isAvatarPlaceholder && matrixItem == other.matrixItem)) &&
+                    animateAvatars == other.animateAvatars && glideRequests === other.glideRequests &&
+                    context === other.context && roomId == other.roomId && bodyText == other.bodyText &&
+                    iconItem == avatarRenderer.displayedItem(matrixItem, roomId)
 
     // ChipDrawable draws its label straight to the canvas, so Twemoji sprite spans can't render
     // through it. When the name spanifies to sprites, the chip gets empty text (bounds widened by
@@ -124,19 +141,55 @@ class PillImageSpan(
     // paths that know how to rewind it. Declared above [pillDrawable], whose initialiser sets it.
     private var rawIcon: Drawable? = null
 
+    private var iconItem: MatrixItem? = null
+    private var isAvatarPlaceholder = false
+    private var drawnPlaceholder: Drawable? = null
+    private var hasDrawnAvatar = false
+    private var avatarFade: ValueAnimator? = null
+    private var chipThemeGeneration = ThemeUtils.themeGeneration
+
     private var pillDrawable = createChipDrawable()
     private var naturalWidth = pillDrawable.bounds.width()
     private var maxWidth: Int? = null
     private var fittedCap = -1
     private val target = PillImageSpanTarget(this)
     private var tv: WeakReference<TextView>? = null
+    private val boundViews = WeakHashMap<TextView, Boolean>()
     private val spoilerTextPaint = TextPaint()
 
     /** With [loadAvatar] false the pill can still learn its name, but never fetches an avatar. */
     @UiThread
     fun bind(textView: TextView, loadAvatar: Boolean = true) {
+        trace {
+            "bind view=${System.identityHashCode(textView)} viewId=${textView.id} previousView=${System.identityHashCode(tv?.get())} " +
+                    "shown=${textView.isShown} loadAvatar=$loadAvatar"
+        }
+        val viewChanged = tv?.get() !== textView
+        if (viewChanged && boundViews.keys.none { it.isShown && it.displaysPill() }) {
+            drawnPlaceholder = null
+            avatarFade?.cancel()
+        }
         tv = WeakReference(textView)
-        (context.staticTimelineHost() ?: TimelineRenderingScope.current())?.let { it.bindPill(this, matrixItem); return }
+        boundViews[textView] = loadAvatar
+        (context.staticTimelineHost() ?: TimelineRenderingScope.current())?.let {
+            trace { "bind delegated-to-static-host" }
+            it.bindPill(this, matrixItem)
+            return
+        }
+        if (iconItem != avatarRenderer.displayedItem(matrixItem, roomId)) {
+            if (target.request != null) glideRequests.clear(target)
+            drawnPlaceholder = null
+            hasDrawnAvatar = false
+            rebuildChip()
+            trace { "chip rebuilt after avatar presentation change" }
+            repaintBoundViews(trace = true)
+        }
+        val retainedAvatar = rawIcon
+        if (retainedAvatar != null && !isAvatarPlaceholder && chipThemeGeneration != ThemeUtils.themeGeneration) {
+            rebuildChip(retainedAvatar)
+            trace { "chip theme refreshed with loaded avatar" }
+            repaintBoundViews(trace = true)
+        }
         if (!loadAvatar) {
             resolveItemIfNeeded(withAvatar = false)
             return
@@ -145,12 +198,35 @@ class PillImageSpan(
         // animated avatar's frames reach the TextView.
         pillDrawable.callback = chipCallback
         // Picks the animation back up when a recycled row rebinds a pill that was parked below.
-        if (avatarRenderer.animatesAvatars()) rawIcon?.restartAnimation()
-        resolveItemIfNeeded(withAvatar = true)
-        if (useGenericIcon || hasCachedAvatar) return
+        if (viewChanged && avatarRenderer.animatesAvatars()) {
+            (rawIcon as? Animatable)?.takeUnless { it.isRunning }?.start()
+        }
+        if (resolveItemIfNeeded(withAvatar = true)) return
+        if (useGenericIcon || hasCachedAvatar) {
+            trace { "request skipped generic=$useGenericIcon cached=$hasCachedAvatar" }
+            return
+        }
         // Replacing a live request briefly restores its placeholder on every preview rebind.
-        if (target.request?.let { it.isRunning || it.isComplete } == true) return
-        avatarRenderer.render(glideRequests, matrixItem, target, forceCircle = true, roomId = roomId)
+        val request = target.request
+        if (request != null && (request.isRunning || request.isComplete)) {
+            trace { "request reused request=${System.identityHashCode(request)} running=${request.isRunning} complete=${request.isComplete}" }
+            return
+        }
+        requestAvatar(matrixItem, "bind")
+    }
+
+    private fun requestAvatar(item: MatrixItem, reason: String) {
+        val presented = iconItem ?: item
+        if (presented.avatarUrl.isNullOrEmpty() && presented.avatarDecryption == null) {
+            trace { "request skipped no-avatar reason=$reason" }
+            return
+        }
+        trace { "request submit reason=$reason" }
+        avatarRenderer.render(glideRequests, item, target, forceCircle = true, roomId = roomId)
+    }
+
+    internal inline fun trace(message: () -> String) {
+        DebugLog.i { "PILLDBG span=${System.identityHashCode(this)} ${message()}" }
     }
 
     fun limitWidthTo(width: Int): Boolean {
@@ -160,40 +236,53 @@ class PillImageSpan(
         return true
     }
 
-    private fun resolveItemIfNeeded(withAvatar: Boolean) {
-        val resolver = itemResolver ?: return
-        if (avatarResolutionRequested || (nameResolutionRequested && !withAvatar) || !matrixItem.avatarUrl.isNullOrEmpty()) return
+    private fun resolveItemIfNeeded(withAvatar: Boolean): Boolean {
+        val resolver = itemResolver ?: return false
+        if (avatarResolutionRequested || (nameResolutionRequested && !withAvatar) || !matrixItem.avatarUrl.isNullOrEmpty()) return false
         nameResolutionRequested = true
         avatarResolutionRequested = withAvatar
-        resolver.resolve(matrixItem) { resolved ->
-            if (withAvatar) {
-                applyResolvedItem(resolved, loadAvatar = true)
-            } else {
-                resolved.updateAvatar(matrixItem.avatarUrl).takeIf { it != matrixItem }?.let { applyResolvedItem(it, loadAvatar = false) }
-            }
-        }
+        trace { "resolve requested withAvatar=$withAvatar" }
+        val cached = resolver.resolve(matrixItem) {
+            val loadAvatar = withAvatar && boundViews.any { (view, allowed) -> allowed && view.displaysPill() }
+            if (withAvatar && !loadAvatar) avatarResolutionRequested = false
+            applyResolvedItem(it, loadAvatar)
+        } ?: return false
+        trace { "resolve cache-hit withAvatar=$withAvatar" }
+        applyResolvedItem(cached, loadAvatar = withAvatar)
+        return true
     }
 
-    // Redraw the pill now the server has told us what it points at.
     private fun applyResolvedItem(item: MatrixItem, loadAvatar: Boolean) {
-        matrixItem = (item as? MatrixItem.UserItem)?.copy(presentationRoomId = roomId) ?: item
+        val resolved = if (loadAvatar) item else item.updateAvatar(matrixItem.avatarUrl)
+        if (resolved == matrixItem) return
+        trace { "resolve applied hasAvatar=${!resolved.avatarUrl.isNullOrEmpty()} loadAvatar=$loadAvatar" }
+        matrixItem = (resolved as? MatrixItem.UserItem)?.copy(presentationRoomId = roomId) ?: resolved
         displayName = matrixItem.getBestName().neutralizeDirectionOverrides()
+        rebuildChip()
+        if (loadAvatar) pillDrawable.callback = chipCallback
+        if (loadAvatar && hasCachedAvatar) pillDrawable.chipIcon?.let(::fadeFromDrawnPlaceholder)
+        if (loadAvatar && !useGenericIcon && !hasCachedAvatar) requestAvatar(matrixItem, "resolved")
+        repaintBoundViews(trace = true)
+    }
+
+    private fun rebuildChip(retainedAvatar: Drawable? = null) {
         fullEmojiLabel = null
         emojiLabel = null
         emojiLabelPaint = null
         emojiLabelLayout = null
         emojiLabelLayoutWidth = -1
         textStyle = null
-        useGenericIcon = false
-        hasCachedAvatar = false
-        rawIcon = null
-        pillDrawable = createChipDrawable()
+        avatarFade?.cancel()
+        pillDrawable.callback = null
+        if (retainedAvatar == null) {
+            useGenericIcon = false
+            hasCachedAvatar = false
+            (rawIcon as? Animatable)?.stop()
+            rawIcon = null
+        }
+        pillDrawable = createChipDrawable(retainedAvatar)
         naturalWidth = pillDrawable.bounds.width()
         fittedCap = -1
-        if (loadAvatar) pillDrawable.callback = chipCallback
-        val textView = tv?.get() ?: return
-        if (loadAvatar && !useGenericIcon && !hasCachedAvatar) avatarRenderer.render(glideRequests, item, target, forceCircle = true, roomId = roomId)
-        textView.repaintSpan(this)
     }
 
     // ReplacementSpan *****************************************************************************
@@ -373,6 +462,11 @@ class PillImageSpan(
         pillDrawable.alpha = ((1f - blurFraction) * 255).toInt()
         pillDrawable.draw(canvas)
         pillDrawable.alpha = 255
+        if (isAvatarPlaceholder && !hasDrawnAvatar) {
+            drawnPlaceholder = pillDrawable.chipIcon
+        } else if (rawIcon != null && !isAvatarPlaceholder) {
+            hasDrawnAvatar = true
+        }
         emojiLabel?.let { drawEmojiLabel(canvas, it, blurFraction) }
         canvas.restore()
     }
@@ -431,13 +525,50 @@ class PillImageSpan(
         canvas.drawText(displayName, x, baseline.toFloat(), spoilerTextPaint)
     }
 
-    internal fun updateAvatarDrawable(drawable: Drawable?) {
+    internal fun updateAvatarDrawable(drawable: Drawable?, ready: Boolean = true) {
+        avatarFade?.cancel()
         (rawIcon as? Animatable)?.stop()
+        rawIcon = null
+        isAvatarPlaceholder = !ready
         val icon = drawable?.let { prepareIcon(it) }
-        pillDrawable.chipIcon = icon
+        if (ready && icon != null) fadeFromDrawnPlaceholder(icon) else pillDrawable.chipIcon = icon
         // The raw drawable, not the wrapper: only it has the rewind-to-first-frame paths.
         if (avatarRenderer.animatesAvatars()) rawIcon?.restartAnimation()
-        tv?.get()?.repaintSpan(this)
+        repaintBoundViews(trace = true)
+    }
+
+    internal fun onAvatarReady(drawable: Drawable) {
+        if (iconItem == avatarRenderer.displayedItem(matrixItem, roomId)) {
+            updateAvatarDrawable(drawable)
+        } else {
+            trace { "target ready ignored after avatar presentation change" }
+        }
+    }
+
+    private fun fadeFromDrawnPlaceholder(icon: Drawable) {
+        val previous = drawnPlaceholder
+        drawnPlaceholder = null
+        val chip = pillDrawable
+        if (previous == null || boundViews.keys.none { it.isShown && it.displaysPill() } || PerformanceMode.enabled) {
+            chip.chipIcon = icon
+            return
+        }
+        trace { "avatar fade started" }
+        val fading = AvatarRenderer.FadeOverlayDrawable(previous)
+        chip.chipIcon = LayerDrawable(arrayOf(icon, fading))
+        val animator = ValueAnimator.ofInt(255, 0).apply {
+            duration = AvatarRenderer.FADE_MS
+            addUpdateListener { fading.overlayAlpha = it.animatedValue as Int }
+            addListener(object : AnimatorListenerAdapter() {
+                override fun onAnimationEnd(animation: Animator) {
+                    if (avatarFade !== animation) return
+                    avatarFade = null
+                    chip.chipIcon = icon
+                }
+            })
+        }
+        avatarFade = animator
+        animator.start()
     }
 
     /**
@@ -460,18 +591,28 @@ class PillImageSpan(
     private fun circular(drawable: Drawable): Drawable =
             if (drawable is BitmapDrawable || drawable is TextDrawable) drawable else ShapeClipDrawable(drawable, AvatarShape.CIRCLE)
 
+    private fun TextView.displaysPill(): Boolean = ((text as? Spanned)?.getSpanStart(this@PillImageSpan) ?: -1) >= 0
+
+    private fun repaintBoundViews(trace: Boolean = false, shownOnly: Boolean = false): Boolean {
+        var repainted = false
+        for (view in boundViews.keys.toList()) {
+            if (!view.displaysPill()) {
+                if (trace) this.trace { "repaint skipped recycled view=${System.identityHashCode(view)}" }
+            } else if (!shownOnly || view.isShown) {
+                view.repaintSpan(this, trace)
+                repainted = true
+            }
+        }
+        return repainted
+    }
+
     private val chipCallback = object : Drawable.Callback {
         override fun invalidateDrawable(who: Drawable) {
-            val view = tv?.get()
-            if (view == null || !view.isShown) {
+            if (!repaintBoundViews(shownOnly = true)) {
                 // Nothing is painting this pill (a recycled row, or a cached message scrolled off): frames
                 // nobody draws only take decode time from the pills that are on screen. [draw] restarts it.
                 (rawIcon as? Animatable)?.stop()
-                return
             }
-            // Not view.invalidate(): the TextView replays its display list without re-running this span's
-            // draw, so frames never reach the screen (see [repaintSpan]).
-            view.repaintSpan(this@PillImageSpan)
         }
 
         override fun scheduleDrawable(who: Drawable, what: Runnable, `when`: Long) {
@@ -485,11 +626,15 @@ class PillImageSpan(
 
     // Private methods *****************************************************************************
 
-    private fun createChipDrawable(): ChipDrawable {
+    private fun createChipDrawable(retainedAvatar: Drawable? = null): ChipDrawable {
+        chipThemeGeneration = ThemeUtils.themeGeneration
         val textPadding = context.resources.getDimension(im.vector.lib.ui.styles.R.dimen.pill_text_padding)
         val item = matrixItem
+        val presented = avatarRenderer.displayedItem(item, roomId)
+        iconItem = presented
         val host = context.staticTimelineHost() ?: TimelineRenderingScope.current()
         val icon = when {
+            retainedAvatar != null -> circular(retainedAvatar)
             host != null -> host.pillAvatar(item)
             item is MatrixItem.RoomAliasItem && item.avatarUrl.isNullOrEmpty() &&
                     item.displayName == context.getString(CommonStrings.pill_message_in_room, item.id) -> {
@@ -508,14 +653,20 @@ class PillImageSpan(
                 useGenericIcon = true
                 AppCompatResources.getDrawable(context, R.drawable.ic_user_round)
             }
+            presented.avatarUrl.isNullOrEmpty() && presented.avatarDecryption == null -> avatarRenderer.getPlaceholderDrawable(presented, forceCircle = true)
             else -> {
                 try {
                     prepareIcon(avatarRenderer.getCachedDrawable(glideRequests, item, forceCircle = true, roomId = roomId))
                             .also { hasCachedAvatar = true }
                 } catch (exception: Exception) {
-                    avatarRenderer.getPlaceholderDrawable(item, forceCircle = true)
+                    avatarRenderer.getPlaceholderDrawable(presented, forceCircle = true)
                 }
             }
+        }
+        isAvatarPlaceholder = retainedAvatar == null && host == null && !useGenericIcon && !hasCachedAvatar
+        trace {
+            "icon built staticHost=${host != null} generic=$useGenericIcon cached=$hasCachedAvatar " +
+                    "hasAvatar=${!item.avatarUrl.isNullOrEmpty()} drawable=${icon?.javaClass?.simpleName}"
         }
 
         val spanified = displayName.prepareForDisplay()
@@ -641,6 +792,35 @@ fun TextView.bindPillImageSpans(loadAvatars: Boolean = true) {
     spanned.getSpans(0, spanned.length, PillImageSpan::class.java).forEach { it.bind(this, loadAvatars) }
 }
 
+internal fun TextView.reusePillAvatars(incoming: CharSequence?): CharSequence? =
+        (incoming as? Spanned)?.reusePillsFrom(reusePlaceholders = false, sameRanges = false) { text as? Spanned } ?: incoming
+
+internal fun Spanned.reusePillsFrom(
+        reusePlaceholders: Boolean,
+        sameRanges: Boolean,
+        previousText: () -> Spanned?,
+): Spanned {
+    val pills = getSpans(0, length, PillImageSpan::class.java)
+    if (pills.isEmpty()) return this
+    val previous = previousText() ?: return this
+    if (previous === this) return this
+    val candidates = previous.getSpans(0, previous.length, PillImageSpan::class.java).filterTo(mutableListOf()) { getSpanStart(it) < 0 }
+    var result: SpannableStringBuilder? = null
+    for (pill in pills) {
+        val start = getSpanStart(pill)
+        val end = getSpanEnd(pill)
+        val unchanged = candidates.firstOrNull {
+            (!sameRanges || (previous.getSpanStart(it) == start && previous.getSpanEnd(it) == end)) &&
+                    it.canReuseForPreview(pill, reusePlaceholders)
+        } ?: continue
+        candidates.remove(unchanged)
+        val builder = result ?: SpannableStringBuilder(this).also { result = it }
+        builder.removeSpan(pill)
+        builder.setSpan(unchanged, start, end, getSpanFlags(pill))
+    }
+    return result ?: this
+}
+
 /** Caps each pill in a one-line preview at the view's width: Android drops an oversized replacement span to "…" before the chip can shorten its label. */
 fun TextView.limitPillWidthsToView() {
     if (width == 0) {
@@ -661,17 +841,29 @@ private class PillImageSpanTarget(pillImageSpan: PillImageSpan) : SimpleTarget<D
 
     private val pillImageSpan = WeakReference(pillImageSpan)
 
+    override fun onLoadStarted(placeholder: Drawable?) {
+        super.onLoadStarted(placeholder)
+        trace("started", placeholder)
+    }
+
     override fun onResourceReady(drawable: Drawable, transition: Transition<in Drawable>?) {
-        updateWith(drawable)
+        trace("ready", drawable)
+        pillImageSpan.get()?.onAvatarReady(drawable)
+    }
+
+    override fun onLoadFailed(errorDrawable: Drawable?) {
+        super.onLoadFailed(errorDrawable)
+        trace("failed", errorDrawable)
     }
 
     override fun onLoadCleared(placeholder: Drawable?) {
-        updateWith(placeholder)
+        trace("cleared", placeholder)
+        pillImageSpan.get()?.updateAvatarDrawable(placeholder, ready = false)
     }
 
-    private fun updateWith(drawable: Drawable?) {
-        pillImageSpan.get()?.apply {
-            updateAvatarDrawable(drawable)
+    private fun trace(event: String, drawable: Drawable?) {
+        pillImageSpan.get()?.trace {
+            "target $event request=${System.identityHashCode(request)} drawable=${drawable?.javaClass?.simpleName}"
         }
     }
 }

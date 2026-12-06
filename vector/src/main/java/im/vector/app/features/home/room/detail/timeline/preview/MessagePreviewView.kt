@@ -47,6 +47,7 @@ import im.vector.app.features.html.EventHtmlRenderer
 import im.vector.app.features.html.PillsPostProcessor
 import im.vector.app.features.html.applyEmoteLineSpacing
 import im.vector.app.features.html.bindPillImageSpans
+import im.vector.app.features.html.reusePillAvatars
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.MediaPlaceholderDrawable
 import im.vector.app.features.themes.ThemeUtils
@@ -287,7 +288,7 @@ class MessagePreviewView @JvmOverloads constructor(
         clearRich()
         textView.isVisible = true
         textView.movementMethod = null
-        textView.text = text
+        textView.text = textView.reusePillAvatars(text)
         textView.bindPillImageSpans()
         applyTextStyle(style)
         expandable.isVisible = true

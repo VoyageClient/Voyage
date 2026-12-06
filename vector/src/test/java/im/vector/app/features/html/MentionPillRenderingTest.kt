@@ -8,8 +8,10 @@
 package im.vector.app.features.html
 
 import android.graphics.Paint
+import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.Drawable
 import android.text.Spanned
+import android.widget.LinearLayout
 import android.widget.TextView
 import com.bumptech.glide.request.target.Target
 import im.vector.app.core.di.ActiveSessionHolder
@@ -21,17 +23,26 @@ import im.vector.app.features.home.room.detail.timeline.format.DisplayableEventF
 import im.vector.app.features.home.room.detail.timeline.helper.ForwardedMessagePresenter
 import im.vector.app.features.home.room.detail.timeline.helper.MatrixItemColorProvider
 import im.vector.app.features.home.room.detail.timeline.render.EventTextRenderer
+import im.vector.app.features.home.room.detail.timeline.render.RichMessageBodyRenderer
 import im.vector.app.features.home.room.detail.timeline.render.RoomMentionSource
 import im.vector.app.features.home.room.detail.timeline.tools.linkify
 import im.vector.app.features.pgp.PgpDecryptor
 import im.vector.app.features.settings.VectorPreferences
+import im.vector.app.features.themes.ThemeUtils
 import im.vector.app.features.translation.MessageTranslationStore
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.mockkObject
 import io.mockk.verify
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.amshove.kluent.shouldBeEqualTo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -93,8 +104,12 @@ class MentionPillRenderingTest {
             mockk<VectorPreferences>(relaxed = true),
             noCodePalette(),
     )
-    private val avatarRenderer = mockk<AvatarRenderer>(relaxed = true)
-    private val resolver = mockk<PillItemResolver>(relaxed = true)
+    private val avatarRenderer = mockk<AvatarRenderer>(relaxed = true).also {
+        every { it.displayedItem(any<MatrixItem>(), any()) } answers { firstArg() }
+    }
+    private val resolver = mockk<PillItemResolver>().also {
+        every { it.resolve(any(), any()) } returns null
+    }
 
     @Test
     fun `given an anchor mention, when rendering in a biography, then it is a pill`() {
@@ -253,6 +268,7 @@ class MentionPillRenderingTest {
     fun `given avatars are hidden, when a pill is looked up, then it takes the name but not the avatar`() {
         every { resolver.resolve(any(), any()) } answers {
             secondArg<(MatrixItem) -> Unit>()(MatrixItem.UserItem(strangerUser, "Stranger", "mxc://example.org/avatar"))
+            null
         }
         val rendered = render("""<a href="https://matrix.to/#/$strangerUser">$strangerUser</a>""", roomId)
 
@@ -263,6 +279,138 @@ class MentionPillRenderingTest {
 
         rendered.pills().map { it.getBestName() to it.avatarUrl } shouldBeEqualTo listOf("Stranger" to null)
         verify(exactly = 0) { avatarRenderer.render(any<GlideRequests>(), any<MatrixItem>(), any<Target<Drawable>>(), any()) }
+    }
+
+    @Test
+    fun `given an avatar resolved before a rebuild, when a new pill binds, then it uses the cached avatar immediately`() = runBlocking {
+        val avatar = "mxc://example.org/avatar"
+        coEvery { session.profileService().getProfileAsUser(strangerUser) } returns User(strangerUser, displayName = "Stranger", avatarUrl = avatar)
+        val itemResolver = PillItemResolver(sessionHolder, this)
+        val fetched = CompletableDeferred<MatrixItem>()
+        itemResolver.resolve(MatrixItem.UserItem(strangerUser, null)) { fetched.complete(it) }
+        assertEquals(avatar, withTimeout(5_000) { fetched.await() }.avatarUrl)
+
+        every {
+            avatarRenderer.getCachedDrawable(any(), match { it.avatarUrl == avatar }, forceCircle = true, roomId = roomId)
+        } returns ColorDrawable(0)
+        val html = """<a href="https://matrix.to/#/$strangerUser">Stranger</a>"""
+        val rebuilt = render(html, roomId, itemResolver = itemResolver)
+        val previewView = TextView(context).apply {
+            text = rebuilt
+            bindPillImageSpans()
+        }
+        assertEquals(avatar, rebuilt.pills().single().avatarUrl)
+        withThemeRefresh { previewView.bindPillImageSpans() }
+        verify(exactly = 1) {
+            avatarRenderer.getCachedDrawable(any(), match { it.avatarUrl == avatar }, forceCircle = true, roomId = roomId)
+        }
+
+        val hidden = render(html, roomId, itemResolver = itemResolver)
+        TextView(context).apply {
+            text = hidden
+            bindPillImageSpans(loadAvatars = false)
+        }
+        assertEquals(null, hidden.pills().single().avatarUrl)
+        verify(exactly = 0) { avatarRenderer.render(any<GlideRequests>(), any<MatrixItem>(), any<Target<Drawable>>(), any(), any()) }
+    }
+
+    @Test
+    fun `a visible preview keeps the loaded pill when surrounding text changes unless its avatar is hidden`() {
+        val avatar = "mxc://example.org/avatar"
+        every { session.roomService().getRoomMember(knownUser, roomId) } returns
+                RoomMemberSummary(Membership.JOIN, knownUser, displayName = "Alice", avatarUrl = avatar)
+        every {
+            avatarRenderer.getCachedDrawable(any(), match { it.avatarUrl == avatar }, forceCircle = true, roomId = roomId)
+        } returns ColorDrawable(0)
+        val html = """<a href="https://matrix.to/#/$knownUser">Alice</a>"""
+        val preview = TextView(context).apply {
+            text = render(html, roomId)
+            bindPillImageSpans()
+        }
+        val loadedPill = (preview.text as Spanned).getSpans(0, preview.length(), PillImageSpan::class.java).single()
+        every { avatarRenderer.getCachedDrawable(any(), any(), any(), any()) } throws IllegalStateException("Cache miss")
+        val updated = render("Edited $html", roomId)
+        preview.text = preview.reusePillAvatars(updated)
+        preview.bindPillImageSpans()
+        assertSame(loadedPill, (preview.text as Spanned).getSpans(0, preview.length(), PillImageSpan::class.java).single())
+        verify(exactly = 0) { avatarRenderer.render(any<GlideRequests>(), any<MatrixItem>(), any<Target<Drawable>>(), any(), any()) }
+
+        every { avatarRenderer.displayedItem(any<MatrixItem>(), roomId) } answers { firstArg<MatrixItem>().updateAvatar(null) }
+        preview.bindPillImageSpans(loadAvatars = false)
+        assertTrue(loadedPill.canReuseForPreview(loadedPill, reusePlaceholders = true))
+        assertFalse(loadedPill.canReuseForPreview(loadedPill, reusePlaceholders = false))
+    }
+
+    @Test
+    fun `an avatar update repaints the views still displaying its pill`() {
+        val avatar = "mxc://example.org/avatar"
+        every { session.roomService().getRoomMember(knownUser, roomId) } returns
+                RoomMemberSummary(Membership.JOIN, knownUser, displayName = "Alice", avatarUrl = avatar)
+        val rendered = render("""<a href="https://matrix.to/#/$knownUser">Alice</a>""", roomId)
+        val pill = rendered.getSpans(0, rendered.length, PillImageSpan::class.java).single()
+        val first = CountingTextView().apply {
+            text = rendered
+            bindPillImageSpans()
+        }
+        val second = CountingTextView().apply {
+            text = rendered
+            bindPillImageSpans()
+        }
+        first.setTextCalls = 0
+        second.setTextCalls = 0
+        pill.onAvatarReady(ColorDrawable(0))
+        assertEquals(1, first.setTextCalls)
+        assertEquals(1, second.setTextCalls)
+
+        first.text = "Recycled"
+        first.setTextCalls = 0
+        second.setTextCalls = 0
+        pill.onAvatarReady(ColorDrawable(0))
+        assertEquals(0, first.setTextCalls)
+        assertEquals(1, second.setTextCalls)
+    }
+
+    @Test
+    fun `rebuilding a rich message for a theme change keeps its loaded pill`() {
+        val avatar = "mxc://example.org/avatar"
+        every { session.roomService().getRoomMember(knownUser, roomId) } returns
+                RoomMemberSummary(Membership.JOIN, knownUser, displayName = "Alice", avatarUrl = avatar)
+        every {
+            avatarRenderer.getCachedDrawable(any(), match { it.avatarUrl == avatar }, forceCircle = true, roomId = roomId)
+        } returns ColorDrawable(0)
+        val preferences = mockk<VectorPreferences>(relaxed = true)
+        val richRenderer = RichMessageBodyRenderer({ renderer }, mockk(relaxed = true), preferences, noCodePalette())
+        val postProcessor = PillsPostProcessor(roomId, context, avatarRenderer, sessionHolder, resolver, preferences)
+        val container = LinearLayout(context)
+        val body = listOf(BodySegment.Html("""<a href="https://matrix.to/#/$knownUser">Alice</a>"""))
+
+        fun renderPill(): PillImageSpan {
+            richRenderer.render(container, body, arrayOf(postProcessor), null, onClick = {}, onLongClick = { false })
+            val text = (container.getChildAt(0) as TextView).text as Spanned
+            return text.getSpans(0, text.length, PillImageSpan::class.java).single()
+        }
+
+        val loaded = renderPill()
+        every { avatarRenderer.getCachedDrawable(any(), any(), any(), any()) } throws IllegalStateException("Cache miss")
+        withThemeRefresh { assertSame(loaded, renderPill()) }
+        verify(exactly = 0) { avatarRenderer.render(any<GlideRequests>(), any<MatrixItem>(), any<Target<Drawable>>(), any(), any()) }
+    }
+
+    private inner class CountingTextView : TextView(context) {
+        var setTextCalls = 0
+
+        override fun setText(text: CharSequence?, type: BufferType?) {
+            super.setText(text, type)
+            setTextCalls++
+        }
+    }
+
+    private fun withThemeRefresh(block: () -> Unit) {
+        val generation = ThemeUtils.themeGeneration + 1
+        mockkObject(ThemeUtils) {
+            every { ThemeUtils.themeGeneration } returns generation
+            block()
+        }
     }
 
     @Test
@@ -316,11 +464,12 @@ class MentionPillRenderingTest {
             mentionedAt: Long? = null,
             showLatestProfile: Boolean = false,
             senders: List<SenderInfo> = emptyList(),
+            itemResolver: PillItemResolver = resolver,
     ): Spanned {
         val preferences = mockk<VectorPreferences>(relaxed = true).also { every { it.showLiveSenderInfo() } returns showLatestProfile }
-        val pills = PillsPostProcessor(roomId, context, avatarRenderer, sessionHolder, resolver, preferences)
+        val pills = PillsPostProcessor(roomId, context, avatarRenderer, sessionHolder, itemResolver, preferences)
         pills.rememberSenders(senders)
-        val textRenderer = EventTextRenderer(roomId, context, avatarRenderer, sessionHolder, mockk(relaxed = true), preferences, resolver)
+        val textRenderer = EventTextRenderer(roomId, context, avatarRenderer, sessionHolder, mockk(relaxed = true), preferences, itemResolver)
         val rendered = renderer.render(html, pills.forEvent(mentionedAt)) as Spanned
         val textView = TextView(context)
         renderer.setTextWithPlugins(textView, textRenderer.render(rendered).linkify(null))

@@ -11,6 +11,8 @@ import android.content.Context
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.text.SpannableStringBuilder
+import android.text.Spanned
 import android.text.method.MovementMethod
 import android.util.TypedValue
 import android.view.Gravity
@@ -35,13 +37,17 @@ import im.vector.app.features.home.room.detail.timeline.tools.linkify
 import im.vector.app.features.html.Alignment
 import im.vector.app.features.html.BodySegment
 import im.vector.app.features.html.EventHtmlRenderer
+import im.vector.app.features.html.PillImageSpan
 import im.vector.app.features.html.QuoteMarginSpan
 import im.vector.app.features.html.TableCellData
 import im.vector.app.features.html.TableRowData
+import im.vector.app.features.html.bindPillImageSpans
 import im.vector.app.features.html.highlight.CodeBlockHighlighter
 import im.vector.app.features.html.highlight.CodePalette
+import im.vector.app.features.html.reusePillsFrom
 import im.vector.app.features.settings.VectorPreferences
 import im.vector.app.features.themes.ThemeUtils
+import java.lang.ref.WeakReference
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -96,8 +102,10 @@ class RichMessageBodyRenderer @Inject constructor(
         binding.onClick = onClick
         binding.onLongClick = onLongClick
         val codePalette = ctx.staticTimelineHost()?.codePalette ?: TimelineRenderingScope.current()?.codePalette ?: vectorPreferences.codeBlockPalette()
+        val themeGeneration = ThemeUtils.themeGeneration
         if (container.childCount > 0 &&
                 binding.codePalette == codePalette &&
+                binding.themeGeneration == themeGeneration &&
                 binding.segments == segments &&
                 binding.interactive == interactive &&
                 binding.fullBleed == fullBleed &&
@@ -109,51 +117,63 @@ class RichMessageBodyRenderer @Inject constructor(
                 (container.getChildAt(container.childCount - 1) as? AppCompatTextView)?.text = footer
                 binding.footer = footer
             }
+            binding.pillViews.forEach { it.get()?.bindPillImageSpans() }
             return
         }
         binding.segments = segments
         binding.codePalette = codePalette
+        binding.themeGeneration = themeGeneration
         binding.interactive = interactive
         binding.fullBleed = fullBleed
         binding.noticeStyle = noticeStyle
         binding.hasMovement = movementMethod != null
         binding.replyHeader = replyHeader
         binding.footer = footer
+        binding.previousPills = if (ctx.staticTimelineHost() == null && TimelineRenderingScope.current() == null && binding.pillViews.isNotEmpty()) {
+            SpannableStringBuilder().apply { binding.pillViews.forEach { it.get()?.let { view -> append(view.text) } } }
+        } else {
+            null
+        }
+        binding.pillViews.clear()
 
-        container.removeAllViews()
-        if (replyHeader != null) {
-            container.addView(buildReplyHeaderView(ctx, replyHeader, movementMethod, binding))
-        }
-        segments.forEach { segment ->
-            when (segment) {
-                is BodySegment.Html ->
-                    container.addView(
-                            buildTextView(ctx, segment.html, postProcessors, movementMethod, binding, defaultColorAttr, interactive, urlClickCallback)
-                    )
-                is BodySegment.Table ->
-                    container.addView(
-                            buildTable(ctx, segment.rows, postProcessors, movementMethod, binding, defaultColorAttr, interactive, urlClickCallback)
-                                    .coveredIfSpoiler(segment.spoiler, interactive, binding)
-                                    .quoted(segment.quoteDepth, defaultColorAttr)
-                    )
-                is BodySegment.Code ->
-                    container.addView(
-                            buildCodeBlock(ctx, segment, codePalette, interactive, fullBleed, binding)
-                                    .coveredIfSpoiler(segment.spoiler, interactive, binding)
-                                    .quoted(segment.quoteDepth, defaultColorAttr)
-                    )
+        try {
+            container.removeAllViews()
+            if (replyHeader != null) {
+                container.addView(buildReplyHeaderView(ctx, replyHeader, movementMethod, binding))
             }
-        }
-        if (footer != null) {
-            container.addView(AppCompatTextView(ctx).apply {
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
-                setTextColor(themeColor(ctx, defaultColorAttr))
-                text = footer
-                this.movementMethod = movementMethod
-                setOnClickListener { binding.onClick(it) }
-                setOnLongClickListener { binding.onLongClick(it) }
-            })
+            segments.forEach { segment ->
+                when (segment) {
+                    is BodySegment.Html ->
+                        container.addView(
+                                buildTextView(ctx, segment.html, postProcessors, movementMethod, binding, defaultColorAttr, interactive, urlClickCallback)
+                        )
+                    is BodySegment.Table ->
+                        container.addView(
+                                buildTable(ctx, segment.rows, postProcessors, movementMethod, binding, defaultColorAttr, interactive, urlClickCallback)
+                                        .coveredIfSpoiler(segment.spoiler, interactive, binding)
+                                        .quoted(segment.quoteDepth, defaultColorAttr)
+                        )
+                    is BodySegment.Code ->
+                        container.addView(
+                                buildCodeBlock(ctx, segment, codePalette, interactive, fullBleed, binding)
+                                        .coveredIfSpoiler(segment.spoiler, interactive, binding)
+                                        .quoted(segment.quoteDepth, defaultColorAttr)
+                        )
+                }
+            }
+            if (footer != null) {
+                container.addView(AppCompatTextView(ctx).apply {
+                    layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
+                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
+                    setTextColor(themeColor(ctx, defaultColorAttr))
+                    text = footer
+                    this.movementMethod = movementMethod
+                    setOnClickListener { binding.onClick(it) }
+                    setOnLongClickListener { binding.onLongClick(it) }
+                })
+            }
+        } finally {
+            binding.previousPills = null
         }
     }
 
@@ -175,12 +195,27 @@ class RichMessageBodyRenderer @Inject constructor(
         var onLongClick: (View) -> Boolean = { false }
         var segments: List<BodySegment>? = null
         var codePalette: CodePalette? = null
+        var themeGeneration = -1
         var interactive = false
         var fullBleed = false
         var noticeStyle = false
         var hasMovement = false
         var replyHeader: CharSequence? = null
         var footer: CharSequence? = null
+        val pillViews = mutableListOf<WeakReference<TextView>>()
+        var previousPills: SpannableStringBuilder? = null
+    }
+
+    private fun bindRichText(view: TextView, text: CharSequence, binding: RichBodyBinding) {
+        val rendered = (text as? Spanned)?.reusePillsFrom(reusePlaceholders = false, sameRanges = false) { binding.previousPills } ?: text
+        htmlRenderer.get().setTextWithPlugins(view, rendered)
+        val displayed = view.text as? Spanned ?: return
+        val pills = displayed.getSpans(0, displayed.length, PillImageSpan::class.java)
+        if (pills.isNotEmpty()) {
+            pills.forEach { binding.previousPills?.removeSpan(it) }
+            binding.pillViews.add(WeakReference(view))
+            view.bindPillImageSpans()
+        }
     }
 
     private fun buildReplyHeaderView(
@@ -197,7 +232,7 @@ class RichMessageBodyRenderer @Inject constructor(
         tv.setTextColor(themeColor(ctx, im.vector.lib.ui.styles.R.attr.vctr_content_primary))
         tv.setOnClickListener { binding.onClick(it) }
         tv.setOnLongClickListener { binding.onLongClick(it) }
-        htmlRenderer.get().setTextWithPlugins(tv, header)
+        bindRichText(tv, header, binding)
         // After the plugin pass: Markwon's CorePlugin force-installs a LinkMovementMethod on a
         // movement-less view, so a deliberate null (inert links) has to be re-asserted.
         tv.movementMethod = movementMethod
@@ -218,7 +253,7 @@ class RichMessageBodyRenderer @Inject constructor(
         tv.layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT)
         tv.setTextSize(TypedValue.COMPLEX_UNIT_SP, 15.5f)
         tv.setTextColor(themeColor(ctx, defaultColorAttr))
-        htmlRenderer.get().setTextWithPlugins(tv, htmlRenderer.get().render(html, *postProcessors).linkify(urlClickCallback))
+        bindRichText(tv, htmlRenderer.get().render(html, *postProcessors).linkify(urlClickCallback), binding)
         tv.setReadOnlySelectable(interactive)
         // After the plugin pass, which would replace a deliberate null (see buildReplyHeaderView),
         // and after the selectable toggle, which installs its own movement method.
@@ -489,7 +524,7 @@ class RichMessageBodyRenderer @Inject constructor(
         if (cellHtml.isEmpty()) {
             tv.text = ""
         } else {
-            htmlRenderer.get().setTextWithPlugins(tv, htmlRenderer.get().render(cellHtml, *postProcessors).linkify(urlClickCallback))
+            bindRichText(tv, htmlRenderer.get().render(cellHtml, *postProcessors).linkify(urlClickCallback), binding)
         }
         tv.setReadOnlySelectable(interactive)
         // After the plugin pass, which would replace a deliberate null (see buildReplyHeaderView),
