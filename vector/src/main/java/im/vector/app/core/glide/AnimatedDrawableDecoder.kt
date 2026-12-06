@@ -8,6 +8,8 @@
 package im.vector.app.core.glide
 
 import android.graphics.drawable.Drawable
+import android.os.Handler
+import android.os.Looper
 import com.bumptech.glide.load.EncodeStrategy
 import com.bumptech.glide.load.Options
 import com.bumptech.glide.load.ResourceDecoder
@@ -96,8 +98,25 @@ private class SampledLoader(private val delegate: Loader, val sampleSize: Int) :
 /** Keeps the APNG's bytes, which are what [ApngSourceEncoder] stores as its resource-cache entry. */
 internal class SourceApngDrawable(loader: Loader, val source: ByteBuffer) : APNGDrawable(loader) {
 
+    @Volatile
+    var hasFrame = false
+        private set
+
     override fun createFrameSeqDecoder(loader: Loader, listener: FrameSeqDecoder.RenderListener): APNGDecoder =
             SampledApngDecoder(loader, listener, (loader as? SampledLoader)?.sampleSize ?: 1)
+
+    override fun onRender(byteBuffer: ByteBuffer) {
+        if (!isRunning) return
+        val firstFrame = !hasFrame
+        super.onRender(byteBuffer)
+        hasFrame = true
+        // The library posts its own invalidation before hasFrame is set.
+        if (firstFrame) mainHandler.post { invalidateSelf() }
+    }
+
+    companion object {
+        private val mainHandler by lazy { Handler(Looper.getMainLooper()) }
+    }
 }
 
 // penfeizhou sizes the frame buffer by the sample size at first parse, so it must be set up front.

@@ -54,6 +54,7 @@ import im.vector.app.features.home.room.detail.timeline.url.PreviewUrlUiState
 import im.vector.app.features.home.room.detail.timeline.view.ScMessageBubbleWrapView
 import im.vector.app.features.home.room.detail.timeline.view.canHideAvatars
 import im.vector.app.features.home.room.detail.timeline.view.infoInBubbles
+import im.vector.app.features.html.bindEmoteImageSpans
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.strings.CommonStrings
 import org.matrix.android.sdk.api.session.permalinks.PermalinkService
@@ -181,6 +182,7 @@ abstract class AbsMessageItem<H : AbsMessageItem.Holder>(
                 holder.threadSummaryConstraintLayout.isVisible = threadDetails.isRootThread
                 holder.threadSummaryCounterTextView.text = "${threadDetails.numberOfThreads}"
                 holder.threadSummaryInfoTextView.text = (attributes.threadSummaryFormatted ?: attributes.decryptionErrorMessage)?.prepareForDisplay()
+                holder.threadSummaryInfoTextView.bindEmoteImageSpans()
                 // Colour only: this one-line chip already sits behind a counter and avatar, so the trash icon would crowd it.
                 holder.threadSummaryInfoTextView.setTextColor(
                         ThemeUtils.getColor(

@@ -7,6 +7,7 @@
 
 package im.vector.app.features.home.room.detail.timeline.render
 
+import android.text.Spanned
 import im.vector.app.core.di.ActiveSessionHolder
 import im.vector.app.core.extensions.toCachedTimelineEvent
 import im.vector.app.core.resources.ColorProvider
@@ -14,6 +15,8 @@ import im.vector.app.core.resources.StringProvider
 import im.vector.app.features.home.room.detail.timeline.format.DecryptionFailureFormatter
 import im.vector.app.features.home.room.detail.timeline.format.NoticeEventFormatter
 import im.vector.app.features.home.room.detail.timeline.helper.isEditEvent
+import im.vector.app.features.html.EmoteImageSpan
+import im.vector.app.features.html.toPreviewEmoticonHtml
 import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -241,7 +244,7 @@ class ProcessBodyOfReplyToEventUseCase @Inject constructor(
             // Any non-message clear type (membership change, reaction, redaction, state, …):
             // render the notice text the timeline shows, greyed to look muted.
             getClearType() != EventType.MESSAGE ->
-                "<font color=\"${noticeColorHex()}\">" + escapeHtml(noticePreview(timelineEvent, roomId)) + "</font>"
+                "<font color=\"${noticeColorHex()}\">" + noticePreviewHtml(timelineEvent, roomId) + "</font>"
             else -> {
                 // Real message (plaintext or decrypted). Prefer the latest edited content so the
                 // preview reflects the current state rather than the original form.
@@ -293,16 +296,27 @@ class ProcessBodyOfReplyToEventUseCase @Inject constructor(
         }
     }
 
-    private fun Event.noticePreview(timelineEvent: TimelineEvent?, roomId: String): String {
+    private fun Event.noticePreviewHtml(timelineEvent: TimelineEvent?, roomId: String): String {
         val isDm = activeSessionHolder.getSafeActiveSession()
                 ?.getRoom(roomId)
                 ?.roomSummary()
                 ?.isDirect
                 .orFalse()
-        return (timelineEvent?.let { noticeEventFormatter.format(it, isDm) }
-                ?: noticeEventFormatter.format(this, senderId, isDm))
-                ?.toString()
-                ?: noticeEventFormatter.formatDebugOrUnhandled(this).toString()
+        val notice = timelineEvent?.let { noticeEventFormatter.format(it, isDm) }
+                ?: noticeEventFormatter.format(this, senderId, isDm)
+                ?: noticeEventFormatter.formatDebugOrUnhandled(this)
+        val spanned = notice as? Spanned ?: return escapeHtml(notice.toString())
+        val emotes = spanned.getSpans(0, spanned.length, EmoteImageSpan::class.java)
+        return buildString {
+            var cursor = 0
+            emotes.sortedBy(spanned::getSpanStart).forEach { span ->
+                val start = spanned.getSpanStart(span)
+                append(escapeHtml(spanned.subSequence(cursor, start).toString()))
+                append(span.toPreviewEmoticonHtml())
+                cursor = spanned.getSpanEnd(span)
+            }
+            append(escapeHtml(spanned.subSequence(cursor, spanned.length).toString()))
+        }
     }
 
     // Truncate by *visible* character count while keeping the markup well-formed: never cut in

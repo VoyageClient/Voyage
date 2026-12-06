@@ -9,7 +9,6 @@
 
 package im.vector.app.features.html
 
-import android.animation.ValueAnimator
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
@@ -18,32 +17,29 @@ import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.SystemClock
+import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.ReplacementSpan
 import android.widget.TextView
 import androidx.core.graphics.drawable.toDrawable
+import androidx.core.view.ViewCompat
 import com.bumptech.glide.request.target.SimpleTarget
 import com.bumptech.glide.request.transition.Transition
-import im.vector.app.BuildConfig
 import im.vector.app.R
 import im.vector.app.core.glide.GlideApp
+import im.vector.app.core.glide.SourceApngDrawable
 import im.vector.app.core.ui.PerformanceMode
+import im.vector.app.features.home.room.detail.timeline.render.TimelineRenderingScope
 import im.vector.app.features.imagepack.EmoteFrameCache
 import im.vector.app.features.reactions.EmojiDrawView
+import im.vector.lib.core.utils.epoxy.charsequence.ContentHashedSpan
 import org.matrix.android.sdk.api.session.room.send.MatrixEmoteSpan
 import java.lang.ref.WeakReference
-import java.util.WeakHashMap
 import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Inline image span for an MSC2545 custom emoticon, used both in the composer and the timeline.
- * Implements [MatrixEmoteSpan] so the SDK serializes it to `<img data-mx-emoticon>` when sent.
- *
- * The span reserves a fixed square box sized from the surrounding text (≈ a normal emoji) from the very
- * first layout pass — independent of whether the image has loaded — and draws the image fit-centred
- * inside it. This keeps the line height stable so the message doesn't reflow (and the list doesn't
- * flicker) when the image arrives or the item is re-rendered.
+ * Reserves a square the height of the surrounding text so emotes fit without reflowing the message.
  */
 class EmoteImageSpan(
         override val shortcode: String,
@@ -51,30 +47,34 @@ class EmoteImageSpan(
         override val body: String?,
         private val resolvedUrl: String?,
         private val bitmapProvider: (() -> Bitmap?)? = null,
-) : ReplacementSpan(), MatrixEmoteSpan {
+) : ReplacementSpan(), MatrixEmoteSpan, ContentHashedSpan {
 
     companion object {
-        private const val FADE_DURATION_MS = 220L
-        private const val PLACEHOLDER = "❓"
+        fun setDebugPlaceholders(enabled: Boolean) = EmoteFade.setDebugPlaceholders(enabled)
+    }
 
-        private val debugBoundSpans by lazy { WeakHashMap<EmoteImageSpan, Unit>() }
-        private var debugPlaceholders = false
+    override fun contentHash(): Int = mxcUrl.hashCode()
 
-        fun setDebugPlaceholders(enabled: Boolean) {
-            if (!BuildConfig.DEBUG || debugPlaceholders == enabled) return
-            debugPlaceholders = enabled
-            debugBoundSpans.keys.toList().forEach { span ->
-                val text = span.tv?.get()?.text as? Spanned ?: return@forEach
-                if (text.getSpanStart(span) >= 0) span.repaint()
+    internal fun copyForBinding() = EmoteImageSpan(shortcode, mxcUrl, body, resolvedUrl, bitmapProvider)
+
+    internal fun isBoundElsewhere(view: TextView): Boolean = tv != null && tv?.get() !== view
+
+    private var drawable: Drawable? = null
+    private var cachedFrame: Drawable? = null
+    private var frameCached = false
+    private var tv: WeakReference<TextView>? = null
+    private var framePosted = false
+    private val fade = EmoteFade {
+        // Updating a selectable span can reflow the text synchronously.
+        val view = tv?.get()
+        if (view?.containsSpan(this) == true && !framePosted) {
+            framePosted = true
+            ViewCompat.postOnAnimation(view) {
+                framePosted = false
+                repaint()
             }
         }
     }
-
-    private var drawable: Drawable? = null
-    private var placeholderDrawn = false
-    private var imageAlpha = 255
-    private var frameCached = false
-    private var tv: WeakReference<TextView>? = null
 
     // We draw the drawable ourselves (not via an ImageView), so we must relay its frame invalidations to
     // the TextView and drive scheduled frames — otherwise animated WebP/GIF emotes never advance (and some
@@ -106,42 +106,29 @@ class EmoteImageSpan(
         override fun onResourceReady(resource: Bitmap, transition: Transition<in Bitmap>?) {
             val textView = tv?.get() ?: return
             drawable = BitmapDrawable(textView.resources, resource)
+            cachedFrame = null
             EmoteFrameCache.put(mxcUrl, resource)
             frameCached = true
             repaint()
         }
     }
 
-    private fun fadeFromPlaceholder() {
-        placeholderDrawn = false
-        val view = tv?.get() ?: return
-        imageAlpha = 0
-        // Starting the animator can repaint a selectable span synchronously. Finish drawing this frame first.
-        view.post {
-            ValueAnimator.ofInt(0, 255).apply {
-                duration = FADE_DURATION_MS
-                addUpdateListener {
-                    imageAlpha = it.animatedValue as Int
-                    repaint()
-                }
-                start()
-            }
-        }
-    }
-
     private fun repaint() {
-        tv?.get()?.repaintSpan(this)
+        tv?.get()?.takeIf { it.containsSpan(this) }?.repaintSpan(this)
     }
 
-    fun bind(textView: TextView) {
-        tv = WeakReference(textView)
-        if (BuildConfig.DEBUG) debugBoundSpans[this] = Unit
+    private fun TextView.containsSpan(span: EmoteImageSpan): Boolean =
+            ((text as? Spanned)?.getSpanStart(span) ?: -1) >= 0
+
+    internal fun bind(textView: TextView) {
+        if (tv?.get() !== textView) {
+            tv = WeakReference(textView)
+            fade.bind()
+        }
         if (bitmapProvider != null) return
-        if (drawable == null) {
-            EmoteFrameCache.get(mxcUrl)?.let {
-                drawable = it.toDrawable(textView.resources)
-                frameCached = true
-            }
+        if (drawable == null && cachedFrame == null) {
+            cachedFrame = EmoteFrameCache.get(mxcUrl)?.toDrawable(textView.resources)
+            frameCached = cachedFrame != null
         }
         if (PerformanceMode.enabled) {
             // An animated emote redraws its whole TextView every frame; decode a single static frame instead.
@@ -160,9 +147,9 @@ class EmoteImageSpan(
 
     // The "❓" fallback is itself an emoji, which drawText can't render under Twemoji; use its sprite then.
     private fun drawPlaceholder(canvas: Canvas, x: Float, y: Int, paint: Paint) {
-        val sprite = EmojiDrawView.twemojiResolver?.invoke(PLACEHOLDER)
+        val sprite = EmojiDrawView.twemojiResolver?.invoke(EMOTE_PLACEHOLDER)
         if (sprite == null) {
-            canvas.drawText(PLACEHOLDER, 0, PLACEHOLDER.length, x, y.toFloat(), paint)
+            canvas.drawText(EMOTE_PLACEHOLDER, 0, EMOTE_PLACEHOLDER.length, x, y.toFloat(), paint)
             return
         }
         val paintFm = paint.fontMetricsInt
@@ -184,21 +171,30 @@ class EmoteImageSpan(
     }
 
     override fun draw(canvas: Canvas, text: CharSequence, start: Int, end: Int, x: Float, top: Int, y: Int, bottom: Int, paint: Paint) {
-        val dr = if (BuildConfig.DEBUG && debugPlaceholders && tv?.get() != null) {
-            null
-        } else if (bitmapProvider != null) {
+        val dr = if (bitmapProvider == null) {
+            drawable?.takeUnless { it is SourceApngDrawable && !it.hasFrame }
+                    ?.also { cachedFrame = null } ?: cachedFrame
+        } else {
             bitmapProvider.invoke()?.let { BitmapDrawable(it) }
-        } else drawable
-        if (dr == null) {
-            placeholderDrawn = true
-            drawPlaceholder(canvas, x, y, paint)
-            return
         }
-        if (placeholderDrawn) fadeFromPlaceholder()
+        val imageAlpha = fade.imageAlpha(dr != null, tv?.get() != null && !TimelineRenderingScope.isManualDrawing())
+        if (imageAlpha < 255) {
+            if (imageAlpha == 0) {
+                drawPlaceholder(canvas, x, y, paint)
+            } else {
+                val box = boxSize(paint.fontMetricsInt)
+                val layer = canvas.saveLayerAlpha(x, y - box.toFloat(), x + box, y + box.toFloat(), 255 - imageAlpha, Canvas.ALL_SAVE_FLAG)
+                drawPlaceholder(canvas, x, y, paint)
+                canvas.restoreToCount(layer)
+            }
+        }
+        if (dr == null || imageAlpha == 0) return
         if (bitmapProvider == null && !frameCached) {
-            // Taken here rather than on load: an animated emote has decoded nothing yet at that point.
-            frameCached = true
-            EmoteFrameCache.snapshot(dr)?.let { EmoteFrameCache.put(mxcUrl, it) }
+            // Animated emotes can deliver a drawable before decoding the first frame.
+            EmoteFrameCache.snapshot(dr)?.let {
+                EmoteFrameCache.put(mxcUrl, it)
+                frameCached = true
+            }
         }
         val paintFm = paint.fontMetricsInt
         val box = boxSize(paintFm)
@@ -212,11 +208,6 @@ class EmoteImageSpan(
         val left = x + (box - w) / 2f
         val imageTop = y + paintFm.ascent + (box - h) / 2f
         if (imageAlpha < 255) {
-            val originalAlpha = paint.alpha
-            paint.alpha = originalAlpha * (255 - imageAlpha) / 255
-            drawPlaceholder(canvas, x, y, paint)
-            paint.alpha = originalAlpha
-
             // Glide can share a drawable between spans. Apply opacity only to this draw.
             canvas.saveLayerAlpha(left, imageTop, left + w, imageTop + h, imageAlpha, Canvas.ALL_SAVE_FLAG)
         } else {
@@ -234,7 +225,25 @@ class EmoteImageSpan(
  */
 fun TextView.bindEmoteImageSpans() {
     val spanned = text as? Spanned ?: return
-    spanned.getSpans(0, spanned.length, EmoteImageSpan::class.java).forEach { it.bind(this) }
+    spanned.copyEmoteImageSpans { it.isBoundElsewhere(this) }?.let { text = it }
+    val current = text as? Spanned ?: return
+    current.getSpans(0, current.length, EmoteImageSpan::class.java).forEach { it.bind(this) }
+}
+
+internal fun Spanned.copyEmoteImageSpans(shouldCopy: (EmoteImageSpan) -> Boolean = { true }): SpannableStringBuilder? {
+    val emotes = getSpans(0, length, EmoteImageSpan::class.java).filter(shouldCopy)
+    if (emotes.isEmpty()) return null
+    return SpannableStringBuilder(this).apply {
+        emotes.forEach { span ->
+            removeSpan(span)
+            setSpan(
+                    span.copyForBinding(),
+                    this@copyEmoteImageSpans.getSpanStart(span),
+                    this@copyEmoteImageSpans.getSpanEnd(span),
+                    this@copyEmoteImageSpans.getSpanFlags(span)
+            )
+        }
+    }
 }
 
 /**

@@ -46,7 +46,6 @@ import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
 import im.vector.app.features.html.EventHtmlRenderer
 import im.vector.app.features.html.PillsPostProcessor
 import im.vector.app.features.html.applyEmoteLineSpacing
-import im.vector.app.features.html.bindEmoteImageSpans
 import im.vector.app.features.html.bindPillImageSpans
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.MediaPlaceholderDrawable
@@ -208,7 +207,6 @@ class MessagePreviewView @JvmOverloads constructor(
                 // Markwon installs its own LinkMovementMethod when the view has none.
                 textView.movementMethod = style.movementMethod
                 textView.bindPillImageSpans()
-                textView.bindEmoteImageSpans()
                 textView.applyEmoteLineSpacing(textView.text)
                 applyTextStyle(content.textStyle)
             }

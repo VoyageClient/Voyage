@@ -30,6 +30,7 @@ import im.vector.app.core.epoxy.VectorEpoxyHolder
 import im.vector.app.core.epoxy.VectorEpoxyModel
 import im.vector.app.core.epoxy.onClick
 import im.vector.app.core.glide.GlideApp
+import im.vector.app.features.html.intoStillEmote
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.lib.strings.CommonStrings
 
@@ -70,7 +71,12 @@ abstract class ImagePackEditItem : VectorEpoxyModel<ImagePackEditItem.Holder>(R.
         holder.highlight.setBackgroundColor(highlightColor(holder.highlight.context, removed))
         // dontAnimate + fixed size: animated stickers (APNG/animated WebP) are what makes a large pack's
         // editor list janky to open and scroll; a static thumbnail is all we need here.
-        GlideApp.with(holder.thumb).load(thumbSource).dontAnimate().override(96, 96).into(holder.thumb)
+        val glide = GlideApp.with(holder.thumb)
+        if (image.emoticon) {
+            glide.asBitmap().load(thumbSource).override(96, 96).intoStillEmote(holder.thumb, 48, image.mxcUrl)
+        } else {
+            glide.load(thumbSource).dontAnimate().override(96, 96).into(holder.thumb)
+        }
         holder.thumb.alpha = if (removed) REMOVED_ALPHA else 1f
         holder.thumb.onClick(onImageClick)
 

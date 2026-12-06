@@ -14,6 +14,7 @@ import im.vector.app.core.resources.StringProvider
 import im.vector.app.features.displayname.getBestName
 import im.vector.app.features.home.room.detail.timeline.format.DisplayableEventFormatter
 import im.vector.app.features.home.room.detail.timeline.format.NoticeEventFormatter
+import im.vector.app.features.html.emotesToPlainText
 import im.vector.app.features.html.expandPillSpans
 import im.vector.lib.core.utils.text.neutralizeDirectionOverrides
 import im.vector.lib.core.utils.timer.Clock
@@ -141,7 +142,8 @@ class NotifiableEventResolver @Inject constructor(
         return if (room == null) {
             Timber.e("## Unable to resolve room for eventId [$event]")
             // Ok room is not known in store, but we can still display something
-            val body = displayableEventFormatter.format(event, isDm = false, appendAuthor = false).expandPillSpans()
+            val body = displayableEventFormatter.format(event, isDm = false, appendAuthor = false)
+                    .expandPillSpans().emotesToPlainText().toString()
             val roomName = stringProvider.getString(CommonStrings.notification_unknown_room_name)
             val senderDisplayName = (IdentityPresentation.name(event.senderInfo.userId, event.roomId, session.myUserId) ?: event.senderInfo.disambiguatedDisplayName).neutralizeDirectionOverrides()
 
@@ -153,7 +155,7 @@ class NotifiableEventResolver @Inject constructor(
                     noisy = isNoisy,
                     senderName = senderDisplayName,
                     senderId = event.root.senderId,
-                    body = body.toString(),
+                    body = body,
                     imageUriString = event.fetchImageIfPresent(session)?.toString(),
                     roomId = event.root.roomId!!,
                     threadId = event.root.getRootThreadEventId(),
@@ -167,10 +169,9 @@ class NotifiableEventResolver @Inject constructor(
                     event.root.getClearContent()?.toModel<ElementCallNotifyContent>()?.isUserMentioned(session.myUserId) == true
             when {
                 isIncomingElementCall || event.root.supportsNotification() -> {
-                    // A notification is plain text: pills would otherwise arrive as their bare U+FFFC
-                    // placeholder, so put each mention's display name back before flattening.
+                    // Android notifications need text in place of the replacement spans.
                     val body = displayableEventFormatter.format(event, isDm = room.roomSummary()?.isDirect.orFalse(), appendAuthor = false)
-                            .expandPillSpans().toString()
+                            .expandPillSpans().emotesToPlainText().toString()
                     val roomName = (room.roomSummary()?.displayName ?: "").neutralizeDirectionOverrides()
                     val senderDisplayName = (IdentityPresentation.name(event.senderInfo.userId, event.roomId, session.myUserId) ?: event.senderInfo.disambiguatedDisplayName).neutralizeDirectionOverrides()
 
@@ -267,7 +268,7 @@ class NotifiableEventResolver @Inject constructor(
                     timestamp = event.originServerTs ?: 0,
                     noisy = isNoisy,
                     title = stringProvider.getString(CommonStrings.notification_new_invitation),
-                    description = body.expandPillSpans().toString().neutralizeDirectionOverrides(),
+                    description = body.expandPillSpans().emotesToPlainText().toString().neutralizeDirectionOverrides(),
                     soundName = null, // will be set later
                     type = event.getClearType()
             )

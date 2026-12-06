@@ -20,6 +20,7 @@ data class EmojiPickerSection(
         val items: List<EmojiPickerItem>,
         /** Drawable used for the tab instead of a glyph/image (e.g. the clock for "Frequently used"). */
         @androidx.annotation.DrawableRes val tabIconRes: Int? = null,
+        val tabEmoteMxc: String? = null,
 )
 
 sealed interface EmojiPickerItem {

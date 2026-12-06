@@ -36,7 +36,7 @@ interface StaticTimelineHost {
     fun pillAvatar(item: MatrixItem): Drawable
     fun bindPill(span: PillImageSpan, item: MatrixItem)
     fun renderAvatar(item: MatrixItem, view: ImageView)
-    fun renderImage(url: String?, view: ImageView, hidden: Boolean = false, eventId: String? = null)
+    fun renderImage(url: String?, view: ImageView, hidden: Boolean = false, eventId: String? = null, emote: Boolean = false)
 }
 
 fun Context.staticTimelineHost(): StaticTimelineHost? {

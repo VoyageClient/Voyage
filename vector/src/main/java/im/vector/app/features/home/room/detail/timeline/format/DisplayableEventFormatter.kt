@@ -9,6 +9,7 @@ package im.vector.app.features.home.room.detail.timeline.format
 
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import android.text.SpannedString
 import android.text.style.ForegroundColorSpan
 import android.text.style.URLSpan
 import dagger.Lazy
@@ -29,6 +30,7 @@ import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
 import im.vector.app.features.html.EventHtmlRenderer
 import im.vector.app.features.html.PillImageSpan
 import im.vector.app.features.html.PillsPostProcessor
+import im.vector.app.features.html.copyEmoteImageSpans
 import im.vector.app.features.html.highlight.CodeBlockHighlighter
 import im.vector.app.features.pgp.PgpDecryptor
 import im.vector.app.features.settings.VectorPreferences
@@ -79,7 +81,7 @@ class DisplayableEventFormatter @Inject constructor(
     // on each update, and parsing the same HTML again cost hundreds of ms on the main thread.
     // Must exceed the room count: a full list rebuild walks every room in order, so a smaller LRU evicts
     // each entry before it is reused and every rebuild misses.
-    private val previewCache = android.util.LruCache<String, CharSequence>(2048)
+    private val previewCache = android.util.LruCache<String, SpannedString>(2048)
 
     // Only pills depend on other rooms' and users' metadata and colors, so only these need re-rendering
     // when that metadata or a name color changes.
@@ -394,9 +396,8 @@ class DisplayableEventFormatter @Inject constructor(
             invalidatePillPreviews()
         }
         val key = "${roomId.orEmpty()}\u0000${source.senderId}\u0000${source.mentionsRoom}\u0000$formattedBody"
-        // Copy on the way out: callers run the result through EmojiCompat.process(), which spans a
-        // Spannable in place, so handing out the cached instance would mutate it from several threads.
-        previewCache.get(key)?.let { return SpannableStringBuilder(it) }
+        // EmojiCompat mutates the text, and an emote span owns a single view's image request and fade.
+        previewCache.get(key)?.let { return it.copyEmoteImageSpans() ?: SpannableStringBuilder(it) }
         // Highlight the message's code now, so it's already colored when the room is opened.
         codeBlockHighlighter.prepareHtml(formattedBody)
         // colorLinks must run before sanitizeForPreview, which strips block-level code spans it relies
@@ -407,7 +408,7 @@ class DisplayableEventFormatter @Inject constructor(
             val (pills, textRenderer) = pillProcessorsFor(roomId)
             textRenderer.render(htmlRenderer.get().render(formattedBody, pills), source).colorLinks().sanitizeForPreview().flattenForPreview().trimForPreview()
         }
-        previewCache.put(key, SpannableStringBuilder(rendered))
+        previewCache.put(key, SpannedString((rendered as? Spanned)?.copyEmoteImageSpans() ?: rendered))
         if (rendered is Spanned && rendered.getSpans(0, rendered.length, PillImageSpan::class.java).isNotEmpty()) pillPreviewKeys.add(key)
         return rendered
     }

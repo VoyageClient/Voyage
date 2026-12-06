@@ -20,10 +20,10 @@ import androidx.recyclerview.widget.GridLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.bumptech.glide.load.engine.DiskCacheStrategy
 import im.vector.app.R
-import im.vector.app.core.glide.AnimatedContentImageViewTarget
 import im.vector.app.core.glide.GlideApp
 import im.vector.app.core.glide.GridImagePreloader
 import im.vector.app.core.glide.RestartAnimationListener
+import im.vector.app.features.html.intoEmote
 import im.vector.app.features.imagepack.EmoteFrameCache
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -206,11 +206,6 @@ class EmojiRecyclerAdapter @Inject constructor() :
         }
     }
 
-    override fun onViewRecycled(holder: ViewHolder) {
-        if (holder is EmoteViewHolder) holder.clear()
-        super.onViewRecycled(holder)
-    }
-
     override fun getItemCount() = itemOfPosition.size
 
     abstract class ViewHolder(itemView: View) : RecyclerView.ViewHolder(itemView)
@@ -232,20 +227,13 @@ class EmojiRecyclerAdapter @Inject constructor() :
 
         fun bind(item: EmojiPickerItem.Emote) {
             imageView.contentDescription = item.contentDescription
-            imageView.setImageDrawable(null)
             GlideApp.with(imageView.context)
                     .load(item.resolvedUrl)
                     .override(EMOTE_CELL_PX, EMOTE_CELL_PX)
                     .optionalFitCenter()
                     .diskCacheStrategy(DiskCacheStrategy.ALL)
                     .addListener(RestartAnimationListener)
-                    .into(AnimatedContentImageViewTarget(imageView, animate = true))
-        }
-
-        fun clear() {
-            // Not Glide.clear(): a retriever lookup and a cancel per recycled cell cost ~15% of a
-            // scrolling second, and the next bind's into() cancels the old request for this view anyway.
-            imageView.setImageDrawable(null)
+                    .intoEmote(imageView, 40, item.key)
         }
     }
 

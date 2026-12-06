@@ -22,6 +22,7 @@ import im.vector.app.core.epoxy.VectorEpoxyModel
 import im.vector.app.core.epoxy.onClick
 import im.vector.app.core.glide.GlideApp
 import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
+import im.vector.app.features.html.intoEmote
 
 @EpoxyModelClass
 abstract class QuickReactionItem : VectorEpoxyModel<QuickReactionItem.Holder>(R.layout.item_quick_reaction) {
@@ -41,8 +42,9 @@ abstract class QuickReactionItem : VectorEpoxyModel<QuickReactionItem.Holder>(R.
         if (resolvedUrl != null) {
             holder.glyph.isVisible = false
             holder.image.isVisible = true
-            GlideApp.with(holder.image).load(resolvedUrl).into(holder.image)
+            GlideApp.with(holder.image).load(resolvedUrl).intoEmote(holder.image, 32, reaction)
         } else {
+            GlideApp.with(holder.image).clear(holder.image)
             holder.image.isVisible = false
             holder.glyph.isVisible = true
             holder.glyph.typeface = fontProvider.typeface ?: Typeface.DEFAULT

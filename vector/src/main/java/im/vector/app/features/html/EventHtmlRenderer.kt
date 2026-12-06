@@ -251,8 +251,7 @@ class EventHtmlRenderer @Inject constructor(
     // image and invalidates the view when ready (the span already reserves its size, so no relayout).
     private val emoticonBinderPlugin = object : AbstractMarkwonPlugin() {
         override fun afterSetText(textView: TextView) {
-            val text = textView.text as? Spanned ?: return
-            text.getSpans(0, text.length, EmoteImageSpan::class.java).forEach { it.bind(textView) }
+            textView.bindEmoteImageSpans()
         }
     }
 

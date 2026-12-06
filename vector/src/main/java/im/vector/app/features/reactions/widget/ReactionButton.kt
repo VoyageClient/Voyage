@@ -10,23 +10,15 @@ import android.content.Context
 import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.util.AttributeSet
-import android.util.TypedValue
 import android.view.ContextThemeWrapper
-import android.view.Gravity
 import android.view.View
-import android.view.ViewGroup
 import android.view.animation.OvershootInterpolator
 import android.widget.LinearLayout
-import android.widget.TextView
 import androidx.annotation.ColorInt
 import androidx.core.content.ContextCompat
 import androidx.core.content.withStyledAttributes
 import androidx.core.graphics.ColorUtils
 import androidx.core.view.isVisible
-import com.bumptech.glide.load.DataSource
-import com.bumptech.glide.load.engine.GlideException
-import com.bumptech.glide.request.RequestListener
-import com.bumptech.glide.request.target.Target
 import im.vector.app.R
 import im.vector.app.core.extensions.backgroundCompat
 import im.vector.app.core.extensions.layoutDirectionCompat
@@ -37,6 +29,7 @@ import im.vector.app.core.utils.TextUtils
 import im.vector.app.databinding.ReactionButtonBinding
 import im.vector.app.features.home.room.detail.timeline.render.staticTimelineHost
 import im.vector.app.features.html.bindEmoteImageSpans
+import im.vector.app.features.html.intoEmote
 import im.vector.app.features.reactions.ReactionText
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.core.utils.text.neutralizeDirectionOverrides
@@ -122,98 +115,35 @@ class ReactionButton @JvmOverloads constructor(
     }
 
     private fun applyReactionContent(value: String) {
-        context.staticTimelineHost()?.let { host ->
-            val image = ReactionText.singleImageUrl(value)
-            if (image != null && !blockImages && host.hasImage(image)) {
-                views.reactionText.isVisible = false
-                views.reactionImage.isVisible = true
-                host.renderImage(image, views.reactionImage)
+        val host = context.staticTimelineHost()
+        val image = ReactionText.singleImageUrl(value)?.takeIf { host == null || (!blockImages && host.hasImage(it)) }
+        views.reactionImage.isVisible = image != null
+        views.reactionText.isVisible = image == null
+        if (image != null) {
+            views.reactionText.text = null
+            if (host != null) {
+                host.renderImage(image, views.reactionImage, emote = true)
             } else {
-                views.reactionImage.isVisible = false
-                views.reactionText.setReactionTextLayoutForEmoji()
-                views.reactionText.isVisible = true
-                views.reactionText.text = host.renderText(ReactionText.renderImages(value.neutralizeDirectionOverrides(), blockImages) { it.takeIf(host::hasImage) })
+                val resolved = if (blockImages) null else resolveReactionImage(image)
+                val loadSize = (IMAGE_SIZE_DP * resources.displayMetrics.density * IMAGE_OVERSAMPLE_FACTOR).roundToInt()
+                GlideApp.with(views.reactionImage).load(resolved).override(loadSize, loadSize)
+                        .intoEmote(views.reactionImage, IMAGE_SIZE_DP, image.takeUnless { blockImages })
             }
-            return
+        } else {
+            if (host == null) GlideApp.with(views.reactionImage).clear(views.reactionImage)
+            val rendered = ReactionText.renderImages(value.neutralizeDirectionOverrides(), blockImages) {
+                if (host == null) resolveReactionImage(it) else it.takeIf(host::hasImage)
+            }
+            views.reactionText.text = host?.renderText(rendered) ?: emojiSpanify.spanify(rendered)
+            views.reactionText.bindEmoteImageSpans()
         }
-        // A recycled button may have been caught mid-bounce (scale < 1) — rebinding must show the glyph.
         views.reactionText.animate().cancel()
         views.reactionText.scaleX = 1f
         views.reactionText.scaleY = 1f
-        if (ReactionText.singleImageUrl(value) == null) {
-            GlideApp.with(views.reactionImage).clear(views.reactionImage)
-            views.reactionImage.isVisible = false
-            views.reactionText.setReactionTextLayoutForEmoji()
-            views.reactionText.isVisible = true
-            val rendered = ReactionText.renderImages(value.neutralizeDirectionOverrides(), blockImages) {
-                activeSessionHolder.getSafeActiveSession()?.contentUrlResolver()?.resolveFullSize(it)
-            }
-            views.reactionText.text = emojiSpanify.spanify(rendered)
-            views.reactionText.bindEmoteImageSpans()
-            return
-        }
-        // Image reaction. Show a ❓ placeholder at the exact size the loaded image will occupy
-        // so the row doesn't reflow when Glide swaps the bitmap in.
-        views.reactionText.setReactionTextLayoutForImagePlaceholder()
-        // Spanify so ❓ renders via EmojiCompat on devices (KitKat) that lack the glyph, instead of tofu.
-        views.reactionText.text = emojiSpanify.spanify(QUESTION_MARK_EMOJI)
-        views.reactionText.isVisible = true
-        views.reactionImage.isVisible = false
-        if (blockImages) {
-            // Media hidden for this room: keep the ❓ and don't fetch the image.
-            GlideApp.with(views.reactionImage).clear(views.reactionImage)
-            return
-        }
-        val resolved = activeSessionHolder.getSafeActiveSession()
-                ?.contentUrlResolver()
-                ?.resolveFullSize(value)
-        if (resolved == null) {
-            // Malformed mxc or no active session — leave the ❓ visible permanently.
-            GlideApp.with(views.reactionImage).clear(views.reactionImage)
-            return
-        }
-        val loadSizePx = (IMAGE_SIZE_DP * resources.displayMetrics.density * IMAGE_OVERSAMPLE_FACTOR).toInt()
-        GlideApp.with(views.reactionImage)
-                .load(resolved)
-                .override(loadSizePx, loadSizePx)
-                .listener(object : RequestListener<Drawable> {
-                    override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<Drawable>, isFirstResource: Boolean): Boolean {
-                        views.reactionImage.isVisible = false
-                        views.reactionText.isVisible = true
-                        return false
-                    }
-
-                    override fun onResourceReady(
-                            resource: Drawable,
-                            model: Any,
-                            target: Target<Drawable>,
-                            dataSource: DataSource,
-                            isFirstResource: Boolean
-                    ): Boolean {
-                        views.reactionText.isVisible = false
-                        views.reactionImage.isVisible = true
-                        return false
-                    }
-                })
-                .into(views.reactionImage)
     }
 
-    private fun TextView.setReactionTextLayoutForImagePlaceholder() {
-        val px = (IMAGE_SIZE_DP * resources.displayMetrics.density).toInt()
-        layoutParams = (layoutParams as LinearLayout.LayoutParams).apply {
-            width = px
-            height = px
-        }
-        gravity = Gravity.CENTER
-        setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-    }
-
-    private fun TextView.setReactionTextLayoutForEmoji() {
-        layoutParams = (layoutParams as LinearLayout.LayoutParams).apply {
-            width = ViewGroup.LayoutParams.WRAP_CONTENT
-            height = ViewGroup.LayoutParams.WRAP_CONTENT
-        }
-    }
+    private fun resolveReactionImage(url: String): String? =
+            activeSessionHolder.getSafeActiveSession()?.contentUrlResolver()?.resolveFullSize(url)
 
     /** Blocks the click-toggle without disabling the view, so long-press (who reacted) still works. */
     var readOnly: Boolean = false
@@ -277,7 +207,6 @@ class ReactionButton @JvmOverloads constructor(
     }
 
     companion object {
-        private const val QUESTION_MARK_EMOJI = "❓"
         private const val IMAGE_SIZE_DP = 20
         private const val IMAGE_OVERSAMPLE_FACTOR = 2f
     }

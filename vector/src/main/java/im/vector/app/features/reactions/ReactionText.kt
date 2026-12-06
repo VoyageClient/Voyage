@@ -9,6 +9,7 @@ package im.vector.app.features.reactions
 
 import android.text.SpannableStringBuilder
 import android.text.Spanned
+import im.vector.app.features.html.EMOTE_PLACEHOLDER
 import im.vector.app.features.html.EmoteImageSpan
 import im.vector.app.features.imagepack.EmoteShortcodeProcessor
 import org.matrix.android.sdk.api.session.room.send.MatrixEmoteSpan
@@ -63,7 +64,7 @@ class ReactionText @Inject constructor(private val shortcodeProcessor: EmoteShor
                 result.append(text.substring(start, match.range.first))
                 val resolved = if (blockImages) null else resolveUrl(match.value)
                 if (resolved == null) {
-                    result.append("❓")
+                    result.append(EMOTE_PLACEHOLDER)
                 } else {
                     val spanStart = result.length
                     result.append("\uFFFC")

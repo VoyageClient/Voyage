@@ -19,6 +19,7 @@ import im.vector.app.core.epoxy.VectorEpoxyModel
 import im.vector.app.core.epoxy.onClick
 import im.vector.app.core.extensions.setTextOrHide
 import im.vector.app.core.glide.GlideApp
+import im.vector.app.features.html.intoEmote
 import im.vector.app.features.imagepack.EmoteFrameCache
 import im.vector.app.features.imagepack.ResolvedImage
 
@@ -44,7 +45,7 @@ abstract class AutocompleteEmoteItem : VectorEpoxyModel<AutocompleteEmoteItem.Ho
                 if (image.personal) holder.view.context.getString(im.vector.lib.strings.CommonStrings.image_pack_your_personal_pack)
                 else image.packDisplayName
         )
-        GlideApp.with(holder.image).load(resolvedUrl).into(holder.image)
+        GlideApp.with(holder.image).load(resolvedUrl).intoEmote(holder.image, 28, image.mxcUrl)
         holder.view.onClick { view ->
             // What this row drew is what an emote span in the message will show at once.
             EmoteFrameCache.captureFrom(holder.image, image.mxcUrl)

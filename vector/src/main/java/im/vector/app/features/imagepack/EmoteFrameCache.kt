@@ -15,6 +15,8 @@ import android.util.LruCache
 import android.widget.ImageView
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.scale
+import im.vector.app.core.glide.SourceApngDrawable
+import im.vector.app.features.html.EmoteImageDrawable
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -75,6 +77,8 @@ object EmoteFrameCache {
     /** A copy of what [drawable] currently draws, bounded to [MAX_FRAME_PX]. */
     fun snapshot(drawable: Drawable?): Bitmap? {
         drawable ?: return null
+        if (drawable is EmoteImageDrawable) return snapshot(drawable.image)
+        if (drawable is SourceApngDrawable && !drawable.hasFrame) return null
         (drawable as? BitmapDrawable)?.bitmap?.takeIf { !it.isRecycled }?.let { return it }
         val intrinsicW = drawable.intrinsicWidth.takeIf { it > 0 } ?: return null
         val intrinsicH = drawable.intrinsicHeight.takeIf { it > 0 } ?: return null

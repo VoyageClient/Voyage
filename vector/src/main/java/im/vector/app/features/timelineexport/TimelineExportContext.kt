@@ -31,6 +31,7 @@ import android.view.ViewGroup
 import android.view.ViewParent
 import android.widget.ImageView
 import android.widget.TextView
+import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.LayoutInflaterCompat
 import androidx.preference.PreferenceManager
 import com.google.android.material.theme.MaterialComponentsViewInflater
@@ -39,6 +40,7 @@ import im.vector.app.features.home.avatar.DefaultAvatarStyle
 import im.vector.app.features.home.avatar.effect.AvatarEffect
 import im.vector.app.features.home.room.detail.timeline.render.StaticTimelineHost
 import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
+import im.vector.app.features.html.EmoteImageDrawable
 import im.vector.app.features.html.EmoteImageSpan
 import im.vector.app.features.html.PillImageSpan
 import im.vector.app.features.html.highlight.CodePalette
@@ -212,11 +214,12 @@ class TimelineExportContext(
     var animationTimeMs: Int = 0
     private val renderedAvatars = WeakHashMap<ImageView, Triple<MatrixItem, Bitmap?, Int>>()
     private val avatarTargets = WeakHashMap<ImageView, MatrixItem>()
-    private val imageTargets = WeakHashMap<ImageView, Triple<String?, Boolean, String?>>()
+    private data class StaticImage(val url: String?, val hidden: Boolean, val eventId: String?, val emote: Boolean)
+    private val imageTargets = WeakHashMap<ImageView, StaticImage>()
     fun imagePath(view: ImageView): String? {
         avatarTargets[view]?.let { item -> return people[item.id]?.avatar ?: item.avatarUrl }
         mediaFrames[view]?.let { return it }
-        return imageTargets[view]?.takeUnless { it.second }?.first?.let { assetsByUrl[it] ?: it }
+        return imageTargets[view]?.takeUnless { it.hidden }?.url?.let { assetsByUrl[it] ?: it }
     }
     fun isAvatar(view: ImageView) = avatarTargets.containsKey(view)
     fun forgetViews(root: View) {
@@ -235,7 +238,7 @@ class TimelineExportContext(
             if ((view.drawable as? BitmapDrawable)?.bitmap !== image) view.setImageBitmap(image)
         } }
         avatarTargets.entries.toList().forEach { renderAvatar(it.value, it.key) }
-        imageTargets.entries.toList().forEach { renderImage(it.value.first, it.key, it.value.second, it.value.third) }
+        imageTargets.entries.toList().forEach { renderImage(it.value.url, it.key, it.value.hidden, it.value.eventId, it.value.emote) }
     }
 
     private val pillTargets = WeakHashMap<PillImageSpan, MatrixItem>()
@@ -286,10 +289,16 @@ class TimelineExportContext(
         avatars.renderStatic(displayed, color, image, view, style, shape, frame.takeIf { animationTimeMs > 0 })
     }
 
-    override fun renderImage(url: String?, view: ImageView, hidden: Boolean, eventId: String?) {
-        imageTargets[view] = Triple(url, hidden, eventId)
+    override fun renderImage(url: String?, view: ImageView, hidden: Boolean, eventId: String?, emote: Boolean) {
+        imageTargets[view] = StaticImage(url, hidden, eventId, emote)
         val image = if (!hidden) bitmap(assetsByUrl[url] ?: url) else null
-        if (image != null) {
+        if (emote) {
+            val display = view.drawable as? EmoteImageDrawable
+                    ?: EmoteImageDrawable(view.layoutParams.width).also { view.setImageDrawable(it) }
+            if ((display.image as? BitmapDrawable)?.bitmap !== image) {
+                display.setImage(image?.toDrawable(view.resources))
+            }
+        } else if (image != null) {
             if ((view.drawable as? BitmapDrawable)?.bitmap !== image) view.setImageBitmap(image)
         } else view.setImageDrawable(MediaPlaceholderDrawable(this, showGlyph = !hidden, hasNoSource = true).apply { setFailed(true) })
     }

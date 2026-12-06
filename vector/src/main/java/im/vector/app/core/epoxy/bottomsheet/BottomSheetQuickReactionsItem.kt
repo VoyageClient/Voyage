@@ -12,6 +12,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.HorizontalScrollView
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.constraintlayout.helper.widget.Flow
@@ -25,8 +26,11 @@ import im.vector.app.R
 import im.vector.app.core.epoxy.VectorEpoxyHolder
 import im.vector.app.core.epoxy.VectorEpoxyModel
 import im.vector.app.core.epoxy.onClick
+import im.vector.app.core.glide.GlideApp
 import im.vector.app.core.utils.DimensionConverter
 import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
+import im.vector.app.features.html.intoEmote
+import im.vector.app.features.imagepack.EmoteFrameCache
 
 /**
  * A quick reaction list for bottom sheet. Emojis wrap onto more rows by default; in compact mode they
@@ -59,8 +63,7 @@ abstract class BottomSheetQuickReactionsItem : VectorEpoxyModel<BottomSheetQuick
         val context = holder.view.context
         val padding = DimensionConverter(context.resources).dpToPx(4)
 
-        holder.addedViews.forEach { (it.parent as? ViewGroup)?.removeView(it) }
-        holder.addedViews.clear()
+        clearViews(holder)
 
         holder.wrapContainer.isVisible = !compact
         holder.scroll.isVisible = compact
@@ -71,15 +74,17 @@ abstract class BottomSheetQuickReactionsItem : VectorEpoxyModel<BottomSheetQuick
             val selected = selecteds.getOrElse(index) { false }
             val resolvedUrl = resolvedUrls.getOrNull(index)
             val itemView: View = if (resolvedUrl != null) {
-                // Custom-emote (mxc) reaction: render the image rather than its raw url text.
-                android.widget.ImageView(context).apply {
+                ImageView(context).apply {
                     id = ViewCompat.generateViewId()
                     layoutParams = ViewGroup.LayoutParams(imageSize + padding * 2, imageSize + padding * 2)
                     setPadding(padding, padding, padding, padding)
                     scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
                     alpha = if (selected) 0.2f else 1f
-                    onClick { listener?.didSelect(emoji, !selected) }
-                    im.vector.app.core.glide.GlideApp.with(this).load(resolvedUrl).into(this)
+                    onClick {
+                        EmoteFrameCache.captureFrom(this, emoji)
+                        listener?.didSelect(emoji, !selected)
+                    }
+                    GlideApp.with(this).load(resolvedUrl).intoEmote(this, 28, emoji)
                 }
             } else {
                 TextView(ContextThemeWrapper(context, im.vector.lib.ui.styles.R.style.Widget_Vector_TextView_Title), null, 0).apply {
@@ -97,8 +102,8 @@ abstract class BottomSheetQuickReactionsItem : VectorEpoxyModel<BottomSheetQuick
                 // is no leftover and the row scrolls horizontally instead.
                 (itemView as? TextView)?.gravity = Gravity.CENTER
                 // Images need an explicit size (WRAP_CONTENT would blow up to the bitmap); text wraps as before.
-                val width = if (itemView is android.widget.ImageView) imageSize + padding * 2 else LinearLayout.LayoutParams.WRAP_CONTENT
-                val height = if (itemView is android.widget.ImageView) imageSize + padding * 2 else LinearLayout.LayoutParams.WRAP_CONTENT
+                val width = if (itemView is ImageView) imageSize + padding * 2 else LinearLayout.LayoutParams.WRAP_CONTENT
+                val height = if (itemView is ImageView) imageSize + padding * 2 else LinearLayout.LayoutParams.WRAP_CONTENT
                 holder.row.addView(itemView, LinearLayout.LayoutParams(width, height, 1f))
             } else {
                 holder.wrapContainer.addView(itemView)
@@ -108,6 +113,19 @@ abstract class BottomSheetQuickReactionsItem : VectorEpoxyModel<BottomSheetQuick
         if (!compact) {
             holder.flow.referencedIds = ids
         }
+    }
+
+    override fun unbind(holder: Holder) {
+        clearViews(holder)
+        super.unbind(holder)
+    }
+
+    private fun clearViews(holder: Holder) {
+        holder.addedViews.forEach { view ->
+            if (view is ImageView) GlideApp.with(view.context.applicationContext).clear(view)
+            (view.parent as? ViewGroup)?.removeView(view)
+        }
+        holder.addedViews.clear()
     }
 
     class Holder : VectorEpoxyHolder() {

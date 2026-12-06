@@ -125,6 +125,7 @@ class EmojiPickerSectionFactory @Inject constructor(
                             ?: if (pack.source == ImagePackSource.ACCOUNT) stringProvider.getString(CommonStrings.image_pack_personal_pack) else "",
                     tabGlyph = null,
                     tabImageUrl = contentUrlResolver?.fullSize(tabMxc),
+                    tabEmoteMxc = tabMxc.takeIf { pack.avatarUrl == null },
                     items = emotes.map { it.toItem(contentUrlResolver) },
             )
         }

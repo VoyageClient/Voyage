@@ -20,6 +20,7 @@ import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import im.vector.app.R
 import im.vector.app.core.glide.GlideApp
+import im.vector.app.features.html.intoEmote
 import im.vector.app.features.themes.ThemeUtils
 
 /**
@@ -76,7 +77,12 @@ class EmojiPickerTabStrip @JvmOverloads constructor(
                     glyph.isVisible = false
                     icon.isVisible = true
                     ImageViewCompat.setImageTintList(icon, null)
-                    GlideApp.with(icon).load(section.tabImageUrl).into(icon)
+                    val request = GlideApp.with(icon).load(section.tabImageUrl)
+                    if (section.tabEmoteMxc != null) {
+                        request.intoEmote(icon, 26, section.tabEmoteMxc)
+                    } else {
+                        request.into(icon)
+                    }
                 }
                 else -> {
                     val sprite = section.tabGlyph?.let { EmojiDrawView.twemojiResolver?.invoke(it) }
