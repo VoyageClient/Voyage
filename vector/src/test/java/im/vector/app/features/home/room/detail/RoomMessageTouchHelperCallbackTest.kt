@@ -247,6 +247,20 @@ class RoomMessageTouchHelperCallbackTest {
     }
 
     @Test
+    fun `finger movement past the row's clamp still arms secondary`() {
+        bindings = MessageSwipeBindings(mapOf(MessageSwipeSlot.RIGHT to MessageSwipeAction.COPY, MessageSwipeSlot.RIGHT_FAR to MessageSwipeAction.PIN))
+        val holder = holder()
+        draw(holder, 200f)
+        for (distance in listOf(230f, 260f, 290f)) {
+            ShadowSystemClock.advanceBy(Duration.ofMillis(90))
+            touch(MotionEvent.ACTION_MOVE, 300f + distance)
+            draw(holder, distance, start = false)
+        }
+        touch(MotionEvent.ACTION_UP)
+        verify(exactly = 1) { handler.performAction(holder.model, MessageSwipeAction.PIN) }
+    }
+
+    @Test
     fun `secondary icon schedules its own list frames until fully visible with the finger stationary`() {
         val holder = holder()
         var now = 1_000L

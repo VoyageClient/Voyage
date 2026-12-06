@@ -60,7 +60,6 @@ class RoomMessageTouchHelperCallback(
         var cancelled = false
 
         var holdAnchorDp: Float? = null
-        var holdY = 0f
         var holdStart = 0L
         var secondaryArmed = false
 
@@ -76,10 +75,10 @@ class RoomMessageTouchHelperCallback(
     private val density = context.resources.displayMetrics.density
     private val minShowDistance = 20 * density
     private val iconSize = 24 * density
-    private val maxTranslation = (MessageSwipeBindings.FARTHER_DISTANCE_DP + 20) * density
+    private val maxTranslationDp = MessageSwipeBindings.FARTHER_DISTANCE_DP + 20
+    private val maxTranslation = maxTranslationDp * density
 
     private var preparedSwipe: SwipeState? = null
-    private var touchY = 0f
     private var downX = 0f
     private var interceptDrag: Float? = null
 
@@ -87,7 +86,6 @@ class RoomMessageTouchHelperCallback(
     fun attachToRecyclerView(recyclerView: RecyclerView) {
         recyclerView.addOnItemTouchListener(object : RecyclerView.SimpleOnItemTouchListener() {
             override fun onInterceptTouchEvent(rv: RecyclerView, e: MotionEvent): Boolean {
-                touchY = e.y
                 when (e.actionMasked) {
                     MotionEvent.ACTION_DOWN -> {
                         preparedSwipe = null
@@ -103,7 +101,6 @@ class RoomMessageTouchHelperCallback(
             val state = activeHolder?.itemView?.let { swipes[it] }
             when (event.actionMasked) {
                 MotionEvent.ACTION_MOVE -> {
-                    touchY = event.y
                     state?.lastTouchX = event.x
                     state?.originX?.let { origin ->
                         val distance = (event.x - origin) / density
@@ -234,9 +231,12 @@ class RoomMessageTouchHelperCallback(
         state.action = action
     }
 
+    // The hold tracks the row, which stops at its clamp while the finger can keep going.
+    private fun shownDp(distance: Float) = distance.coerceIn(-maxTranslationDp, maxTranslationDp)
+
     private fun withinHoldSlop(state: SwipeState, distance: Float): Boolean {
         val anchor = state.holdAnchorDp ?: return false
-        return abs(distance - anchor) <= HOLD_SLOP_DP && abs(touchY - state.holdY) <= HOLD_SLOP_DP * density
+        return abs(shownDp(distance) - anchor) <= HOLD_SLOP_DP
     }
 
     private fun updateHold(recyclerView: RecyclerView, state: SwipeState, distance: Float) {
@@ -248,8 +248,7 @@ class RoomMessageTouchHelperCallback(
         }
         val now = SystemClock.uptimeMillis()
         if (!withinHoldSlop(state, distance)) {
-            state.holdAnchorDp = distance
-            state.holdY = touchY
+            state.holdAnchorDp = shownDp(distance)
             state.holdStart = now
             recyclerView.postInvalidateDelayed(HOLD_DURATION_MS)
         } else if (now - state.holdStart >= HOLD_DURATION_MS) {
