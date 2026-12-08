@@ -10,7 +10,10 @@ package org.matrix.android.sdk.internal.session.profile
 import android.content.Context
 import dagger.Lazy
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
@@ -41,13 +44,16 @@ internal class ProfileOverridesLoader @Inject constructor(
         private val encryptedAccountDataService: Lazy<EncryptedAccountDataService>,
 ) : SessionLifecycleObserver {
 
+    // Own scope: a cache clear calls TaskExecutor.cancelAll() without stopping the session, and only
+    // onSessionStarted starts this collector.
+    private val presentationScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var presentationJob: Job? = null
 
     override fun onSessionStarted(session: Session) {
         ProfileOverrides.claim(session.sessionId)
         IdentityPresentation.initialize(context, session.myUserId, session.sessionId)
         presentationJob?.cancel()
-        presentationJob = taskExecutor.executorScope.launch {
+        presentationJob = presentationScope.launch {
             // Only rooms drawn from someone whose presentation changed: the write lock is held for the whole pass.
             var shown = IdentityPresentation.config(session.myUserId)
             IdentityPresentation.changes.drop(1).debounce(PRESENTATION_DEBOUNCE_MS).collect {

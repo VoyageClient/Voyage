@@ -154,6 +154,9 @@ interface ProfileService {
 
     fun clearCachedColorPreferences()
 
+    /** Clears the profile color and pronoun disk caches, which are shared by every account. */
+    fun clearSharedProfileCaches()
+
     /** The full profile dict this session last fetched for this user, or null when never fetched. */
     fun getCachedProfile(userId: String): JsonDict?
 

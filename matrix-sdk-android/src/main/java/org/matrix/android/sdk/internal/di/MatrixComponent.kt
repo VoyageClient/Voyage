@@ -45,7 +45,6 @@ import org.matrix.android.sdk.internal.session.profile.ProfileColorStore
 import org.matrix.android.sdk.internal.session.profile.ProfilePronounStore
 import org.matrix.android.sdk.internal.session.user.accountdata.PendingUnIgnoreStore
 import org.matrix.android.sdk.internal.settings.SettingsModule
-import org.matrix.android.sdk.internal.task.TaskExecutor
 import org.matrix.android.sdk.internal.util.BackgroundDetectionObserver
 import org.matrix.android.sdk.internal.util.system.AndroidSystemModule
 import org.matrix.android.sdk.internal.util.system.SystemModule
@@ -99,8 +98,6 @@ internal interface MatrixComponent {
 
     @FilesDirectory
     fun filesDir(): File
-
-    fun taskExecutor(): TaskExecutor
 
     fun profileColorStore(): ProfileColorStore
     fun profilePronounStore(): ProfilePronounStore

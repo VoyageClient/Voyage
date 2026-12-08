@@ -346,7 +346,8 @@ internal class ExtendedProfileCache @Inject constructor(
         }
     }
 
-    override fun onClearCache(session: Session) {
+    // Not done in onClearCache: these stores are shared by every account and that clears only one.
+    fun clearSharedStores() {
         profileColorStore.clear()
         profilePronounStore.clear()
     }

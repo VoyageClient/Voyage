@@ -186,6 +186,8 @@ internal class DefaultProfileService @Inject constructor(
 
     override fun clearCachedColorPreferences() = extendedProfileCache.clearColorPreferences()
 
+    override fun clearSharedProfileCaches() = extendedProfileCache.clearSharedStores()
+
     override fun getCachedProfile(userId: String): JsonDict? = extendedProfileCache.getCachedProfile(userId)
 
     override fun isProfileServerUnreachable(userId: String): Boolean = extendedProfileCache.isServerUnreachable(userId)

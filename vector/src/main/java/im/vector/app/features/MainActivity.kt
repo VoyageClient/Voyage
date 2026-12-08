@@ -397,6 +397,7 @@ class MainActivity : VectorBaseActivity<ActivityMainBinding>(), UnlockedActivity
                         accountSession.clearCache()
                         withContext(Dispatchers.IO) { accountSession.fileService().clearCache() }
                     }
+                    session.profileService().clearSharedProfileCaches()
                     doLocalCleanup(clearPreferences = false, onboardingStore)
                     withContext(Dispatchers.IO) {
                         MediaCache.editedMediaDirectory(this@MainActivity).deleteRecursively()
@@ -414,6 +415,7 @@ class MainActivity : VectorBaseActivity<ActivityMainBinding>(), UnlockedActivity
                         accountSession.clearCache()
                         withContext(Dispatchers.IO) { accountSession.fileService().clearCache() }
                     }
+                    session.profileService().clearSharedProfileCaches()
                     session.startSyncing(applicationContext)
                     startNextActivityAndFinish()
                 }
