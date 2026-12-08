@@ -93,10 +93,10 @@ deleteEvent:
 DELETE FROM indexed_event WHERE event_id = ?;
 
 -- local echoes must never be indexed (fake ids, no timeline row); purges rows from older builds.
--- The '$local.%' pattern is bound from Kotlin: inlined in the .sq it lands in a generated Kotlin
--- string where $local reads as a template expression.
+-- A primary-key range over the '$local.' prefix (a LIKE can't use the key and scans the whole table).
+-- Bound from Kotlin: inlined here, $local would read as a Kotlin template.
 deleteLocalEchoes:
-DELETE FROM indexed_event WHERE event_id LIKE ?;
+DELETE FROM indexed_event WHERE event_id >= ? AND event_id < ?;
 
 deleteRoom:
 DELETE FROM indexed_event WHERE room_id = ?;

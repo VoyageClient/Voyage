@@ -34,8 +34,14 @@ internal class SqlRoomSummaryEventsHelper @Inject constructor(
         val sendingEvents = stores.timelineEvent.getSendingByRoom(roomId)
         val sending = sendingEvents.filter { it.isPreviewable(stores, ignored) }
         val chunkId = stores.chunk.lastForward(roomId)?.id
-        val liveEvents = chunkId?.let { stores.timelineEvent.getByChunkNewest(it, PREVIEW_SCAN_LIMIT) }.orEmpty()
-        val live = liveEvents.firstOrNull { it.isPreviewable(stores, ignored) }
+        // Mapping a row also loads its annotations and receipts, and this runs for every synced room, so
+        // try a small newest window before paying for the full scan.
+        var liveEvents = chunkId?.let { stores.timelineEvent.getByChunkNewest(it, PREVIEW_QUICK_SCAN_LIMIT) }.orEmpty()
+        var live = liveEvents.firstOrNull { it.isPreviewable(stores, ignored) }
+        if (live == null && chunkId != null && liveEvents.size.toLong() == PREVIEW_QUICK_SCAN_LIMIT) {
+            liveEvents = stores.timelineEvent.getByChunkNewest(chunkId, PREVIEW_SCAN_LIMIT)
+            live = liveEvents.firstOrNull { it.isPreviewable(stores, ignored) }
+        }
         // The live range holds the room's newest events, so once it has named one there is nothing newer
         // for a room-wide scan to find — and that scan runs for every touched room on every sync.
         val crossChunkEvents = if (thorough || live == null) {
@@ -69,6 +75,7 @@ internal class SqlRoomSummaryEventsHelper @Inject constructor(
     }
 
     companion object {
+        private const val PREVIEW_QUICK_SCAN_LIMIT = 20L
         private const val PREVIEW_SCAN_LIMIT = 200L
         private const val PREVIEW_CROSS_CHUNK_LIMIT = 200L
         private const val PREVIEW_CROSS_CHUNK_THOROUGH_LIMIT = 1_000L

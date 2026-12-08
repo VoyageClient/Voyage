@@ -59,11 +59,11 @@ class RoomMemberNameRenderingTest {
         member(alice, Membership.JOIN)
         member(namesake, Membership.JOIN)
         assertEquals("Alice ($alice)", mapper.map(timeline, false).senderInfo.disambiguatedDisplayName)
-        val generation = cache.generation
+        val generation = cache.generation(roomId)
 
         member(namesake, Membership.LEAVE)
 
-        assertTrue(cache.generation > generation)
+        assertTrue(cache.generation(roomId) > generation)
         assertEquals("Alice", mapper.map(timeline, false).senderInfo.disambiguatedDisplayName)
         assertEquals(Membership.LEAVE, db.stores.roomMember.getByRoomAndUser(roomId, namesake)?.membership)
         member(namesake, Membership.JOIN)

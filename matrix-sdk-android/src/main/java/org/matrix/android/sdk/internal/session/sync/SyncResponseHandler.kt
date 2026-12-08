@@ -119,7 +119,16 @@ internal class SyncResponseHandler @Inject constructor(
                                 roomSync.timeline?.events?.forEach {
                                     // First deliveries are history; timeline and summary decryptors handle them later.
                                     if (it.isEncrypted() && !isInitialSync && !roomSync.isInitialDelivery) {
-                                        MatrixPerf.timeSuspending("crypto.decryptIfNeeded") { decryptIfNeeded(it, roomId) }
+                                        // A limited batch often re-delivers events that pagination or the
+                                        // timeline decryptor already decrypted.
+                                        val stored = it.eventId
+                                                ?.takeIf { _ -> it.stateKey == null }
+                                                ?.let { id -> stores.event.getStoredDecryptionResult(roomId, id) }
+                                        if (stored != null) {
+                                            it.mxDecryptionResult = stored
+                                        } else {
+                                            MatrixPerf.timeSuspending("crypto.decryptIfNeeded") { decryptIfNeeded(it, roomId) }
+                                        }
                                     }
                                     it.ageLocalTs = syncLocalTimestampMillis - (it.unsignedData?.age ?: 0)
                                     MatrixPerf.timeSuspending("crypto.onLiveEvent") {

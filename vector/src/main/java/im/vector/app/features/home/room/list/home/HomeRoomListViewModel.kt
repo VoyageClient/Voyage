@@ -176,7 +176,7 @@ class HomeRoomListViewModel @AssistedInject constructor(
     }
 
     private fun loadDirectMemberIfMissing(roomId: String, directUserId: String) {
-        viewModelScope.launch {
+        viewModelScope.launch(session.coroutineDispatchers.io) {
             val room = session.getRoom(roomId) ?: return@launch
             val member = room.membershipService().getRoomMember(directUserId)
             if (member?.displayName.isNullOrBlank() && member?.avatarUrl.isNullOrBlank()) {
@@ -590,7 +590,7 @@ class HomeRoomListViewModel @AssistedInject constructor(
     }
 
     private fun handleDeleteLocalRooms() = withState {
-        viewModelScope.launch {
+        viewModelScope.launch(session.coroutineDispatchers.io) {
             val localRoomIds = session.roomService()
                     .getRoomSummaries(roomSummaryQueryParams { roomId = QueryStringValue.Contains(RoomLocalEcho.PREFIX) })
                     .map { it.roomId }

@@ -17,6 +17,8 @@ CREATE TABLE room_member_summary (
 CREATE INDEX room_member_summary_user_id ON room_member_summary(user_id);
 CREATE INDEX room_member_summary_room_id ON room_member_summary(room_id);
 CREATE INDEX room_member_summary_display_name ON room_member_summary(display_name);
+-- Room + user lookups (receipts, senders, heroes, name colors) otherwise scan every member of a large room.
+CREATE INDEX room_member_summary_room_user ON room_member_summary(room_id, user_id);
 
 selectByPrimaryKey:
 SELECT * FROM room_member_summary WHERE primary_key = ?;
@@ -29,6 +31,15 @@ SELECT * FROM room_member_summary WHERE room_id = ? AND membership_str IN ?;
 
 selectByRoomAndUser:
 SELECT * FROM room_member_summary WHERE room_id = ? AND user_id = ?;
+
+selectUserIdAndMembershipByRoomAndMembership:
+SELECT user_id, membership_str FROM room_member_summary WHERE room_id = ? AND membership_str IN ?;
+
+selectNamesakesByRoom:
+SELECT user_id, display_name, membership_str FROM room_member_summary WHERE room_id = ? AND display_name = ?;
+
+hasMembersInRoom:
+SELECT EXISTS(SELECT 1 FROM room_member_summary WHERE room_id = ?);
 
 selectUserIdsByRoomAndMembership:
 SELECT user_id FROM room_member_summary WHERE room_id = ? AND membership_str = ?;

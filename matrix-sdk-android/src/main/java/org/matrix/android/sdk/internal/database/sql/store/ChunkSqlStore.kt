@@ -90,13 +90,10 @@ internal class ChunkSqlStore(private val database: SessionSqlDatabase) {
         val loserSpan = spanOf(loserId)
         val winnerSpan = spanOf(winnerId)
 
-        database.timelineEventQueries.selectByChunk(loserId).executeAsList().forEach { row ->
-            if (database.timelineEventQueries.selectInChunkByEventId(winnerId, row.event_id).executeAsOneOrNull() != null) {
-                database.timelineEventQueries.deleteById(row.id)
-            } else {
-                database.timelineEventQueries.updateChunkId(winnerId, row.id)
-            }
-        }
+        // Two statements rather than per-row ones: a back-page that meets a stored range of thousands of
+        // events otherwise held the write lock for seconds.
+        database.timelineEventQueries.deleteChunkRowsPresentIn(loserId = loserId, winnerId = winnerId)
+        database.timelineEventQueries.moveChunkRows(winnerId = winnerId, loserId = loserId)
 
         // Whichever side reached further keeps its frontier, or pagination would stop at the seam. With no
         // spans to compare (an empty range) the loser's token is only taken where the winner has none.
@@ -249,9 +246,8 @@ internal class ChunkSqlStore(private val database: SessionSqlDatabase) {
     }
 
     private fun spanOf(chunkId: Long): Pair<Long, Long>? {
-        val min = database.timelineEventQueries.selectMinTsForChunk(chunkId).executeAsOneOrNull()?.ts ?: return null
-        val max = database.timelineEventQueries.selectMaxTsForChunk(chunkId).executeAsOneOrNull()?.ts ?: return null
-        return min to max
+        val span = database.timelineEventQueries.selectTsSpanForChunk(chunkId).executeAsOneOrNull() ?: return null
+        return (span.min_ts ?: return null) to (span.max_ts ?: return null)
     }
 
     fun setLastForward(id: Long, value: Boolean) = queries.updateLastForward(if (value) 1L else 0L, id)

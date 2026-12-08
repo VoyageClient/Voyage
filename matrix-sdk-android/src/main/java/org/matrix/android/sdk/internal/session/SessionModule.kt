@@ -224,6 +224,8 @@ internal abstract class SessionModule {
             // (full re-sync), so additive indexes are applied idempotently here instead.
             driver.execute(null, "CREATE INDEX IF NOT EXISTS event_room_event ON event(room_id, event_id)", 0)
             driver.execute(null, "CREATE INDEX IF NOT EXISTS timeline_event_room_event ON timeline_event(room_id, event_id)", 0)
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS event_room_thread ON event(room_id, root_thread_event_id)", 0)
+            driver.execute(null, "CREATE INDEX IF NOT EXISTS room_member_summary_room_user ON room_member_summary(room_id, user_id)", 0)
             addTimelineEventSeq(driver)
             return driver
         }

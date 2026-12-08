@@ -22,12 +22,24 @@ internal class RoomMemberSqlStore(private val database: SessionSqlDatabase) {
 
     fun getByRoom(roomId: String): List<RoomMemberSummaryEntity> = queries.selectByRoom(roomId).executeAsList().map { it.toEntity() }
 
-    fun getByRoomAndMemberships(roomId: String, memberships: List<Membership>): List<RoomMemberSummaryEntity> =
-            queries.selectByRoomAndMembership(roomId, memberships.map { it.name }).executeAsList().map { it.toEntity() }
+    fun getByRoomAndMemberships(roomId: String, memberships: List<Membership>, withPresence: Boolean = true): List<RoomMemberSummaryEntity> =
+            queries.selectByRoomAndMembership(roomId, memberships.map { it.name }).executeAsList().map { it.toEntity(withPresence) }
 
     // Ids only: a large room has tens of thousands of members, and mapping every column of each is what costs.
     fun getUserIdsByRoomAndMembership(roomId: String, membership: Membership): List<String> =
             queries.selectUserIdsByRoomAndMembership(roomId, membership.name).executeAsList()
+
+    fun getMembershipsByRoom(roomId: String, memberships: List<Membership>): List<Pair<String, Membership>> =
+            queries.selectUserIdAndMembershipByRoomAndMembership(roomId, memberships.map { it.name }) { userId, membership ->
+                userId to Membership.valueOf(membership)
+            }.executeAsList()
+
+    fun getNamesakes(roomId: String, displayName: String): List<MemberName> =
+            queries.selectNamesakesByRoom(roomId, displayName) { userId, name, membership ->
+                MemberName(userId, name, Membership.valueOf(membership))
+            }.executeAsList()
+
+    fun hasMembers(roomId: String): Boolean = queries.hasMembersInRoom(roomId).executeAsOne()
 
     fun getUserIdsByRoomAndDisplayName(roomId: String, displayName: String): List<String> =
             queries.selectUserIdsByRoomAndDisplayName(roomId, displayName).executeAsList()
@@ -58,7 +70,9 @@ internal class RoomMemberSqlStore(private val database: SessionSqlDatabase) {
 
     fun deleteByRoom(roomId: String) = queries.deleteByRoom(roomId)
 
-    private fun RoomMemberSummaryRow.toEntity(): RoomMemberSummaryEntity = RoomMemberSummaryEntity(
+    data class MemberName(val userId: String, val displayName: String?, val membership: Membership)
+
+    private fun RoomMemberSummaryRow.toEntity(withPresence: Boolean = true): RoomMemberSummaryEntity = RoomMemberSummaryEntity(
             primaryKey = primary_key,
             userId = user_id,
             roomId = room_id,
@@ -70,6 +84,6 @@ internal class RoomMemberSqlStore(private val database: SessionSqlDatabase) {
             colorOnDark = color_on_dark,
     ).also {
         it.membership = Membership.valueOf(membership_str)
-        it.userPresenceEntity = user_presence_user_id?.let { id -> presenceQueries.selectByUserId(id).executeAsOneOrNull()?.toEntity() }
+        if (withPresence) it.userPresenceEntity = user_presence_user_id?.let { id -> presenceQueries.selectByUserId(id).executeAsOneOrNull()?.toEntity() }
     }
 }

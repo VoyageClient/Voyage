@@ -230,6 +230,17 @@ internal class EventSqlStore(private val database: SessionSqlDatabase) {
     fun getDbId(roomId: String, eventId: String): Long? =
             queries.selectIdByEventIdInRoom(roomId, eventId).executeAsOneOrNull()
 
+    fun getStoredDecryptionResult(roomId: String, eventId: String): OlmDecryptionResult? =
+            queries.selectStoredDecryptionResult(roomId, eventId).executeAsOneOrNull()
+                    ?.let { json -> runCatching { resultAdapter.fromJson(json) }.getOrNull() }
+
+    /** Keeps a re-delivered event's fresh decryption instead of leaving the stored row for the decryptors to redo. */
+    fun fillMissingDecryptionResult(id: Long, entity: EventEntity) {
+        if (entity.stateKey != null) return
+        val json = entity.decryptionResultJson ?: return
+        queries.fillMissingDecryptionResultById(json, id)
+    }
+
     fun setDecryptionResult(id: Long, result: OlmDecryptionResult?, errorCode: String?, errorReason: String?, contentJson: String?) {
         queries.updateContentById(
                 content = contentJson,

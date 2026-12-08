@@ -50,7 +50,7 @@ fun shouldHideMediaPreview(
     if (event.isMediaSpoiler()) return !mediaContentRevealManager.isRevealed(event.timelineStableId())
     if (event.senderInfo.userId == session.myUserId) return false
     val roomId = event.root.roomId ?: return false
-    val hideByMode = isMediaHiddenInRoom(session.getRoomSummary(roomId), vectorPreferences)
+    val hideByMode = isMediaHiddenInRoom(roomId, session, vectorPreferences)
     return hideByMode && !mediaContentRevealManager.isRevealed(event.timelineStableId())
 }
 
@@ -63,7 +63,12 @@ fun isMediaHiddenInRoom(
         vectorPreferences: VectorPreferences,
 ): Boolean {
     roomId ?: return false
-    return isMediaHiddenInRoom(session.getRoomSummary(roomId), vectorPreferences)
+    // Runs on every media and reply-preview bind; only the room-dependent modes need the summary query.
+    return when (vectorPreferences.getMediaPreviewMode(roomId)) {
+        MediaPreviewMode.ALWAYS_SHOW -> false
+        MediaPreviewMode.ALWAYS_HIDE -> true
+        else -> isMediaHiddenInRoom(session.getRoomSummary(roomId), vectorPreferences)
+    }
 }
 
 fun isMediaHiddenInRoom(

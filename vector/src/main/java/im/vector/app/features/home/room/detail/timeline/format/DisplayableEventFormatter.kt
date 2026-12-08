@@ -437,12 +437,10 @@ class DisplayableEventFormatter @Inject constructor(
             fresh
         }
         val hasPills = rendered is Spanned && rendered.getSpans(0, rendered.length, PillImageSpan::class.java).isNotEmpty()
-        if (key.formatted || hasPills) {
-            val text = SpannedString((rendered as? Spanned)?.copyEmoteImageSpans() ?: rendered)
-            previewCache.put(key, CachedPreview(text, hasPills, revision, colorGeneration, style))
-        } else if (previous != null) {
-            previewCache.remove(key)
-        }
+        // Plain previews too: each still costs a permalink scan, two linkify passes and emoji processing,
+        // repeated for every row on each main-thread room-list build.
+        val text = SpannedString((rendered as? Spanned)?.copyEmoteImageSpans() ?: rendered)
+        previewCache.put(key, CachedPreview(text, hasPills, revision, colorGeneration, style))
         tracePillPreview(rendered, if (key.formatted) "formatted" else "plain")
         return rendered
     }

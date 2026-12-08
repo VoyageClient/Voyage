@@ -107,7 +107,7 @@ internal class TimelineEventMapper @Inject constructor(
         // override change miss the memo for every event in the room, re-parsing all their JSON.
         add(ProfileOverrides.fieldsFor(e.root?.sender, e.roomId))
         add(roomMemberColorCache.generation)
-        add(ambiguousDisplayNameCache.generation)
+        add(ambiguousDisplayNameCache.generation(e.roomId))
         add(e.eventId)
         add(e.localId)
         add(e.senderName)

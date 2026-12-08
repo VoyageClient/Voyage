@@ -554,16 +554,19 @@ class TimelineViewModel @AssistedInject constructor(
         // preview until the room is opened a second time. Re-run the thorough refresh once the timeline has
         // delivered its first content, when that page (which contains the newest message) is persisted. Skip
         // entirely when a preview is already cached: that room doesn't need the extra DB scan.
-        if (room?.roomSummary()?.latestPreviewableEvent != null) return
-        timelineEvents
-                .filter { it.isNotEmpty() }
-                .take(1)
-                .onEach {
-                    withContext(Dispatchers.IO) {
-                        tryOrNull { session.roomService().refreshJoinedRoomSummaryPreviews(initialState.roomId) }
+        val room = room ?: return
+        viewModelScope.launch {
+            // Off main: a cold summary load maps the room's latest event and member list.
+            if (withContext(Dispatchers.IO) { room.roomSummary()?.latestPreviewableEvent } != null) return@launch
+            timelineEvents
+                    .filter { it.isNotEmpty() }
+                    .take(1)
+                    .collect {
+                        withContext(Dispatchers.IO) {
+                            tryOrNull { session.roomService().refreshJoinedRoomSummaryPreviews(initialState.roomId) }
+                        }
                     }
-                }
-                .launchIn(viewModelScope)
+        }
     }
 
     // Media echoes picked from the Android photo picker carry a transient content://media/picker_get_content

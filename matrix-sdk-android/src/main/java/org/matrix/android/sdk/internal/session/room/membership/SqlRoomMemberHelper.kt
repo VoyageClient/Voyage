@@ -57,13 +57,13 @@ internal class SqlRoomMemberHelper(
     }
 
     fun queryJoinedRoomMembersEvent(): List<RoomMemberSummaryEntity> =
-            stores.roomMember.getByRoomAndMemberships(roomId, listOf(Membership.JOIN))
+            stores.roomMember.getByRoomAndMemberships(roomId, listOf(Membership.JOIN), withPresence = false)
 
     fun queryInvitedRoomMembersEvent(): List<RoomMemberSummaryEntity> =
-            stores.roomMember.getByRoomAndMemberships(roomId, listOf(Membership.INVITE))
+            stores.roomMember.getByRoomAndMemberships(roomId, listOf(Membership.INVITE), withPresence = false)
 
     fun queryActiveRoomMembersEvent(): List<RoomMemberSummaryEntity> =
-            stores.roomMember.getByRoomAndMemberships(roomId, listOf(Membership.INVITE, Membership.JOIN))
+            stores.roomMember.getByRoomAndMemberships(roomId, listOf(Membership.INVITE, Membership.JOIN), withPresence = false)
 
     fun getNumberOfJoinedMembers(): Int = joinedMembersCount ?: queryJoinedRoomMembersEvent().size
 

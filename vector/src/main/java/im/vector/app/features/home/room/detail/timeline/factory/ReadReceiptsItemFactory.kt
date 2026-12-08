@@ -15,6 +15,7 @@ import im.vector.app.features.home.room.detail.timeline.item.ReadReceiptsItem_
 import im.vector.app.features.media.shouldHideAvatars
 import im.vector.app.features.settings.VectorPreferences
 import org.matrix.android.sdk.api.session.Session
+import org.matrix.android.sdk.api.session.room.members.MembershipService
 import org.matrix.android.sdk.api.session.room.model.ReadReceipt
 import javax.inject.Inject
 
@@ -35,7 +36,7 @@ class ReadReceiptsItemFactory @Inject constructor(
             return null
         }
         val hideAvatars = shouldHideAvatars(roomId, session, vectorPreferences)
-        val membershipService = session.roomService().getRoom(roomId)?.membershipService()
+        val membershipService = membershipServiceFor(roomId)
         val readReceiptsData = readReceipts
                 .map {
                     val hideAvatar = hideAvatars && it.roomMember.userId != session.myUserId
@@ -51,15 +52,25 @@ class ReadReceiptsItemFactory @Inject constructor(
                     )
                 }
                 .sortedByDescending { it.timestamp }
-        val threadReadReceiptsSupported = session.homeServerCapabilitiesService().getHomeServerCapabilities().canUseThreadReadReceiptsAndNotifications
+        val hideReadReceipts = isFromThreadTimeLine &&
+                !session.homeServerCapabilitiesService().getHomeServerCapabilities().canUseThreadReadReceiptsAndNotifications
         return ReadReceiptsItem_()
                 .id("read_receipts_$eventId")
                 .eventId(eventId)
                 .readReceipts(readReceiptsData)
                 .avatarRenderer(avatarRenderer)
-                .shouldHideReadReceipts(isFromThreadTimeLine && !threadReadReceiptsSupported)
+                .shouldHideReadReceipts(hideReadReceipts)
                 .clickListener {
                     callback?.onReadReceiptsClicked(readReceiptsData)
                 }
+    }
+
+    // getRoom() reads the room row and builds a whole Room object graph, once per receipt row otherwise.
+    @Volatile private var cachedMembershipService: Pair<String, MembershipService>? = null
+
+    private fun membershipServiceFor(roomId: String): MembershipService? {
+        cachedMembershipService?.takeIf { it.first == roomId }?.let { return it.second }
+        return session.roomService().getRoom(roomId)?.membershipService()
+                ?.also { cachedMembershipService = roomId to it }
     }
 }

@@ -40,6 +40,8 @@ CREATE INDEX event_room_ts ON event(room_id, origin_server_ts);
 -- Point lookups by (room_id, event_id): without this the planner picks event_room_id and scans the
 -- whole room. Existing DBs get it via the CREATE INDEX IF NOT EXISTS pass in SessionModule.
 CREATE INDEX event_room_event ON event(room_id, event_id);
+-- Thread lookups (room_id + root_thread_event_id) otherwise scan the whole room, once per room per sync.
+CREATE INDEX event_room_thread ON event(room_id, root_thread_event_id);
 
 selectById:
 SELECT * FROM event WHERE id = ?;
@@ -84,6 +86,14 @@ SELECT DISTINCT room_id FROM event WHERE type = ? AND decryption_result_json IS 
 
 selectIdByEventIdInRoom:
 SELECT id FROM event WHERE room_id = ? AND event_id = ? LIMIT 1;
+
+selectStoredDecryptionResult:
+SELECT decryption_result_json FROM event
+WHERE room_id = ? AND event_id = ? AND decryption_result_json IS NOT NULL LIMIT 1;
+
+fillMissingDecryptionResultById:
+UPDATE event SET decryption_result_json = ?, decryption_error_code = NULL, decryption_error_reason = NULL,
+is_verification_state_dirty = 0 WHERE id = ? AND decryption_result_json IS NULL;
 
 insert:
 INSERT INTO event(

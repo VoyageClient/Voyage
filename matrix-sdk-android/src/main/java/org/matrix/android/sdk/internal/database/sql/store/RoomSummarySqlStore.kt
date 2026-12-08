@@ -8,6 +8,7 @@
 package org.matrix.android.sdk.internal.database.sql.store
 
 import org.matrix.android.sdk.api.session.room.model.Membership
+import org.matrix.android.sdk.api.session.room.model.RoomJoinRules
 import org.matrix.android.sdk.api.session.room.model.VersioningState
 import org.matrix.android.sdk.api.session.room.model.tag.RoomTag
 import org.matrix.android.sdk.internal.database.model.RoomSummaryEntity
@@ -22,8 +23,11 @@ import org.matrix.android.sdk.internal.database.sql.Room_summary as RoomSummaryR
 
 /**
  * SQL access for `room_summary` plus its owned lists: tags ([RoomTagSqlStore]), drafts
- * ([DraftSqlStore]) and the space parent/child summaries ([SpaceSqlStore]). The nested
- * parent/child RoomSummaryEntity refs are resolved recursively with an ancestor guard against cycles.
+ * ([DraftSqlStore]) and the space parent/child summaries ([SpaceSqlStore]).
+ *
+ * [get]/[getAll] leave nested parent/child summaries as id-only stubs, which is all [upsert] needs and keeps
+ * the sync path from loading the whole space graph per room. [getForDisplay] resolves what RoomSummaryMapper
+ * reads: the parent chain (with a cycle guard) and each child's own row.
  */
 internal class RoomSummarySqlStore(
         private val database: SessionSqlDatabase,
@@ -37,9 +41,12 @@ internal class RoomSummarySqlStore(
 
     private val queries get() = database.roomSummaryQueries
 
-    fun get(roomId: String): RoomSummaryEntity? = getEntity(roomId, emptySet())
+    fun get(roomId: String): RoomSummaryEntity? =
+            queries.selectByRoomId(roomId).executeAsOneOrNull()?.toEntity(Relations.STUBS, emptySet())
 
-    fun getAll(): List<RoomSummaryEntity> = queries.selectAll().executeAsList().map { it.toEntity(emptySet()) }
+    fun getForDisplay(roomId: String): RoomSummaryEntity? = getDisplayEntity(roomId, emptySet())
+
+    fun getAll(): List<RoomSummaryEntity> = queries.selectAll().executeAsList().map { it.toEntity(Relations.STUBS, emptySet()) }
 
     fun updateEncryptionTrustLevel(roomId: String, level: String?) = queries.updateEncryptionTrustLevel(level, roomId)
 
@@ -232,18 +239,23 @@ internal class RoomSummarySqlStore(
         })
     }
 
-    private fun getEntity(roomId: String, ancestors: Set<String>): RoomSummaryEntity? =
-            queries.selectByRoomId(roomId).executeAsOneOrNull()?.toEntity(ancestors)
+    private enum class Relations { STUBS, DISPLAY }
 
-    private fun RoomSummaryRow.toEntity(ancestors: Set<String>): RoomSummaryEntity {
+    private fun getDisplayEntity(roomId: String, ancestors: Set<String>): RoomSummaryEntity? =
+            queries.selectByRoomId(roomId).executeAsOneOrNull()?.toEntity(Relations.DISPLAY, ancestors)
+
+    private fun RoomSummaryRow.toEntity(relations: Relations, ancestors: Set<String>): RoomSummaryEntity {
         val nextAncestors = ancestors + room_id
         val parents = spaceStore.parentRows(room_id).map { p ->
             SpaceParentSummaryEntity(
                     canonical = p.canonical?.let { it != 0L },
                     parentRoomId = p.parent_room_id,
-                    parentSummaryEntity = p.parent_summary_room_id
-                            ?.takeUnless { it in nextAncestors }
-                            ?.let { getEntity(it, nextAncestors) },
+                    parentSummaryEntity = p.parent_summary_room_id?.let { id ->
+                        when (relations) {
+                            Relations.STUBS -> RoomSummaryEntity(roomId = id)
+                            Relations.DISPLAY -> id.takeUnless { it in nextAncestors }?.let { getDisplayEntity(it, nextAncestors) }
+                        }
+                    },
                     viaServers = p.via_servers.splitToRealmList(),
             )
         }
@@ -253,9 +265,12 @@ internal class RoomSummarySqlStore(
                     autoJoin = c.auto_join?.let { it != 0L },
                     suggested = c.suggested?.let { it != 0L },
                     childRoomId = c.child_room_id,
-                    childSummaryEntity = c.child_summary_room_id
-                            ?.takeUnless { it in nextAncestors }
-                            ?.let { getEntity(it, nextAncestors) },
+                    childSummaryEntity = c.child_summary_room_id?.let { id ->
+                        when (relations) {
+                            Relations.STUBS -> RoomSummaryEntity(roomId = id)
+                            Relations.DISPLAY -> queries.selectByRoomId(id).executeAsOneOrNull()?.toChildEntity()
+                        }
+                    },
                     viaServers = c.via_servers.splitToRealmList(),
             )
         }
@@ -303,11 +318,24 @@ internal class RoomSummarySqlStore(
         entity.isRemovedFromRoom = is_removed_from_room != 0L
         entity.isWatched = is_watched != 0L
         entity.versioningState = VersioningState.valueOf(versioning_state_str)
-        entity.joinRules = join_rules_str?.let { runCatching { org.matrix.android.sdk.api.session.room.model.RoomJoinRules.valueOf(it) }.getOrNull() }
+        entity.joinRules = join_rules_str?.let { runCatching { RoomJoinRules.valueOf(it) }.getOrNull() }
         val drafts = draftStore.getDrafts(room_id)
         if (drafts.isNotEmpty()) {
             entity.userDrafts = UserDraftsEntity(ArrayList<org.matrix.android.sdk.internal.database.model.DraftEntity>().apply { addAll(drafts) })
         }
+        return entity
+    }
+
+    /** Only the fields RoomSummaryMapper reads from a space child. */
+    private fun RoomSummaryRow.toChildEntity(): RoomSummaryEntity {
+        val entity = RoomSummaryEntity(roomId = room_id, roomType = room_type)
+        entity.name = name
+        entity.topic = topic
+        entity.avatarUrl = avatar_url
+        entity.joinedMembersCount = joined_members_count?.toInt()
+        entity.canonicalAlias = canonical_alias
+        entity.updateAliases(aliases.splitToList())
+        entity.joinRules = join_rules_str?.let { runCatching { RoomJoinRules.valueOf(it) }.getOrNull() }
         return entity
     }
 

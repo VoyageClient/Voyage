@@ -41,6 +41,7 @@ import org.matrix.android.sdk.api.session.events.model.isSticker
 import org.matrix.android.sdk.api.session.events.model.toModel
 import org.matrix.android.sdk.api.session.events.model.toValidDecryptedEvent
 import org.matrix.android.sdk.api.session.profile.IdentityPresentation
+import org.matrix.android.sdk.api.session.room.members.MembershipService
 import org.matrix.android.sdk.api.session.room.members.roomMemberQueryParams
 import org.matrix.android.sdk.api.session.room.model.Membership
 import org.matrix.android.sdk.api.session.room.model.ReferencesAggregatedContent
@@ -117,7 +118,7 @@ class MessageInformationDataFactory @Inject constructor(
         // gone, not unknown, so it falls back to the user id rather than the sender's profile today.
         val membershipService = if (!params.preserveSenderInfo &&
                 (useLiveSenderInfo || ((storedName == null || storedAvatar == null) && !event.root.isRedacted()))) {
-            event.root.roomId?.let { session.roomService().getRoom(it)?.membershipService() }
+            event.root.roomId?.let(::membershipServiceFor)
         } else {
             null
         }
@@ -256,6 +257,15 @@ class MessageInformationDataFactory @Inject constructor(
 
     private val fallbackViaServers: List<String> by lazy {
         stringArrayProvider.getStringArray(im.vector.app.config.R.array.room_directory_servers).toList()
+    }
+
+    // getRoom() reads the room row and builds a whole Room object graph; the service only queries live state.
+    @Volatile private var cachedMembershipService: Pair<String, MembershipService>? = null
+
+    private fun membershipServiceFor(roomId: String): MembershipService? {
+        cachedMembershipService?.takeIf { it.first == roomId }?.let { return it.second }
+        return session.roomService().getRoom(roomId)?.membershipService()
+                ?.also { cachedMembershipService = roomId to it }
     }
 
     // Memoize per room: resolving the DM partner hits Realm, and it's identical for every event in the room.

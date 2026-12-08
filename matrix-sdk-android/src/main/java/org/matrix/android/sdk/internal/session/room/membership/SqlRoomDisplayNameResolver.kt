@@ -64,7 +64,7 @@ internal class SqlRoomDisplayNameResolver @Inject constructor(
             }
         }
 
-        val activeMembers = roomMembers.queryActiveRoomMembersEvent()
+        val activeMembers by lazy { roomMembers.queryActiveRoomMembersEvent() }
         if (roomMembership == Membership.INVITE) {
             val inviterId = roomMembers.getLastStateEvent(userId)?.sender
             name = inviterId

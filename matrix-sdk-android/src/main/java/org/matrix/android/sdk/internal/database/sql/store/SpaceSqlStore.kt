@@ -22,6 +22,10 @@ internal class SpaceSqlStore(private val database: SessionSqlDatabase) {
     fun parentRows(roomId: String): List<SpaceParentRow> = queries.selectParents(roomId).executeAsList()
 
     fun replaceChildren(spaceRoomId: String, children: List<SpaceChildInsert>) {
+        val current = childRows(spaceRoomId).map {
+            SpaceChildInsert(it.child_order, it.auto_join, it.suggested, it.child_room_id, it.child_summary_room_id, it.via_servers)
+        }
+        if (current == children) return
         queries.deleteChildren(spaceRoomId)
         children.forEach {
             queries.insertChild(spaceRoomId, it.order, it.autoJoin, it.suggested, it.childRoomId, it.childSummaryRoomId, it.viaServers)
@@ -29,6 +33,8 @@ internal class SpaceSqlStore(private val database: SessionSqlDatabase) {
     }
 
     fun replaceParents(roomId: String, parents: List<SpaceParentInsert>) {
+        val current = parentRows(roomId).map { SpaceParentInsert(it.canonical, it.parent_room_id, it.parent_summary_room_id, it.via_servers) }
+        if (current == parents) return
         queries.deleteParents(roomId)
         parents.forEach {
             queries.insertParent(roomId, it.canonical, it.parentRoomId, it.parentSummaryRoomId, it.viaServers)

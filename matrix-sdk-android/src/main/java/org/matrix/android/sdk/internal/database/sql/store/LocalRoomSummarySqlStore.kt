@@ -36,7 +36,7 @@ internal class LocalRoomSummarySqlStore(
 
     private fun LocalRoomSummaryRow.toEntity(): LocalRoomSummaryEntity = LocalRoomSummaryEntity(
             roomId = room_id,
-            roomSummaryEntity = room_summary_room_id?.let { roomSummaryStore.get(it) },
+            roomSummaryEntity = room_summary_room_id?.let { roomSummaryStore.getForDisplay(it) },
             replacementRoomId = replacement_room_id,
     ).also {
         it.creationState = LocalRoomCreationState.valueOf(state_str)

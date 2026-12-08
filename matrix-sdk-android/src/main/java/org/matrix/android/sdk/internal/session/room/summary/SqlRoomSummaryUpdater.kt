@@ -42,7 +42,6 @@ import org.matrix.android.sdk.internal.di.UserId
 import org.matrix.android.sdk.internal.session.room.SqlRoomAvatarResolver
 import org.matrix.android.sdk.internal.session.room.accountdata.RoomAccountDataDataSource
 import org.matrix.android.sdk.internal.session.room.membership.SqlRoomDisplayNameResolver
-import org.matrix.android.sdk.internal.session.room.membership.SqlRoomMemberHelper
 import org.matrix.android.sdk.internal.session.room.relationship.SqlRoomChildRelationInfo
 import org.matrix.android.sdk.internal.session.room.timeline.RoomSummaryEventDecryptor
 import org.matrix.android.sdk.internal.session.sync.SyncResponsePostTreatmentAggregator
@@ -155,7 +154,7 @@ internal class SqlRoomSummaryUpdater @Inject constructor(
             aggregator: SyncResponsePostTreatmentAggregator? = null,
             removedFromRoom: Boolean? = null,
     ) {
-        val entity = stores.roomSummary.get(roomId) ?: RoomSummaryEntity(roomId = roomId)
+        val entity = MatrixPerf.time("summary.get") { stores.roomSummary.get(roomId) } ?: RoomSummaryEntity(roomId = roomId)
         if (roomSummary != null) {
             if (roomSummary.heroes.isNotEmpty()) {
                 entity.heroes = ArrayList<String>().apply { addAll(roomSummary.heroes) }
@@ -269,19 +268,17 @@ internal class SqlRoomSummaryUpdater @Inject constructor(
         entity.hasFailedSending = hasFailedSending(stores, roomId)
 
         if (updateMembers) {
-            val activeMembers = SqlRoomMemberHelper(stores, roomId).queryActiveRoomMembersEvent()
-            val otherRoomMembers = activeMembers
-                    .filter { it.userId != userId }
-                    .map { it.userId }
+            val activeMembers = stores.roomMember.getMembershipsByRoom(roomId, listOf(Membership.INVITE, Membership.JOIN))
+            val otherRoomMembers = activeMembers.mapNotNull { (memberId, _) -> memberId.takeIf { it != userId } }
             entity.otherMemberIds = ArrayList<String>().apply { addAll(otherRoomMembers) }
             // The server only restates counts on membership changes; until fully loaded, local rows are a lower bound.
             val membersLoaded = stores.room.get(roomId)?.membersLoadStatus == RoomMembersLoadStatusType.LOADED
             if (roomSummary?.joinedMembersCount == null) {
-                val localJoined = activeMembers.count { it.membership == Membership.JOIN }
+                val localJoined = activeMembers.count { (_, membership) -> membership == Membership.JOIN }
                 entity.joinedMembersCount = if (membersLoaded) localJoined else maxOf(localJoined, entity.joinedMembersCount ?: 0)
             }
             if (roomSummary?.invitedMembersCount == null) {
-                val localInvited = activeMembers.count { it.membership == Membership.INVITE }
+                val localInvited = activeMembers.count { (_, membership) -> membership == Membership.INVITE }
                 entity.invitedMembersCount = if (membersLoaded) localInvited else maxOf(localInvited, entity.invitedMembersCount ?: 0)
             }
         }

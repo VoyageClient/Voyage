@@ -64,6 +64,9 @@ import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
+// Session-scoped: every Room built its own instance, re-running the legacy cleanup and splitting the
+// in-flight download dedup and local-file cache per room.
+@SessionScope
 internal class DefaultFileService @Inject constructor(
         private val context: Context,
         @SessionDownloadsDirectory

@@ -9,6 +9,7 @@ package im.vector.app.features.themes
 
 import android.app.Activity
 import android.content.Context
+import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Color
 import android.graphics.drawable.Drawable
@@ -61,6 +62,9 @@ object ThemeUtils {
     @Volatile
     var themeGeneration = 0
         private set
+
+    // Theme resource + night mode; what [themeGeneration] tracks.
+    private var themeSignature: Pair<Int, Int>? = null
 
     // Colors are resolved against this freshly-built theme rather than a Context's theme. Context.setTheme
     // is cumulative (applyStyle never resets), so a live theme swap leaves stale attrs from the previous
@@ -139,7 +143,13 @@ object ThemeUtils {
 
         // Clear the cache
         mColorByAttr.clear()
-        themeGeneration++
+        // init() runs on every configuration change (rotation, IME, resize); bumping for those dropped every
+        // cached preview, rich body and pill chip although no color had changed.
+        val signature = themeRes to (context.applicationContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)
+        if (signature != themeSignature) {
+            themeSignature = signature
+            themeGeneration++
+        }
     }
 
     /** Convenience for the theme picker. */

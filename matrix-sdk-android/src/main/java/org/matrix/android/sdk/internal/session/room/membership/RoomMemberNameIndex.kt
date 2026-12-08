@@ -9,7 +9,6 @@ package org.matrix.android.sdk.internal.session.room.membership
 
 import org.matrix.android.sdk.api.session.room.model.Membership
 import org.matrix.android.sdk.api.session.room.model.RoomMemberContent
-import org.matrix.android.sdk.internal.database.model.RoomMemberSummaryEntity
 
 internal class RoomMemberNameIndex private constructor() {
     // Null marks a name shared by multiple active accounts.
@@ -31,10 +30,6 @@ internal class RoomMemberNameIndex private constructor() {
     }
 
     companion object {
-        fun fromMembers(members: List<RoomMemberSummaryEntity>) = RoomMemberNameIndex().apply {
-            members.forEach { add(it.userId, it.displayName, it.membership) }
-        }
-
         fun fromState(members: Map<String, RoomMemberContent?>) = RoomMemberNameIndex().apply {
             members.forEach { (userId, member) -> member?.let { add(userId, it.displayName, it.membership) } }
         }

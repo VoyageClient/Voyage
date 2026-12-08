@@ -229,6 +229,14 @@ UPDATE timeline_event SET chunk_id = ? WHERE chunk_id = ? AND ts >= ?;
 updateChunkId:
 UPDATE timeline_event SET chunk_id = ? WHERE id = ?;
 
+-- Range merge: drop the loser's rows the winner already holds, then move the rest across.
+deleteChunkRowsPresentIn:
+DELETE FROM timeline_event WHERE chunk_id = :loserId
+AND event_id IN (SELECT event_id FROM timeline_event WHERE chunk_id = :winnerId);
+
+moveChunkRows:
+UPDATE timeline_event SET chunk_id = :winnerId WHERE chunk_id = :loserId;
+
 -- Also matches the membership event's own row: a kick/ban is sent by someone else, so that row's
 -- sender_membership_event_id points at the sender's membership event, not at itself.
 clearSenderInfoByMembershipEvent:
@@ -252,6 +260,11 @@ SELECT timeline_event.* FROM timeline_event
 JOIN event ON timeline_event.root_event_db_id = event.id
 WHERE timeline_event.room_id = ? AND event.is_root_thread = 1
 AND event.thread_notification_state_str IN ('NEW_MESSAGE', 'NEW_HIGHLIGHTED_MESSAGE');
+
+selectTsSpanForChunk:
+SELECT MIN(e.origin_server_ts) AS min_ts, MAX(e.origin_server_ts) AS max_ts FROM timeline_event te
+JOIN event e ON e.room_id = te.room_id AND e.event_id = te.event_id
+WHERE te.chunk_id = ?;
 
 selectMinTsForChunk:
 SELECT MIN(e.origin_server_ts) AS ts FROM timeline_event te

@@ -309,6 +309,7 @@ internal class TokenChunkEventPersistor @Inject constructor(
             if (entity.content?.contains("m.relates_to") == true && !stores.eventInsert.exists(entity.eventId)) {
                 stores.eventInsert.insert(entity.eventId, entity.type, canBeProcessed = true, insertType = insertType)
             }
+            stores.event.fillMissingDecryptionResult(dbId, entity)
             return dbId
         }
         stores.eventInsert.insert(entity.eventId, entity.type, canBeProcessed = true, insertType = insertType)

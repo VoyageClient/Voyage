@@ -146,7 +146,7 @@ internal class RoomSummaryDataSource @Inject constructor(
             }
         }
         val perfStart = MatrixPerf.now()
-        val mapped = stores.roomSummary.get(room_id)?.let { roomSummaryMapper.map(it) } ?: return null
+        val mapped = stores.roomSummary.getForDisplay(room_id)?.let { roomSummaryMapper.map(it) } ?: return null
         MatrixPerf.end(perfStart) { "roomlist.toDomain.miss room=$room_id" }
         summaryCache[room_id] = this to mapped
         return mapped

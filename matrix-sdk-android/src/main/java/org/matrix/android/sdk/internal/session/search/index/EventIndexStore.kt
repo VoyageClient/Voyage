@@ -219,7 +219,8 @@ internal class EventIndexStore @Inject constructor(
     }
 
     suspend fun deleteLocalEchoes() = withContext(dispatcher) {
-        queries.deleteLocalEchoes("\$local.%")
+        // '/' sorts right after '.', so this is exactly the ids starting with "$local.".
+        queries.deleteLocalEchoes("\$local.", "\$local/")
     }
 
     /** Rows of [roomId] holding [searchTerm], newest first, below the (beforeTs, beforeId) cursor and from floorTs on. */

@@ -24,6 +24,7 @@ import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transform
 import kotlinx.coroutines.withContext
@@ -122,11 +123,20 @@ internal class DefaultMembershipService @AssistedInject constructor(
                     emit(roomMembersFiltered(queryParams).map { entity -> entity.asDomain() })
                     delay(250)
                 }
+                .distinctUntilChanged()
                 .flowOn(dispatcher)
     }
 
     private fun roomMembersFiltered(queryParams: RoomMemberQueryParams): List<RoomMemberSummaryEntity> {
-        return stores.roomMember.getByRoom(roomId).filter { member ->
+        // Narrow in SQL first: a large room's full member list costs hundreds of ms, and flows re-read it on
+        // every member write anywhere.
+        val exactUserId = (queryParams.userId as? QueryStringValue.Equals)?.takeIf { it.case == QueryStringValue.Case.SENSITIVE }?.string
+        val candidates = when {
+            exactUserId != null -> listOfNotNull(stores.roomMember.getByRoomAndUser(roomId, exactUserId))
+            queryParams.memberships.isNotEmpty() -> stores.roomMember.getByRoomAndMemberships(roomId, queryParams.memberships)
+            else -> stores.roomMember.getByRoom(roomId)
+        }
+        return candidates.filter { member ->
             queryParams.userId.matches(member.userId) &&
                     (queryParams.memberships.isEmpty() || member.membership in queryParams.memberships) &&
                     queryParams.displayName.matches(member.displayName) &&

@@ -34,6 +34,15 @@ internal class DraftSqlStore(private val database: SessionSqlDatabase) {
     }
 
     fun replaceDrafts(roomId: String, drafts: List<DraftEntity>) {
+        // Every room-summary upsert passes its drafts back through here; skipping unchanged ones keeps a
+        // sync from rewriting (and marking dirty) the draft table for every room.
+        val current = queries.selectByRoom(roomId).executeAsList()
+        val unchanged = current.size == drafts.size && current.withIndex().all { (i, row) ->
+            val draft = drafts[i]
+            row.draft_order == i.toLong() && row.content == draft.content &&
+                    row.draft_mode == draft.draftMode && row.linked_event_id == draft.linkedEventId
+        }
+        if (unchanged) return
         DebugLog.i { "DRAFTDBG replace-request room=${OperationDiagnostics.id(roomId)} count=${drafts.size}" }
         queries.deleteByRoom(roomId)
         drafts.forEachIndexed { index, draft ->

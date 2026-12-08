@@ -49,6 +49,11 @@ object GridImagePreloader {
     // Keyed per grid: the pickers coexist (the composer's keyboard and the sticker sheet), and cancelling
     // on every start meant whichever opened second stopped the first one's warm halfway through.
     private val running = HashMap<String, Runnable>()
+    private val runningUrls = HashMap<String, List<String>>()
+
+    // Once warmed, a cell's transformed image is in Glide's disk cache. The picker re-warms on every open
+    // and search keystroke, and re-running the whole pack each time kept the main looper busy for seconds.
+    private val warmedUrls = HashMap<String, MutableSet<String>>()
 
     /**
      * @param animated whether cells draw the animation (stickers) or a still frame (emotes).
@@ -64,8 +69,14 @@ object GridImagePreloader {
             animated: Boolean,
             keepFrameFor: ((String) -> String?)? = null,
     ) {
+        val wanted = urls.take(MAX_IMAGES)
+        if (running[key] != null && runningUrls[key] == wanted) return
         cancel(key)
-        val pending = urls.take(MAX_IMAGES).toMutableList()
+        val warmedForKey = warmedUrls.getOrPut(key) { HashSet() }
+        val pending = wanted.filterTo(ArrayList()) { url ->
+            url !in warmedForKey || (keepFrameFor != null && EmoteFrameCache.get(keepFrameFor(url)) == null)
+        }
+        if (pending.isEmpty()) return
         val startedAt = android.os.SystemClock.uptimeMillis()
         var warmed = 0
         var inFlight = 0
@@ -87,10 +98,11 @@ object GridImagePreloader {
                     val url = pending.removeAt(0)
                     inFlight++
                     warmed++
-                    val onFinished = {
+                    val onFinished = { succeeded: Boolean ->
                         handler.post {
                             inFlight--
-                            if (running[key] === this) handler.post(this)
+                            if (succeeded) warmedForKey.add(url)
+                            if (running[key] === this) run()
                         }
                         Unit
                     }
@@ -116,21 +128,23 @@ object GridImagePreloader {
                 if (pending.isEmpty() && inFlight == 0) {
                     DebugLog.i { "MEDIADBG preloader finished $warmed images of size $size in ${android.os.SystemClock.uptimeMillis() - startedAt}ms" }
                     running.remove(key)
+                    runningUrls.remove(key)
                 }
             }
         }
         running[key] = batch
+        runningUrls[key] = wanted
         handler.post(batch)
     }
 
-    private class CompletionListener<T : Any>(private val onFinished: () -> Unit) : RequestListener<T> {
+    private class CompletionListener<T : Any>(private val onFinished: (Boolean) -> Unit) : RequestListener<T> {
         override fun onLoadFailed(e: GlideException?, model: Any?, target: Target<T>, isFirstResource: Boolean): Boolean {
-            onFinished()
+            onFinished(false)
             return false
         }
 
         override fun onResourceReady(resource: T, model: Any, target: Target<T>?, dataSource: DataSource, isFirstResource: Boolean): Boolean {
-            onFinished()
+            onFinished(true)
             return false
         }
     }
@@ -160,6 +174,7 @@ object GridImagePreloader {
 
     /** Stops warming a grid that is gone; its queued decodes would only delay the next one's. */
     fun cancel(key: String) {
+        runningUrls.remove(key)
         running.remove(key)?.let { handler.removeCallbacks(it) }
     }
 }

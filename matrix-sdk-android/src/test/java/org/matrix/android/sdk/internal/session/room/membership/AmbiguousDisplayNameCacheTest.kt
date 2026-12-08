@@ -13,25 +13,30 @@ import org.amshove.kluent.shouldBe
 import org.amshove.kluent.shouldBeEqualTo
 import org.junit.Test
 import org.matrix.android.sdk.api.session.room.model.Membership
-import org.matrix.android.sdk.internal.database.model.RoomMemberSummaryEntity
+import org.matrix.android.sdk.internal.database.sql.store.RoomMemberSqlStore
 import org.matrix.android.sdk.internal.database.sql.store.SessionStores
 
 private const val A_ROOM = "!room:example.org"
 
 class AmbiguousDisplayNameCacheTest {
 
-    private var members = emptyList<RoomMemberSummaryEntity>()
+    private var members = emptyList<RoomMemberSqlStore.MemberName>()
     private var memberQueries = 0
+    private val namesakeQueries = HashMap<String, Int>()
 
     private val stores: SessionStores = mockk(relaxed = true) {
-        every { roomMember.getByRoom(A_ROOM) } answers { memberQueries++; members }
+        every { roomMember.hasMembers(A_ROOM) } answers { memberQueries++; members.isNotEmpty() }
+        every { roomMember.getNamesakes(A_ROOM, any()) } answers {
+            val name = secondArg<String>()
+            namesakeQueries[name] = (namesakeQueries[name] ?: 0) + 1
+            members.filter { it.displayName == name }
+        }
     }
 
     private val cache = AmbiguousDisplayNameCache(stores)
 
     private fun member(userId: String, displayName: String?, membership: Membership = Membership.JOIN) =
-            RoomMemberSummaryEntity(primaryKey = "$A_ROOM-$userId", userId = userId, roomId = A_ROOM, displayName = displayName)
-                    .apply { this.membership = membership }
+            RoomMemberSqlStore.MemberName(userId, displayName, membership)
 
     @Test
     fun `a name only one member wears is not ambiguous`() {
@@ -111,20 +116,47 @@ class AmbiguousDisplayNameCacheTest {
     fun `invalidating a loaded room moves the generation`() {
         members = listOf(member("@alice:example.org", "Alice"))
         cache.isAmbiguous(A_ROOM, "Alice")
-        val before = cache.generation
+        val before = cache.generation(A_ROOM)
 
         cache.invalidate(A_ROOM)
 
-        (cache.generation > before) shouldBeEqualTo true
+        (cache.generation(A_ROOM) > before) shouldBeEqualTo true
+    }
+
+    @Test
+    fun `invalidating one room leaves another room's generation alone`() {
+        members = listOf(member("@alice:example.org", "Alice"))
+        cache.isAmbiguous(A_ROOM, "Alice")
+        cache.isAmbiguous("!other:example.org", "Alice")
+        val before = cache.generation(A_ROOM)
+
+        cache.invalidate("!other:example.org")
+
+        cache.generation(A_ROOM) shouldBeEqualTo before
     }
 
     @Test
     fun `invalidating a room that was never loaded changes nothing`() {
-        val before = cache.generation
+        val before = cache.generation(A_ROOM)
 
         cache.invalidate(A_ROOM)
 
-        cache.generation shouldBeEqualTo before
+        cache.generation(A_ROOM) shouldBeEqualTo before
+    }
+
+    @Test
+    fun `each name is looked up once until the room changes`() {
+        members = listOf(member("@alice:example.org", "Alice"), member("@bob:example.org", "Bob"))
+
+        repeat(5) {
+            cache.isAmbiguous(A_ROOM, "Alice")
+            cache.isAmbiguous(A_ROOM, "Bob")
+        }
+        namesakeQueries["Alice"] shouldBeEqualTo 1
+
+        cache.invalidate(A_ROOM)
+        cache.isAmbiguous(A_ROOM, "Alice")
+        namesakeQueries["Alice"] shouldBeEqualTo 2
     }
 
     @Test
@@ -140,12 +172,12 @@ class AmbiguousDisplayNameCacheTest {
     fun `members arriving after an unloaded read are picked up`() {
         members = emptyList()
         cache.isAmbiguous(A_ROOM, "Alice") shouldBe null
-        val before = cache.generation
+        val before = cache.generation(A_ROOM)
 
         members = listOf(member("@alice:example.org", "Alice"), member("@alice:other.org", "Alice"))
         cache.invalidate(A_ROOM)
 
         cache.isAmbiguous(A_ROOM, "Alice") shouldBe true
-        (cache.generation > before) shouldBeEqualTo true
+        (cache.generation(A_ROOM) > before) shouldBeEqualTo true
     }
 }
