@@ -159,7 +159,7 @@ internal class DefaultSyncTask @Inject constructor(
             syncRequestStateTracker.startRoot(InitialSyncStep.ImportingAccount, 100)
         }
 
-        val readTimeOut = (params.timeout + TIMEOUT_MARGIN).coerceAtLeast(TimeOutInterceptor.DEFAULT_LONG_TIMEOUT)
+        val readTimeOut = (params.timeout + TIMEOUT_MARGIN).coerceAtLeast(TimeOutInterceptor.SYNC_MIN_READ_TIMEOUT)
 
         var syncResponseToReturn: SyncResponse? = null
         val syncStatisticsData = SyncStatisticsData(isInitialSync, params.afterPause)

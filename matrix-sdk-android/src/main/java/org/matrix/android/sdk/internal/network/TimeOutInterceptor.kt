@@ -55,5 +55,9 @@ internal class TimeOutInterceptor @Inject constructor() : Interceptor {
 
         // 1 minute
         const val DEFAULT_LONG_TIMEOUT: Long = 60_000
+
+        // Slow servers can take minutes to build a catch-up sync and don't cancel it when we hang up,
+        // so a retry after a short timeout only restarts the same work.
+        const val SYNC_MIN_READ_TIMEOUT: Long = 180_000
     }
 }

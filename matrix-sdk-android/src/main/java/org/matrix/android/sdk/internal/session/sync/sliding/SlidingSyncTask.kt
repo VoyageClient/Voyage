@@ -554,7 +554,7 @@ internal class SlidingSyncTask @Inject constructor(
     ): SlidingSyncResponse {
         val body = buildRequest(mode, presence)
         logRequest(mode, pos, timeout, body)
-        val readTimeOut = (timeout + TIMEOUT_MARGIN).coerceAtLeast(TimeOutInterceptor.DEFAULT_LONG_TIMEOUT)
+        val readTimeOut = (timeout + TIMEOUT_MARGIN).coerceAtLeast(TimeOutInterceptor.SYNC_MIN_READ_TIMEOUT)
         return executeRequest(globalErrorReceiver) {
             when (mode) {
                 SlidingSyncMode.SIMPLIFIED -> slidingSyncAPI.simplifiedSlidingSync(pos, timeout, body, readTimeOut = readTimeOut)
