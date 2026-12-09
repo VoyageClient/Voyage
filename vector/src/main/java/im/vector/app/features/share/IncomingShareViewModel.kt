@@ -16,6 +16,7 @@ import im.vector.app.core.di.hiltMavericksViewModelFactory
 import im.vector.app.core.extensions.toggle
 import im.vector.app.core.platform.VectorViewModel
 import im.vector.app.features.attachments.SendMediaMaterializer
+import im.vector.app.features.attachments.UploadPrivacyPolicy
 import im.vector.app.features.attachments.toGroupedContentAttachmentData
 import im.vector.app.features.bulk.BulkActionQueue
 import im.vector.app.features.home.room.list.BreadcrumbsRoomComparator
@@ -32,6 +33,7 @@ import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.content.ContentAttachmentData
 import org.matrix.android.sdk.api.session.getRoom
 import org.matrix.android.sdk.api.session.getRoomSummary
+import org.matrix.android.sdk.api.session.room.Room
 import org.matrix.android.sdk.api.session.room.model.Membership
 import org.matrix.android.sdk.api.session.room.roomSummaryQueryParams
 import org.matrix.android.sdk.flow.flow
@@ -42,6 +44,7 @@ class IncomingShareViewModel @AssistedInject constructor(
         private val session: Session,
         private val breadcrumbsRoomComparator: BreadcrumbsRoomComparator,
         private val sendMediaMaterializer: SendMediaMaterializer,
+        private val uploadPrivacyPolicy: UploadPrivacyPolicy,
         private val bulkActionQueue: BulkActionQueue,
 ) :
         VectorViewModel<IncomingShareViewState, IncomingShareAction, IncomingShareViewEvents>(initialState) {
@@ -204,16 +207,12 @@ class IncomingShareViewModel @AssistedInject constructor(
         if (proposeMediaEdition) {
             val grouped = attachmentData.toGroupedContentAttachmentData()
             if (grouped.notPreviewables.isNotEmpty()) {
-                // Send the not previewable attachments right now (?)
-                // Pick the first room to send the media
-                selectedRoomIds.firstOrNull()
-                        ?.let { roomId -> session.getRoom(roomId) }
-                        ?.sendService()
-                        ?.let { sendService ->
-                            viewModelScope.launch(Dispatchers.IO) {
-                                sendService.sendMedias(sendMediaMaterializer.materialize(grouped.notPreviewables), compressMediaBeforeSending, selectedRoomIds)
-                            }
-                        }
+                viewModelScope.launch(Dispatchers.IO) {
+                    val materialized = sendMediaMaterializer.materialize(grouped.notPreviewables)
+                    forEachSelectedRoom(selectedRoomIds) { room ->
+                        room.sendService().sendMedias(uploadPrivacyPolicy.applyTo(room, materialized), compressMediaBeforeSending, emptySet())
+                    }
+                }
 
                 // Ensure they will not be sent twice
                 setState {
@@ -229,33 +228,36 @@ class IncomingShareViewModel @AssistedInject constructor(
                 _viewEvents.post(IncomingShareViewEvents.MultipleRoomsShareDone(selectedRoomIds.singleOrNull()))
             }
         } else {
-            // Pick the first room to send the media
-            selectedRoomIds.firstOrNull()
-                    ?.let { roomId -> session.getRoom(roomId) }
-                    ?.sendService()
-                    ?.let { sendService ->
-                        viewModelScope.launch(Dispatchers.IO) {
-                            val materialized = sendMediaMaterializer.materialize(attachmentData)
-                            if (captions.any { it.isNotBlank() } || spoilers.any { it }) {
-                                // Each was captioned for itself in the previewer, so each goes out on its own.
-                                materialized.forEachIndexed { index, attachment ->
-                                    sendService.sendMedia(
-                                            attachment = attachment,
-                                            compressBeforeSending = compressMediaBeforeSending,
-                                            roomIds = selectedRoomIds,
-                                            captionText = captions.getOrNull(index)?.takeIf { it.isNotBlank() },
-                                            additionalContent = spoilers.getOrNull(index)
-                                                    ?.takeIf { it }
-                                                    ?.let { mapOf(MSC4193_SPOILER_KEY to true) },
-                                    )
-                                }
-                            } else {
-                                sendService.sendMedias(materialized, compressMediaBeforeSending, selectedRoomIds)
-                            }
+            viewModelScope.launch(Dispatchers.IO) {
+                val materialized = sendMediaMaterializer.materialize(attachmentData)
+                forEachSelectedRoom(selectedRoomIds) { room ->
+                    val sendService = room.sendService()
+                    val attachments = uploadPrivacyPolicy.applyTo(room, materialized)
+                    if (captions.any { it.isNotBlank() } || spoilers.any { it }) {
+                        // Each was captioned for itself in the previewer, so each goes out on its own.
+                        attachments.forEachIndexed { index, attachment ->
+                            sendService.sendMedia(
+                                    attachment = attachment,
+                                    compressBeforeSending = compressMediaBeforeSending,
+                                    roomIds = emptySet(),
+                                    captionText = captions.getOrNull(index)?.takeIf { it.isNotBlank() },
+                                    additionalContent = spoilers.getOrNull(index)
+                                            ?.takeIf { it }
+                                            ?.let { mapOf(MSC4193_SPOILER_KEY to true) },
+                            )
                         }
+                    } else {
+                        sendService.sendMedias(attachments, compressMediaBeforeSending, emptySet())
                     }
+                }
+            }
             _viewEvents.post(IncomingShareViewEvents.MultipleRoomsShareDone(selectedRoomIds.singleOrNull()))
         }
+    }
+
+    // Each room gets its own upload so its own filename and metadata rules apply.
+    private inline fun forEachSelectedRoom(roomIds: Set<String>, send: (Room) -> Unit) {
+        roomIds.forEach { roomId -> session.getRoom(roomId)?.let(send) }
     }
 
     private fun handleSelectRoom(action: IncomingShareAction.SelectRoom) = setState {

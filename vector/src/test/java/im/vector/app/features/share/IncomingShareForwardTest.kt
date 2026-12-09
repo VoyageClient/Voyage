@@ -66,7 +66,7 @@ class IncomingShareForwardTest {
                 IncomingShareViewState(
                         sharedData = SharedData.Forward(listOf(ForwardItem(EventType.MESSAGE, payloadId))),
                         selectedRoomIds = setOf("!target:example.org"),
-                ), session, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+                ), session, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
         )
         val events = Channel<IncomingShareViewEvents>(Channel.UNLIMITED)
         val collector = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
@@ -109,7 +109,7 @@ class IncomingShareForwardTest {
         }
         val viewModel = IncomingShareViewModel(
                 IncomingShareViewState(sharedData = SharedData.Forward(items), selectedRoomIds = setOf("!target:example.org")),
-                session, mockk(relaxed = true), mockk(relaxed = true), queue,
+                session, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), queue,
         )
         val forwards = slot<List<Triple<String, Content, Int?>>>()
         val queued = CountDownLatch(1)
