@@ -44,6 +44,13 @@
             android:title="@string/settings_show_message_timestamps" />
 
         <im.vector.app.core.preference.VectorSwitchPreference
+            android:defaultValue="false"
+            android:dependency="SETTINGS_SHOW_MESSAGE_TIMESTAMPS_KEY"
+            android:key="SETTINGS_SHOW_TIMESTAMP_ON_EVERY_MESSAGE_KEY"
+            android:summary="@string/settings_show_timestamp_on_every_message_summary"
+            android:title="@string/settings_show_timestamp_on_every_message" />
+
+        <im.vector.app.core.preference.VectorSwitchPreference
             android:defaultValue="true"
             android:key="SETTINGS_SHOW_MESSAGE_MARKERS_KEY"
             android:summary="@string/settings_show_message_markers_summary"

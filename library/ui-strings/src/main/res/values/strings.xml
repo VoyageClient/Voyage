@@ -904,6 +904,8 @@
     <string name="settings_prevent_unintended_markdown_summary">Avoid formatting text that was likely meant to stay plain.</string>
     <string name="settings_show_message_timestamps">Show message timestamps</string>
     <string name="settings_show_message_timestamps_summary">Display the time messages were sent in the timeline.</string>
+    <string name="settings_show_timestamp_on_every_message">Timestamp on every message</string>
+    <string name="settings_show_timestamp_on_every_message_summary">Show the time on every message, not only on the first one in a group.</string>
     <string name="settings_12_24_timestamps">Show timestamps in 12-hour format</string>
     <string name="settings_show_read_receipts">Show read receipts</string>
     <string name="settings_show_read_receipts_summary">Click on the read receipts for a detailed list.</string>

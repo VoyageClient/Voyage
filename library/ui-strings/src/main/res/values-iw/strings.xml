@@ -4154,4 +4154,6 @@
     <string name="settings_swipe_farther_left">החלקה ארוכה שמאלה והשארת האצבע על המסך</string>
     <string name="settings_swipe_farther_right">החלקה ארוכה ימינה והשארת האצבע על המסך</string>
     <string name="settings_swipe_farther">החלקה ארוכה והשארת האצבע על המסך</string>
+    <string name="settings_show_timestamp_on_every_message">זמן בכל הודעה</string>
+    <string name="settings_show_timestamp_on_every_message_summary">הצג את הזמן בכל הודעה, לא רק בהודעה הראשונה בקבוצה.</string>
 </resources>

@@ -220,6 +220,7 @@ class VectorPreferences @Inject constructor(
         private const val SETTINGS_MSC_LINK_SERVICE_KEY = "SETTINGS_MSC_LINK_SERVICE_KEY"
         private const val SETTINGS_CUSTOM_GRADIENTS_KEY = "SETTINGS_CUSTOM_GRADIENTS"
         private const val SETTINGS_SHOW_MESSAGE_TIMESTAMPS_KEY = "SETTINGS_SHOW_MESSAGE_TIMESTAMPS_KEY"
+        private const val SETTINGS_SHOW_TIMESTAMP_ON_EVERY_MESSAGE_KEY = "SETTINGS_SHOW_TIMESTAMP_ON_EVERY_MESSAGE_KEY"
         private const val SETTINGS_12_24_TIMESTAMPS_KEY = "SETTINGS_12_24_TIMESTAMPS_KEY"
         private const val SETTINGS_SHOW_READ_RECEIPTS_KEY = "SETTINGS_SHOW_READ_RECEIPTS_KEY"
         private const val SETTINGS_SHOW_REDACTED_KEY = "SETTINGS_SHOW_REDACTED_KEY"
@@ -423,6 +424,7 @@ class VectorPreferences @Inject constructor(
                 SETTINGS_SEND_READ_RECEIPT_KEY,
                 SETTINGS_SEND_TYPING_NOTIF_KEY,
                 SETTINGS_SHOW_MESSAGE_TIMESTAMPS_KEY,
+                SETTINGS_SHOW_TIMESTAMP_ON_EVERY_MESSAGE_KEY,
                 SETTINGS_12_24_TIMESTAMPS_KEY,
                 SETTINGS_SHOW_READ_RECEIPTS_KEY,
                 SETTINGS_SHOW_ROOM_MEMBER_STATE_EVENTS_KEY,
@@ -1234,6 +1236,10 @@ class VectorPreferences @Inject constructor(
 
     fun showMessageTimestamps(): Boolean {
         return defaultPrefs.getBoolean(SETTINGS_SHOW_MESSAGE_TIMESTAMPS_KEY, true)
+    }
+
+    fun showTimestampOnEveryMessage(): Boolean {
+        return showMessageTimestamps() && defaultPrefs.getBoolean(SETTINGS_SHOW_TIMESTAMP_ON_EVERY_MESSAGE_KEY, false)
     }
 
     /**

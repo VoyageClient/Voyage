@@ -3940,4 +3940,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="settings_swipe_farther_left">Geser lebih jauh ke kiri dan tahan</string>
     <string name="settings_swipe_farther_right">Geser lebih jauh ke kanan dan tahan</string>
     <string name="settings_swipe_farther">Geser lebih jauh dan tahan</string>
+    <string name="settings_show_timestamp_on_every_message">Waktu di setiap pesan</string>
+    <string name="settings_show_timestamp_on_every_message_summary">Tampilkan waktu di setiap pesan, tidak hanya di pesan pertama dalam grup.</string>
 </resources>

@@ -3940,4 +3940,6 @@
     <string name="settings_swipe_farther_left">向左滑动更远并按住</string>
     <string name="settings_swipe_farther_right">向右滑动更远并按住</string>
     <string name="settings_swipe_farther">滑动更远并按住</string>
+    <string name="settings_show_timestamp_on_every_message">每条消息都显示时间</string>
+    <string name="settings_show_timestamp_on_every_message_summary">在每条消息上显示时间，而不仅是一组消息中的第一条。</string>
 </resources>

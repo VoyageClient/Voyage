@@ -1623,6 +1623,7 @@ class TimelineFragment :
             vectorPreferences.timelineVisibility(it, timelineArgs.roomId)
         } + listOf(
                 vectorPreferences.showMessageTimestamps(),
+                vectorPreferences.showTimestampOnEveryMessage(),
                 vectorPreferences.animateReactionChanges(),
                 redactionPreservationSettings.preserveRedactedFor(timelineArgs.roomId),
                 redactionPreservationSettings.preserveOwnRedactedFor(timelineArgs.roomId),

@@ -3981,4 +3981,6 @@
     <string name="settings_swipe_farther_left">Daha fazla sola kaydır ve basılı tut</string>
     <string name="settings_swipe_farther_right">Daha fazla sağa kaydır ve basılı tut</string>
     <string name="settings_swipe_farther">Daha fazla kaydır ve basılı tut</string>
+    <string name="settings_show_timestamp_on_every_message">Her mesajda saat</string>
+    <string name="settings_show_timestamp_on_every_message_summary">Saati yalnızca bir gruptaki ilk mesajda değil, her mesajda göster.</string>
 </resources>

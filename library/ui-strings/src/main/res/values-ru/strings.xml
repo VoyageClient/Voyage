@@ -4185,4 +4185,6 @@
     <string name="settings_swipe_farther_left">Смахнуть дальше влево и удерживать палец</string>
     <string name="settings_swipe_farther_right">Смахнуть дальше вправо и удерживать палец</string>
     <string name="settings_swipe_farther">Смахнуть дальше и удерживать палец</string>
+    <string name="settings_show_timestamp_on_every_message">Время у каждого сообщения</string>
+    <string name="settings_show_timestamp_on_every_message_summary">Показывать время у каждого сообщения, а не только у первого в группе.</string>
 </resources>

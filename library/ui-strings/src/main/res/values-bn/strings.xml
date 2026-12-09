@@ -3983,4 +3983,6 @@
     <string name="settings_swipe_farther_left">বাঁয়ে আরও সোয়াইপ করে আঙুল ধরে রাখুন</string>
     <string name="settings_swipe_farther_right">ডানে আরও সোয়াইপ করে আঙুল ধরে রাখুন</string>
     <string name="settings_swipe_farther">আরও সোয়াইপ করে আঙুল ধরে রাখুন</string>
+    <string name="settings_show_timestamp_on_every_message">প্রতিটি বার্তায় সময়</string>
+    <string name="settings_show_timestamp_on_every_message_summary">শুধু দলের প্রথম বার্তায় নয়, প্রতিটি বার্তায় সময় দেখান।</string>
 </resources>

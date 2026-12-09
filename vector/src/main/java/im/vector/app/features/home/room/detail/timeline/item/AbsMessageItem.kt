@@ -53,7 +53,9 @@ import im.vector.app.features.home.room.detail.timeline.tools.prepareForDisplay
 import im.vector.app.features.home.room.detail.timeline.url.PreviewUrlUiState
 import im.vector.app.features.home.room.detail.timeline.view.ScMessageBubbleWrapView
 import im.vector.app.features.home.room.detail.timeline.view.canHideAvatars
+import im.vector.app.features.home.room.detail.timeline.view.collapseIdleSendState
 import im.vector.app.features.home.room.detail.timeline.view.infoInBubbles
+import im.vector.app.features.home.room.detail.timeline.view.placeTimestampBesideContent
 import im.vector.app.features.html.bindEmoteImageSpans
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.strings.CommonStrings
@@ -164,9 +166,18 @@ abstract class AbsMessageItem<H : AbsMessageItem.Holder>(
         } else {
             holder.timeView.isVisible = false
         }
+        placeTimestampBesideContent(
+                timeView = holder.timeView,
+                contentView = holder.viewStubContainer,
+                senderNameId = R.id.messageMemberNameView,
+                sendStateViews = listOf(holder.sendStateImageView, holder.eventSendingIndicator),
+                beside = attributes.informationData.messageLayout.timestampBesideContent,
+                contentTopInset = holder.viewStubContainer.paddingTop,
+        )
 
         // Render send state indicator
         holder.sendStateImageView.render(attributes.informationData.sendStateDecoration)
+        collapseIdleSendState(holder.sendStateImageView, attributes.informationData.messageLayout.timestampBesideContent)
         holder.eventSendingIndicator.isVisible = attributes.informationData.sendStateDecoration == SendStateDecoration.SENDING_MEDIA
 
         // Indentation kept flat for easy diffing against upstream - end

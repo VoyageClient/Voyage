@@ -4022,4 +4022,6 @@
     <string name="settings_swipe_farther_left">Weiter nach links wischen und halten</string>
     <string name="settings_swipe_farther_right">Weiter nach rechts wischen und halten</string>
     <string name="settings_swipe_farther">Weiter wischen und halten</string>
+    <string name="settings_show_timestamp_on_every_message">Zeitstempel an jeder Nachricht</string>
+    <string name="settings_show_timestamp_on_every_message_summary">Zeigt die Uhrzeit an jeder Nachricht an, nicht nur an der ersten einer Gruppe.</string>
 </resources>

@@ -39,6 +39,7 @@ import im.vector.app.core.extensions.marginStartCompat
 import im.vector.app.core.extensions.removeRuleCompat
 import im.vector.app.core.extensions.setPaddingRelativeCompat
 import im.vector.app.core.extensions.setSenderNameEmphasis
+import im.vector.app.core.extensions.toStartOfCompat
 import im.vector.app.core.resources.DefaultLocaleProvider
 import im.vector.app.core.resources.getLayoutDirectionFromCurrentLocale
 import im.vector.app.core.ui.views.BubbleDependentView
@@ -126,7 +127,7 @@ class ScMessageBubbleWrapView @JvmOverloads constructor(
         } else {
             memberNameView = null
             hiddenViews.add(views.bubbleMessageMemberNameView)
-            if (messageLayout.showTimestamp && !contentInBubble) {
+            if (messageLayout.showTimestamp && !contentInBubble && !messageLayout.timestampBesideContent) {
                 invisibleViews.add(views.messageMemberNameView)
             } else {
                 hiddenViews.add(views.messageMemberNameView)
@@ -242,6 +243,7 @@ class ScMessageBubbleWrapView @JvmOverloads constructor(
             views.eventSendingIndicator.isVisible = false
         } else {
             views.messageSendStateImageView.render(attributes.informationData.sendStateDecoration)
+            collapseIdleSendState(views.messageSendStateImageView, messageLayout.timestampBesideContent)
             views.eventSendingIndicator.isVisible = attributes.informationData.sendStateDecoration == SendStateDecoration.SENDING_MEDIA
         }
 
@@ -442,13 +444,13 @@ class ScMessageBubbleWrapView @JvmOverloads constructor(
                             footerLayoutParams.removeRuleCompat(RelativeLayout.START_OF)
                         }
                         messageLayout.reverseBubble -> /* force footer on the left / at the start */ {
-                            footerLayoutParams.addRule(RelativeLayout.START_OF, R.id.viewStubContainer)
                             footerLayoutParams.addRule(RelativeLayout.ALIGN_BOTTOM, R.id.viewStubContainer)
                             footerLayoutParams.removeRuleCompat(alignEnd)
                             footerLayoutParams.removeRuleCompat(alignStart)
                             footerLayoutParams.removeRuleCompat(endOf)
                             footerLayoutParams.removeRuleCompat(startOf)
                             footerLayoutParams.removeRuleCompat(RelativeLayout.BELOW)
+                            footerLayoutParams.toStartOfCompat(R.id.viewStubContainer)
                             // Reverse margins
                             val footRes = views.bubbleFootView.resources
                             footerMarginStartDp = footRes.getDimensionPixelSize(im.vector.lib.ui.styles.R.dimen.sc_footer_reverse_margin_start)
@@ -497,6 +499,14 @@ class ScMessageBubbleWrapView @JvmOverloads constructor(
         }
 
         (views.bubbleView.layoutParams as FrameLayout.LayoutParams).gravity = if (messageLayout.reverseBubble) Gravity.END else Gravity.START
+        placeTimestampBesideContent(
+                timeView = views.messageTimeView,
+                contentView = views.bubbleWrapper,
+                senderNameId = R.id.messageMemberNameView,
+                sendStateViews = listOf(views.messageSendStateImageView, views.eventSendingIndicator),
+                beside = messageLayout.timestampBesideContent,
+                contentTopInset = (bubbleView.layoutParams as ViewGroup.MarginLayoutParams).topMargin + bubbleView.paddingTop,
+        )
         setFlatRtl(views.reactionsContainer, if (messageLayout.reverseBubble) reverseDirection else defaultDirection, defaultDirection)
         views.messageThreadSummaryContainer.layoutDirectionCompat = if (messageLayout.reverseBubble) reverseDirection else defaultDirection
         // Layout is broken if bubbleView is RTL (for some reason, Android uses left/end padding for right/start as well...)

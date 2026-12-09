@@ -41,6 +41,29 @@ fun RelativeLayout.LayoutParams.removeRuleCompat(verb: Int) {
     }
 }
 
+// START_OF/ALIGN_PARENT_END are API 17 verbs, past the end of the pre-17 rules array; set the
+// absolute verb too, as XML layouts here do. On 17+ the relative verb wins.
+fun RelativeLayout.LayoutParams.toStartOfCompat(anchor: Int) {
+    addRule(RelativeLayout.LEFT_OF, anchor)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+        addRule(RelativeLayout.START_OF, anchor)
+    }
+}
+
+fun RelativeLayout.LayoutParams.removeToStartOfCompat() {
+    removeRuleCompat(RelativeLayout.LEFT_OF)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+        removeRule(RelativeLayout.START_OF)
+    }
+}
+
+fun RelativeLayout.LayoutParams.alignParentEndCompat(align: Boolean) {
+    if (align) addRule(RelativeLayout.ALIGN_PARENT_RIGHT) else removeRuleCompat(RelativeLayout.ALIGN_PARENT_RIGHT)
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
+        if (align) addRule(RelativeLayout.ALIGN_PARENT_END) else removeRule(RelativeLayout.ALIGN_PARENT_END)
+    }
+}
+
 // View.setPaddingRelative is API 16+/17+; ViewCompat backports it.
 fun View.setPaddingRelativeCompat(start: Int, top: Int, end: Int, bottom: Int) =
         ViewCompat.setPaddingRelative(this, start, top, end, bottom)

@@ -79,6 +79,41 @@ class TimelineMessageLayoutFactoryTest {
     }
 
     @Test
+    fun `timestamp on every message puts the time beside follow-up messages except in two-sided bubbles`() {
+        every { preferences.showTimestampOnEveryMessage() } returns true
+        forEachLayout { layout, singleSided ->
+            every { preferences.showMessageTimestamps() } returns true
+            val twoSidedBubbles = layout == TimelineLayoutSettings.SC_BUBBLE && !singleSided
+            listOf(null, event()).forEach { next ->
+                val created = factory.create(TimelineItemFactoryParams(event = event(), nextDisplayableEvent = next))
+
+                created.showTimestamp shouldBeEqualTo true
+                created.timestampBesideContent shouldBeEqualTo (next != null && !twoSidedBubbles)
+            }
+        }
+    }
+
+    @Test
+    fun `timestamp on every message stays off by default and in exports`() {
+        forEachLayout { _, _ ->
+            every { preferences.showMessageTimestamps() } returns true
+            factory.create(TimelineItemFactoryParams(event = event(), nextDisplayableEvent = event()))
+                    .timestampBesideContent shouldBeEqualTo false
+        }
+        every { preferences.showTimestampOnEveryMessage() } returns true
+        every { settingsProvider.getLayoutSettings() } returns TimelineLayoutSettings.MODERN
+        val exported = factory.create(
+                TimelineItemFactoryParams(event = event(), nextDisplayableEvent = event()),
+                TimelineMessageLayoutFactory.Presentation(
+                        layout = TimelineLayoutSettings.MODERN, timestamps = true, bubbles = bubbleThemeUtils,
+                        sentByMe = false, avatars = true, forceRealBubble = false,
+                ),
+        )
+        exported.timestampBesideContent shouldBeEqualTo false
+        exported.showTimestamp shouldBeEqualTo false
+    }
+
+    @Test
     fun `fallback tiles and dummy layouts respect hidden timestamps`() {
         every { preferences.showMessageTimestamps() } returns false
         forEachLayout { _, _ ->

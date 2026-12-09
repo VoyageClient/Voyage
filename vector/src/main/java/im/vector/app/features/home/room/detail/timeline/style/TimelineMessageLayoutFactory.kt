@@ -82,6 +82,7 @@ class TimelineMessageLayoutFactory @Inject constructor(
             val avatars: Boolean,
             val forceRealBubble: Boolean,
             val timeZone: java.util.TimeZone? = null,
+            val timestampOnEveryMessage: Boolean = false,
     )
 
     fun create(params: TimelineItemFactoryParams, presentation: Presentation? = null): TimelineMessageLayout {
@@ -89,6 +90,7 @@ class TimelineMessageLayoutFactory @Inject constructor(
         val nextDisplayableEvent = params.nextDisplayableEvent
         val isSentByMe = presentation?.sentByMe ?: (event.root.senderId == session.myUserId)
         val timestamps = presentation?.timestamps ?: vectorPreferences.showMessageTimestamps()
+        val everyMessage = timestamps && (presentation?.timestampOnEveryMessage ?: vectorPreferences.showTimestampOnEveryMessage())
         val bubbles = presentation?.bubbles ?: bubbleThemeUtils
 
         val date = presentation?.timeZone?.let { DateProvider.toLocalDateTime(event.root.originServerTs, it) }
@@ -114,16 +116,19 @@ class TimelineMessageLayoutFactory @Inject constructor(
         val messageLayout = when (presentation?.layout ?: layoutSettingsProvider.getLayoutSettings()) {
             TimelineLayoutSettings.SC_BUBBLE -> {
                 if (event.shouldNeverUseScLayout()) {
-                    buildModernLayout(showInformation, timestamps)
+                    buildModernLayout(showInformation, timestamps, everyMessage)
                 } else {
                     val messageContent = event.getLastMessageContent()
                     val isBubble = event.shouldBuildScBubbleLayout()
                     val singleSidedLayout = bubbles.getBubbleStyle() == BubbleThemeUtils.BUBBLE_STYLE_START
                     val pseudoBubble = presentation?.forceRealBubble != true && messageContent.isScPseudoBubble(event)
+                    // Two-sided bubbles already carry a time in every bubble's footer, and a group's first
+                    // message keeps it in the sender row.
+                    val timeBeside = everyMessage && singleSidedLayout && !showInformation
                     TimelineMessageLayout.ScBubble(
                             showAvatar = showInformation && presentation?.avatars != false,
                             showDisplayName = showInformation && (singleSidedLayout || !messageContent.redundantDisplayName()),
-                            showTimestamp = timestamps && (showInformation || !singleSidedLayout),
+                            showTimestamp = timestamps && (showInformation || !singleSidedLayout || timeBeside),
                             bubbleAppearance = bubbles.getBubbleAppearance(),
                             isIncoming = !isSentByMe,
                             isNotice = messageContent is MessageNoticeContent,
@@ -132,12 +137,13 @@ class TimelineMessageLayoutFactory @Inject constructor(
                             isRealBubble = isBubble && !pseudoBubble,
                             isPseudoBubble = pseudoBubble,
                             timestampAsOverlay = messageContent.timestampInsideMessage(),
-                            tintOutgoing = bubbles.isOutgoingTintEnabled()
+                            tintOutgoing = bubbles.isOutgoingTintEnabled(),
+                            timestampBesideContent = timeBeside,
                     )
                 }
             }
             TimelineLayoutSettings.MODERN -> {
-                buildModernLayout(showInformation, timestamps)
+                buildModernLayout(showInformation, timestamps, everyMessage)
             }
         }
         return if (messageLayout is TimelineMessageLayout.Default && presentation?.avatars == false) messageLayout.copy(showAvatar = false) else messageLayout
@@ -228,11 +234,12 @@ class TimelineMessageLayoutFactory @Inject constructor(
         }
     }
 
-    private fun buildModernLayout(showInformation: Boolean, timestamps: Boolean = vectorPreferences.showMessageTimestamps()): TimelineMessageLayout.Default {
+    private fun buildModernLayout(showInformation: Boolean, timestamps: Boolean, everyMessage: Boolean): TimelineMessageLayout.Default {
         return TimelineMessageLayout.Default(
                 showAvatar = showInformation,
                 showDisplayName = showInformation,
-                showTimestamp = showInformation && timestamps
+                showTimestamp = (showInformation && timestamps) || everyMessage,
+                timestampBesideContent = everyMessage && !showInformation,
         )
     }
 

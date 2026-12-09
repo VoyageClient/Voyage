@@ -21,6 +21,9 @@ sealed interface TimelineMessageLayout : Parcelable {
     val showDisplayName: Boolean
     val showTimestamp: Boolean
 
+    // A grouped message with no sender row shows its time at the end of the content's first line.
+    val timestampBesideContent: Boolean
+
     fun showsE2eDecorationInFooter(): Boolean = false
 
     @Parcelize
@@ -28,6 +31,7 @@ sealed interface TimelineMessageLayout : Parcelable {
             override val showAvatar: Boolean,
             override val showDisplayName: Boolean,
             override val showTimestamp: Boolean,
+            override val timestampBesideContent: Boolean = false,
             // Keep defaultLayout generated on epoxy items
             override val layoutRes: Int = 0,
     ) : TimelineMessageLayout
@@ -46,6 +50,7 @@ sealed interface TimelineMessageLayout : Parcelable {
             val isNotice: Boolean,
             val timestampAsOverlay: Boolean,
             val tintOutgoing: Boolean = true,
+            override val timestampBesideContent: Boolean = false,
             override val layoutRes: Int = if (isIncoming) {
                 R.layout.item_timeline_event_sc_bubble_incoming_base
             } else {

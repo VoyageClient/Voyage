@@ -3911,4 +3911,6 @@
     <string name="settings_swipe_farther_left">बाएँ और स्वाइप करें और उंगली टिकाए रखें</string>
     <string name="settings_swipe_farther_right">दाएँ और स्वाइप करें और उंगली टिकाए रखें</string>
     <string name="settings_swipe_farther">और स्वाइप करें और उंगली टिकाए रखें</string>
+    <string name="settings_show_timestamp_on_every_message">हर संदेश पर समय</string>
+    <string name="settings_show_timestamp_on_every_message_summary">समूह के केवल पहले संदेश पर नहीं, बल्कि हर संदेश पर समय दिखाएं।</string>
 </resources>

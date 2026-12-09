@@ -3938,4 +3938,6 @@
     <string name="settings_swipe_farther_left">左に大きくスワイプしてそのまま押さえる</string>
     <string name="settings_swipe_farther_right">右に大きくスワイプしてそのまま押さえる</string>
     <string name="settings_swipe_farther">大きくスワイプしてそのまま押さえる</string>
+    <string name="settings_show_timestamp_on_every_message">すべてのメッセージに時刻を表示</string>
+    <string name="settings_show_timestamp_on_every_message_summary">グループの最初のメッセージだけでなく、すべてのメッセージに時刻を表示します。</string>
 </resources>

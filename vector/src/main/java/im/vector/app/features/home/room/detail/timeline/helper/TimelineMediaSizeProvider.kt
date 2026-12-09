@@ -11,6 +11,8 @@ import android.content.Context
 import android.content.res.Resources
 import android.graphics.Point
 import android.os.Build
+import android.text.TextPaint
+import android.text.format.DateFormat
 import android.view.View
 import android.view.WindowManager
 import androidx.recyclerview.widget.RecyclerView
@@ -18,7 +20,12 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.android.scopes.ActivityScoped
 import im.vector.app.features.location.STATIC_MAP_PIN_HEIGHT_DP
 import im.vector.app.features.settings.VectorPreferences
+import im.vector.app.features.themes.BubbleThemeUtils
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
 import javax.inject.Inject
+import kotlin.math.ceil
 import kotlin.math.roundToInt
 
 @ActivityScoped
@@ -47,6 +54,9 @@ class TimelineMediaSizeProvider @Inject constructor(
     @Volatile
     private var cachedSize: Pair<Int, Int>? = null
 
+    @Volatile
+    private var cachedForTimestampColumn = false
+
     /** Called on the main thread when the cap changes after it was first established. */
     var onMaxSizeChanged: (() -> Unit)? = null
 
@@ -60,6 +70,7 @@ class TimelineMediaSizeProvider @Inject constructor(
         val previous = cachedSize
         val size = computeMaxSize(width)
         cachedSize = size
+        cachedForTimestampColumn = timestampColumnShown()
         // Built models carry the cap they were made with. Rotating leaves it alone, so this is a real
         // window resize (split screen).
         if (previous != null && previous != size) onMaxSizeChanged?.invoke()
@@ -73,6 +84,11 @@ class TimelineMediaSizeProvider @Inject constructor(
     fun getLocationPinTipOffset(): Int = (STATIC_MAP_PIN_HEIGHT_DP * resources.displayMetrics.density / 2).roundToInt()
 
     fun getMaxSize(): Pair<Int, Int> {
+        val timestampColumn = timestampColumnShown()
+        if (viewportWidth > 0 && cachedForTimestampColumn != timestampColumn) {
+            cachedForTimestampColumn = timestampColumn
+            cachedSize = computeMaxSize(viewportWidth, timestampColumn = timestampColumn)
+        }
         cachedSize?.let { return it }
         // Not laid out yet: fall back to the display size so media built during the initial pass gets
         // a sensible cap instead of 0. Don't cache it — the layout listener installs the real size.
@@ -80,7 +96,7 @@ class TimelineMediaSizeProvider @Inject constructor(
     }
 
     fun setPresentation(width: Int, shortSide: Int, longSide: Int, useBubbles: Boolean) {
-        cachedSize = computeMaxSize(width, shortSide, maxOf(longSide, displayLongSide()), useBubbles)
+        cachedSize = computeMaxSize(width, shortSide, maxOf(longSide, displayLongSide()), useBubbles, timestampColumn = false)
     }
 
     /**
@@ -90,9 +106,13 @@ class TimelineMediaSizeProvider @Inject constructor(
      */
     private fun computeMaxSize(viewportWidth: Int,
                                shortSide: Int = (resources.configuration.smallestScreenWidthDp * resources.displayMetrics.density).roundToInt(),
-                               longSide: Int = displayLongSide(), useBubbles: Boolean = vectorPreferences.useMessageBubblesLayout()): Pair<Int, Int> {
+                               longSide: Int = displayLongSide(), useBubbles: Boolean = vectorPreferences.useMessageBubblesLayout(),
+                               timestampColumn: Boolean = timestampColumnShown()): Pair<Int, Int> {
         val width = if (shortSide > 0) minOf(viewportWidth, shortSide) else viewportWidth
-        val maxImageWidth = (width * 0.7f).roundToInt()
+        var maxImageWidth = (width * 0.7f).roundToInt()
+        if (timestampColumn) {
+            maxImageWidth = maxImageWidth.coerceAtMost(bubbleContentMaxWidth(resources, width) - timestampColumnWidth())
+        }
         // Roughly half the portrait timeline.
         val maxImageHeight = (longSide * 0.4f).roundToInt()
         return if (useBubbles) {
@@ -100,6 +120,18 @@ class TimelineMediaSizeProvider @Inject constructor(
         } else {
             Pair(maxImageWidth, maxImageHeight)
         }
+    }
+
+    // Two-sided bubbles keep their time in the bubble footer, so only the other layouts lose width to it.
+    private fun timestampColumnShown(): Boolean =
+            vectorPreferences.showTimestampOnEveryMessage() && BubbleThemeUtils(context).getBubbleStyle() != BubbleThemeUtils.BUBBLE_STYLE_BOTH
+
+    // Only the text: bubbleContentMaxWidth's chrome already counts the send-state slot beside the time.
+    private fun timestampColumnWidth(): Int {
+        val pattern = if (DateFormat.is24HourFormat(context)) "HH:mm" else "h:mm a"
+        val sample = LocalTime.of(22, 58).format(DateTimeFormatter.ofPattern(pattern, Locale.getDefault()))
+        val paint = TextPaint().apply { textSize = resources.getDimension(im.vector.lib.ui.styles.R.dimen.text_size_caption) }
+        return ceil(paint.measureText(sample)).toInt()
     }
 
     @Suppress("DEPRECATION")
