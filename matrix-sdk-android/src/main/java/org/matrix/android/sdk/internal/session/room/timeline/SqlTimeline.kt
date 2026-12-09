@@ -1174,9 +1174,8 @@ internal class SqlTimeline(
         }
         val anchorIdx = oldestShownEventId?.let { id -> all.indexOfFirst { it.eventId == id } }
         var oldestIdx = (anchorIdx?.takeIf { it >= 0 } ?: (initialWindowCount() - 1)).coerceIn(0, all.lastIndex)
-        // Cap the live-edge window by the count of *message* events, not raw events: a flood of redactions
-        // or state changes (e.g. a mass redaction) collapses to a single merged item, so a raw cap would
-        // show that one block and nothing else — no content, no scroll affordance to grow the window.
+        // Capped by rendered rows, not raw events: a collapsed run would otherwise fill the window while showing
+        // one item, leaving nothing to scroll and so nothing to grow it.
         val capIdx = if (viewAtLiveEdge && pendingShowEventId == null && newestShownEventId == null) contentWindowCapIndex(all) else all.lastIndex
         if (oldestIdx > capIdx) {
             oldestIdx = capIdx
@@ -1194,23 +1193,24 @@ internal class SqlTimeline(
         return ArrayList(all.subList(newestIdx, oldestIdx + 1))
     }
 
-    // Index of the [windowLiveEdgeCap]-th message event from the live edge (or the last loaded index if
-    // there are fewer). Non-message events (redactions, reactions, state) between messages ride along for
-    // free, so a burst of them can't crowd real content out of the live-edge window.
     private fun contentWindowCapIndex(all: List<TimelineEvent>): Int {
-        var messages = 0
+        var rows = 0
         for (i in all.indices) {
-            if (all[i].isMessageContent()) {
-                messages++
-                if (messages >= windowLiveEdgeCap) return i
+            if (all[i].countsAsContent()) {
+                rows++
+                if (rows >= windowLiveEdgeCap) return i
             }
         }
         return all.lastIndex
     }
 
-    private fun TimelineEvent.isMessageContent(): Boolean = when (root.getClearType()) {
-        EventType.MESSAGE, EventType.ENCRYPTED, EventType.STICKER -> true
-        else -> false
+    private fun TimelineEvent.countsAsContent(): Boolean {
+        settings.countsAsContent?.let { return it(this) }
+        if (root.isRedacted()) return false
+        return when (root.getClearType()) {
+            EventType.MESSAGE, EventType.ENCRYPTED, EventType.STICKER -> true
+            else -> false
+        }
     }
 
     // Index reached by revealing [messageStep] more message events past [fromIdx], skipping interleaved
@@ -1222,7 +1222,7 @@ internal class SqlTimeline(
         var messages = 0
         var i = fromIdx + 1
         while (i <= all.lastIndex) {
-            if (all[i].isMessageContent() && ++messages >= messageStep) return i
+            if (all[i].countsAsContent() && ++messages >= messageStep) return i
             i++
         }
         return all.lastIndex
@@ -1238,7 +1238,7 @@ internal class SqlTimeline(
         var messages = 0
         var i = fromIdx - 1
         while (i >= rawFloor) {
-            if (all[i].isMessageContent() && ++messages >= messageStep) return i
+            if (all[i].countsAsContent() && ++messages >= messageStep) return i
             i--
         }
         return rawFloor

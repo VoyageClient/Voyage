@@ -37,6 +37,11 @@ data class TimelineSettings(
          */
         val useLiveSenderInfo: Boolean = false,
         val subscribeToRoom: Boolean = true,
+        /**
+         * Whether an event renders as its own timeline row; the live-edge window is capped by a count of these.
+         * Null counts unredacted messages, encrypted events and stickers.
+         */
+        val countsAsContent: ((TimelineEvent) -> Boolean)? = null,
 ) {
 
     /**

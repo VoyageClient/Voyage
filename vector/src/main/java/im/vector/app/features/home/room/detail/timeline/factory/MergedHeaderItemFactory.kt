@@ -228,6 +228,11 @@ class MergedHeaderItemFactory @Inject constructor(
         data class Run(val kind: RunKind, val groupType: String?) : Classification
     }
 
+    fun rendersAsOwnItem(event: TimelineEvent, isThread: Boolean, rootThreadId: String?): Boolean {
+        val shown = timelineEventVisibilityHelper.shouldShowEvent(event, null, isThread, rootThreadId)
+        return shown && classify(event, shown, isThread, rootThreadId) === Classification.Wall
+    }
+
     private fun classify(
             event: TimelineEvent,
             shown: Boolean,
