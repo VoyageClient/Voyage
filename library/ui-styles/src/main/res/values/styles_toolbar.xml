@@ -3,6 +3,7 @@
 
     <style name="Widget.Vector.Toolbar.Base" parent="Widget.MaterialComponents.Toolbar">
         <item name="android:background">?vctr_toolbar_background</item>
+        <item name="materialThemeOverlay">@style/ThemeOverlay.Vector.NoElevationOverlay</item>
         <item name="elevation">0dp</item>
 
         <!-- main text -->
