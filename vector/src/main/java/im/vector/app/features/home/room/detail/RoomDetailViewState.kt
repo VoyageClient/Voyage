@@ -72,7 +72,6 @@ data class RoomDetailViewState(
         val changeMembershipState: ChangeMembershipState = ChangeMembershipState.Unknown,
         val canInvite: Boolean = true,
         val actionPermissions: ActionPermissions = ActionPermissions(),
-        val isAllowedToManageWidgets: Boolean = false,
         val isAllowedToSetupEncryption: Boolean = true,
         val hasFailedSending: Boolean = false,
         /** Warning shown above the composer, one line per distinct failure reason. Null when no reason is known. */

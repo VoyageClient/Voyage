@@ -189,12 +189,7 @@ class TimelineViewModel @AssistedInject constructor(
     // Declared before the init block that reads it (initializers run in declaration order). Only a
     // registered peek counts as a preview — a DB room row with membership NONE is not one.
     private val isRoomPreview: Boolean = session.roomService().isRoomPeeked(initialState.roomId)
-    private val eventId = initialState.eventId
-            ?: if (vectorPreferences.loadRoomAtFirstUnread() && initialState.rootThreadEventId == null) {
-                room?.roomSummary()?.readMarkerId
-            } else {
-                null
-            }
+    private val eventId: String?
     private val invisibleEventsSource = BehaviorDataSource<RoomDetailAction.TimelineEventTurnsInvisible>()
     private val visibleEventsSource = BehaviorDataSource<RoomDetailAction.TimelineEventTurnsVisible>()
     private var timelineEvents = MutableSharedFlow<List<TimelineEvent>>(0)
@@ -242,6 +237,22 @@ class TimelineViewModel @AssistedInject constructor(
     }
 
     init {
+        val cachedSummary = room?.roomSummary()
+        eventId = initialState.eventId
+                ?: if (vectorPreferences.loadRoomAtFirstUnread() && initialState.rootThreadEventId == null) {
+                    cachedSummary?.readMarkerId
+                } else {
+                    null
+                }
+        if (room != null) {
+            val permissions = room.stateService().getRoomPowerLevels().actionPermissions(session.myUserId)
+            setState {
+                copy(
+                        asyncRoomSummary = cachedSummary?.let { Success(it) } ?: asyncRoomSummary,
+                        actionPermissions = permissions,
+                )
+            }
+        }
         initialState.highlightedEventId?.let { scheduleHighlightClear(it) }
         // This method will take care of a null room to update the state.
         observeRoomSummary()
@@ -388,26 +399,20 @@ class TimelineViewModel @AssistedInject constructor(
     private fun observePowerLevel() {
         if (room == null) return
         room.flow().liveRoomPowerLevels()
-                .map { powerLevels ->
-                    powerLevels.actionPermissions(session.myUserId) to Triple(
-                            powerLevels.isUserAbleToInvite(session.myUserId),
-                            // Re-reads the room's whole state from the DB: 200ms+ per emission, never on the main thread.
-                            session.widgetService().hasPermissionsToHandleWidgets(room.roomId),
-                            powerLevels.isUserAllowedToSend(session.myUserId, true, EventType.STATE_ROOM_ENCRYPTION)
-                    )
-                }
-                .flowOn(Dispatchers.Default)
-                .onEach { (actionPermissions, permissions) ->
-                    val (canInvite, isAllowedToManageWidgets, isAllowedToSetupEncryption) = permissions
+                .onEach { powerLevels ->
+                    val userId = session.myUserId
+                    val actionPermissions = powerLevels.actionPermissions(userId)
+                    val canInvite = powerLevels.isUserAbleToInvite(userId)
+                    val canSetUpEncryption = powerLevels.isUserAllowedToSend(userId, true, EventType.STATE_ROOM_ENCRYPTION)
                     setState {
                         copy(
                                 canInvite = canInvite,
                                 actionPermissions = actionPermissions,
-                                isAllowedToManageWidgets = isAllowedToManageWidgets,
-                                isAllowedToSetupEncryption = isAllowedToSetupEncryption
+                                isAllowedToSetupEncryption = canSetUpEncryption,
                         )
                     }
-                }.launchIn(viewModelScope)
+                }
+                .launchIn(viewModelScope)
     }
 
     private fun observePinnedEvents() {
@@ -1729,7 +1734,7 @@ private fun handleSelectStickerAttachment() {
             }
         } else {
             DebugTypingUsers.applyTo(room.flow().liveRoomSummary().unwrap())
-                    .execute { async ->
+                    .execute(retainValue = RoomDetailViewState::asyncRoomSummary) { async ->
                         copy(
                                 asyncRoomSummary = async
                         )
