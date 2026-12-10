@@ -30,7 +30,9 @@ import im.vector.app.features.home.room.list.sections.RoomSections
 import im.vector.app.features.room.LeaveRoomPrompt
 import im.vector.app.features.room.getLeaveRoomWarning
 import im.vector.app.features.settings.VectorPreferences
+import im.vector.app.features.spaces.tags.HISTORICAL_FILTER_TAG
 import im.vector.app.features.spaces.tags.TagFilterStateHandler
+import im.vector.app.features.spaces.tags.WATCHING_FILTER_TAG
 import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -194,19 +196,38 @@ class HomeRoomListViewModel @AssistedInject constructor(
                         .distinctUntilChanged()
                         .onStart { emit(tagFilterStateHandler.getSelectedTag().toOption()) },
         ) { selectedSpaceOption, selectedTagOption ->
-            selectedSpaceOption.orNull()?.roomId to selectedTagOption.orNull()
+            selectedSpaceOption.orNull() to selectedTagOption.orNull()
         }
                 .distinctUntilChanged()
-                .onEach { (selectedSpaceId, selectedTag) ->
-                    updateEmptyState()
-                    filteredPagedRoomSummariesLive.queryParams = filteredPagedRoomSummariesLive.queryParams.copy(
+                .onEach { (selectedSpace, selectedTag) ->
+                    val currentFilter = awaitState().headersData.currentFilter
+                    val isHistorical = selectedTag == HISTORICAL_FILTER_TAG
+                    val isWatching = selectedTag == WATCHING_FILTER_TAG
+                    val previousScope = filteredPagedRoomSummariesLive.queryParams
+                    val returningToAllChats = selectedSpace == null && selectedTag == null &&
+                            (previousScope.spaceFilter is SpaceFilter.ActiveSpace || previousScope.activeTagFilter != null ||
+                                    previousScope.removedFromRoom == true || previousScope.watched == true)
+                    val filter = if (isHistorical || isWatching || returningToAllChats) {
+                        HomeRoomFilterTab.Standard(HomeRoomFilter.ALL)
+                    } else {
+                        currentFilter
+                    }
+                    val scope = previousScope.copy(
                             spaceFilter = if (selectedTag != null) {
                                 SpaceFilter.NoFilter
                             } else {
-                                selectedSpaceId.toActiveSpaceOrNoFilter()
+                                selectedSpace?.roomId.toActiveSpaceOrNoFilter()
                             },
-                            activeTagFilter = selectedTag,
+                            activeTagFilter = selectedTag.takeUnless { isHistorical || isWatching },
+                            memberships = when {
+                                isHistorical -> listOf(Membership.LEAVE, Membership.BAN)
+                                isWatching -> listOf(Membership.NONE)
+                                else -> listOf(Membership.JOIN)
+                            },
+                            removedFromRoom = true.takeIf { isHistorical },
+                            watched = true.takeIf { isWatching },
                     )
+                    applyRoomFilter(filter, scope, selectedSpace)
                 }
                 .launchIn(viewModelScope)
     }
@@ -341,12 +362,6 @@ class HomeRoomListViewModel @AssistedInject constructor(
                         RoomSortOrder.ACTIVITY
                     }
                 }.launchIn(viewModelScope)
-    }
-
-    private suspend fun updateEmptyState() {
-        val currentFilter = awaitState().headersData.currentFilter
-        val emptyState = getEmptyStateData(currentFilter, spaceStateHandler.getCurrentSpace())
-        setState { copy(emptyState = emptyState) }
     }
 
     private fun getFilteredQueryParams(tab: HomeRoomFilterTab, currentParams: RoomSummaryQueryParams): RoomSummaryQueryParams {
@@ -495,9 +510,13 @@ class HomeRoomListViewModel @AssistedInject constructor(
         if (currentFilter.isSameTab(newFilter)) {
             return
         }
-        setState { copy(headersData = headersData.copy(currentFilter = newFilter)) }
-        updateEmptyState()
-        filteredPagedRoomSummariesLive.queryParams = getFilteredQueryParams(newFilter, filteredPagedRoomSummariesLive.queryParams)
+        applyRoomFilter(newFilter, filteredPagedRoomSummariesLive.queryParams, spaceStateHandler.getCurrentSpace())
+    }
+
+    private fun applyRoomFilter(filter: HomeRoomFilterTab, scope: RoomSummaryQueryParams, selectedSpace: RoomSummary?) {
+        val emptyState = getEmptyStateData(filter, selectedSpace)
+        setState { copy(headersData = headersData.copy(currentFilter = filter), emptyState = emptyState) }
+        filteredPagedRoomSummariesLive.queryParams = getFilteredQueryParams(filter, scope)
     }
 
     suspend fun getLeaveRoomWarning(roomId: String): LeaveRoomPrompt.Warning {

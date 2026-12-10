@@ -13,6 +13,7 @@ import com.airbnb.mvrx.Success
 import dagger.assisted.Assisted
 import dagger.assisted.AssistedFactory
 import dagger.assisted.AssistedInject
+import im.vector.app.ActiveSessionDataSource
 import im.vector.app.SpaceStateHandler
 import im.vector.app.core.di.MavericksAssistedViewModelFactory
 import im.vector.app.core.di.hiltMavericksViewModelFactory
@@ -30,19 +31,21 @@ import im.vector.app.features.spaces.tags.WATCHING_FILTER_TAG
 import im.vector.app.features.spaces.tags.displayNameForTag
 import im.vector.app.features.spaces.tags.tagSortKey
 import im.vector.lib.strings.CommonStrings
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.matrix.android.sdk.api.extensions.tryOrNull
-import org.matrix.android.sdk.api.query.QueryStringValue
 import org.matrix.android.sdk.api.query.SpaceFilter
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.events.model.toContent
 import org.matrix.android.sdk.api.session.events.model.toModel
 import org.matrix.android.sdk.api.session.getRoom
+import org.matrix.android.sdk.api.session.getRoomSummary
 import org.matrix.android.sdk.api.session.getUserOrDefault
 import org.matrix.android.sdk.api.session.room.accountdata.RoomAccountDataTypes
 import org.matrix.android.sdk.api.session.room.model.Membership
@@ -60,6 +63,7 @@ class SpaceListViewModel @AssistedInject constructor(
         private val spaceStateHandler: SpaceStateHandler,
         private val tagFilterStateHandler: TagFilterStateHandler,
         private val session: Session,
+        private val activeSessionDataSource: ActiveSessionDataSource,
         private val stringProvider: StringProvider,
         private val vectorPreferences: VectorPreferences,
         getNotificationCountForSpacesUseCase: GetNotificationCountForSpacesUseCase,
@@ -242,15 +246,21 @@ class SpaceListViewModel @AssistedInject constructor(
                     }
                 }
                 .distinctUntilChanged()
-                .onEach { tags ->
-                    val selectedTag = tagFilterStateHandler.getSelectedTag()
-                    if (selectedTag != null && selectedTag != HISTORICAL_FILTER_TAG && selectedTag != WATCHING_FILTER_TAG &&
-                            tags.none { it.name == selectedTag }) {
-                        tagFilterStateHandler.setSelectedTag(null)
-                    }
+                .withTagFallback { tags, selectedTag ->
+                    selectedTag == HISTORICAL_FILTER_TAG || selectedTag == WATCHING_FILTER_TAG || tags.any { it.name == selectedTag }
                 }
                 .setOnEach { copy(tags = it) }
     }
+
+    private fun <T> Flow<T>.withTagFallback(isAvailable: (T, String) -> Boolean): Flow<T> =
+            combine(tagFilterStateHandler.getSelectedTagFlow()) { value, selection ->
+                val selectedTag = selection.orNull()
+                if (selectedTag != null && !isAvailable(value, selectedTag) &&
+                        activeSessionDataSource.currentValue?.orNull() === session && tagFilterStateHandler.getSelectedTag() == selectedTag) {
+                    tagFilterStateHandler.setSelectedTag(null)
+                }
+                value
+            }.distinctUntilChanged()
 
     private fun observeHistoricalRooms() {
         // Recover kicked/banned rooms from before this login; once per session store, best-effort.
@@ -261,14 +271,9 @@ class SpaceListViewModel @AssistedInject constructor(
             memberships = listOf(Membership.LEAVE, Membership.BAN)
             removedFromRoom = true
         }
-        session.flow().liveRoomSummaries(params)
-                .map { it.size }
+        session.roomService().getRoomCountFlow(params)
                 .distinctUntilChanged()
-                .onEach { count ->
-                    if (count == 0 && tagFilterStateHandler.getSelectedTag() == HISTORICAL_FILTER_TAG) {
-                        tagFilterStateHandler.setSelectedTag(null)
-                    }
-                }
+                .withTagFallback { count, selectedTag -> selectedTag != HISTORICAL_FILTER_TAG || count > 0 }
                 .setOnEach { copy(historicalRoomCount = it) }
     }
 
@@ -285,14 +290,9 @@ class SpaceListViewModel @AssistedInject constructor(
             memberships = listOf(Membership.NONE)
             watched = true
         }
-        session.flow().liveRoomSummaries(params)
-                .map { it.size }
+        session.roomService().getRoomCountFlow(params)
                 .distinctUntilChanged()
-                .onEach { count ->
-                    if (count == 0 && tagFilterStateHandler.getSelectedTag() == WATCHING_FILTER_TAG) {
-                        tagFilterStateHandler.setSelectedTag(null)
-                    }
-                }
+                .withTagFallback { count, selectedTag -> selectedTag != WATCHING_FILTER_TAG || count > 0 }
                 .setOnEach { copy(watchingRoomCount = it) }
     }
 
@@ -324,11 +324,26 @@ class SpaceListViewModel @AssistedInject constructor(
     private fun observeSpaceSummaries() {
         val params = spaceSummaryQueryParams {
             memberships = listOf(Membership.JOIN, Membership.INVITE)
-            displayName = QueryStringValue.IsNotEmpty
         }
+        val spacesFlow = getSpacesUseCase.execute(params)
+                .combine(spaceStateHandler.getSelectedSpaceFlow()) { spaces, selection ->
+                    val spaceId = selection.orNull()?.roomId
+                    if (spaceId != null && spaces.none { it.roomId == spaceId && it.membership == Membership.JOIN }) {
+                        // Navigation can select a newly joined space before the drawer refreshes.
+                        val isJoined = withContext(session.coroutineDispatchers.io) {
+                            session.getRoomSummary(spaceId)?.membership == Membership.JOIN
+                        }
+                        if (!isJoined && activeSessionDataSource.currentValue?.orNull() === session &&
+                                spaceStateHandler.getSafeActiveSpaceId() == spaceId) {
+                            spaceStateHandler.setCurrentSpace(null, session)
+                        }
+                    }
+                    spaces.filter { it.displayName.isNotEmpty() }
+                }
+                .distinctUntilChanged()
 
         combine(
-                getSpacesUseCase.execute(params),
+                spacesFlow,
                 session.accountDataService()
                         .getRoomAccountDataEventsFlow(setOf(RoomAccountDataTypes.EVENT_TYPE_SPACE_ORDER))
         ) { spaces, _ ->

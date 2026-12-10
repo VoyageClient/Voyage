@@ -138,13 +138,11 @@ class SpaceListFragment :
             }
             is Success -> {
                 views.stateView.state = StateView.State.Content
-                if (spaces.invoke().isEmpty() && state.tags.isEmpty()) {
-                    views.spacesEmptyGroup.isVisible = true
-                    views.groupListView.isVisible = false
-                } else {
-                    views.spacesEmptyGroup.isVisible = false
-                    views.groupListView.isVisible = true
-                }
+                val showEmptySpaces = spaces.invoke().isEmpty() && state.tags.isEmpty() &&
+                        state.historicalRoomCount == 0 && state.watchingRoomCount == 0 &&
+                        state.selectedTag == null && state.selectedSpace == null
+                views.spacesEmptyGroup.isVisible = showEmptySpaces
+                views.groupListView.isVisible = !showEmptySpaces
             }
             else -> Unit
         }
