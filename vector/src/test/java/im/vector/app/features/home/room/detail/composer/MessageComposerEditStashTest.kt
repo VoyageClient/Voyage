@@ -17,8 +17,10 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.matrix.android.sdk.api.session.Session
+import org.matrix.android.sdk.api.session.crypto.model.RoomEncryptionTrustLevel
 import org.matrix.android.sdk.api.session.room.Room
 import org.matrix.android.sdk.api.session.room.model.PowerLevelsContent
+import org.matrix.android.sdk.api.session.room.model.RoomSummary
 import org.matrix.android.sdk.api.session.room.powerlevels.RoomPowerLevels
 import org.matrix.android.sdk.api.session.room.send.UserDraft
 import org.matrix.android.sdk.api.session.room.timeline.TimelineEvent
@@ -111,6 +113,33 @@ class MessageComposerEditStashTest {
         com.airbnb.mvrx.withState(createViewModel()) { state ->
             state.canSendMessage shouldBeEqualTo CanSendStatus.Allowed
             state.isComposerVisible shouldBeEqualTo true
+        }
+    }
+
+    @Test
+    fun `restored draft starts with send visible before the editor reports its text`() {
+        every { session.myUserId } returns "@writer:example.org"
+        every { room.stateService().getRoomPowerLevels() } returns RoomPowerLevels(null, null)
+        storedDrafts = listOf(UserDraft.Regular(TYPED))
+
+        com.airbnb.mvrx.withState(createViewModel()) { state ->
+            (state.sendMode as SendMode.Regular).text shouldBeEqualTo TYPED
+            state.isSendButtonVisible shouldBeEqualTo true
+        }
+    }
+
+    @Test
+    fun `composer starts with cached encryption trust`() {
+        every { session.myUserId } returns "@writer:example.org"
+        every { room.stateService().getRoomPowerLevels() } returns RoomPowerLevels(null, null)
+        every { room.roomSummary() } returns mockk<RoomSummary>(relaxed = true) {
+            every { isEncrypted } returns true
+            every { roomEncryptionTrustLevel } returns RoomEncryptionTrustLevel.Warning
+        }
+
+        com.airbnb.mvrx.withState(createViewModel()) { state ->
+            state.isRoomEncrypted shouldBeEqualTo true
+            state.roomEncryptionTrustLevel shouldBeEqualTo RoomEncryptionTrustLevel.Warning
         }
     }
 

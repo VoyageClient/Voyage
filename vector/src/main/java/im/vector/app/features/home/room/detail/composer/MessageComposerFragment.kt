@@ -243,15 +243,6 @@ class MessageComposerFragment : VectorBaseFragment<FragmentComposerBinding>(), A
         setupEmojiButton()
         setupStickerPicker()
 
-        // Avoid a one-frame flash before renderRegularMode runs.
-        if (!vectorPreferences.isVoiceMessageButtonEnabled()) {
-            composer.sendButton.visibility = View.GONE
-        }
-
-        withState(messageComposerViewModel) { state ->
-            (composer as? View)?.isVisible = state.isComposerVisible
-        }
-
         if (vectorPreferences.useClassicComposer()) {
             val background = ThemeUtils.getColor(requireContext(), im.vector.lib.ui.styles.R.attr.vctr_toolbar_background)
             views.root.setBackgroundColor(background)
@@ -316,21 +307,19 @@ class MessageComposerFragment : VectorBaseFragment<FragmentComposerBinding>(), A
             }
         }
 
-        messageComposerViewModel.onEach(MessageComposerViewState::sendMode, MessageComposerViewState::canSendMessage) { mode, canSend ->
-            if (!canSend.boolean()) {
-                return@onEach
-            }
-            // invalidate() is posted and lands frames after this, so the send button's visibility is applied here,
-            // around the mode render that swaps its icon: hide before the swap, show after it.
+        val initialState = withState(messageComposerViewModel) { it }
+        (composer as? View)?.isVisible = initialState.isComposerVisible
+        renderRoomEncryption(initialState)
+        renderVoiceRecorder(initialState)
+        renderSendMode(initialState)
+        var renderedMode = initialState.sendMode to initialState.isComposerVisible
+        messageComposerViewModel.onEach(MessageComposerViewState::sendMode, MessageComposerViewState::canSendMessage) { _, _ ->
             val state = withState(messageComposerViewModel) { it }
-            if (!state.isSendButtonVisible) renderSendButtonVisibility(state)
-            when (mode) {
-                is SendMode.Regular -> renderRegularMode(mode.text)
-                is SendMode.Edit -> renderSpecialMode(MessageComposerMode.Edit(mode.timelineEvent, mode.text))
-                is SendMode.Reply -> renderSpecialMode(MessageComposerMode.Reply(mode.timelineEvent, mode.text))
-                is SendMode.Voice -> renderVoiceMessageMode(mode.text)
+            val mode = state.sendMode to state.isComposerVisible
+            if (mode != renderedMode) {
+                renderSendMode(state)
+                renderedMode = mode
             }
-            if (state.isSendButtonVisible) renderSendButtonVisibility(state)
         }
 
         // Re-render the reply preview's media when the user reveals hidden media elsewhere (e.g. in
@@ -424,23 +413,38 @@ class MessageComposerFragment : VectorBaseFragment<FragmentComposerBinding>(), A
     }
 
     override fun invalidate() = withState(
-            timelineViewModel, messageComposerViewModel, attachmentViewModel
-    ) { timelineState, messageComposerState, _ ->
+            messageComposerViewModel, attachmentViewModel
+    ) { messageComposerState, _ ->
         (composer as? View)?.isVisible = messageComposerState.isComposerVisible
-        timelineState.asyncRoomSummary()?.let { summary ->
-            composer.renderRoomEncryption(
-                    isEncrypted = summary.isEncrypted,
-                    trustLevel = summary.roomEncryptionTrustLevel,
-                    isPgp = pgpKeyStore.isEnabled && !summary.isEncrypted && pgpKeyStore.isRoomPgpEnabled(summary.roomId),
-            )
-        }
+        renderRoomEncryption(messageComposerState)
         renderVoiceRecorder(messageComposerState)
         renderSendButtonVisibility(messageComposerState)
+    }
+
+    private fun renderRoomEncryption(state: MessageComposerViewState) {
+        composer.renderRoomEncryption(
+                isEncrypted = state.isRoomEncrypted == true,
+                trustLevel = state.roomEncryptionTrustLevel,
+                isPgp = state.isRoomEncrypted == false && pgpKeyStore.isEnabled && pgpKeyStore.isRoomPgpEnabled(state.roomId),
+        )
     }
 
     private fun renderVoiceRecorder(state: MessageComposerViewState) {
         views.composerLayout.voiceRecorderView.render(state.voiceRecordingUiState)
         views.composerLayout.renderVoiceMode(state.isComposerVisible && state.isVoiceRecording)
+    }
+
+    private fun renderSendMode(state: MessageComposerViewState) {
+        // The classic composer swaps the send and save icons when changing modes.
+        if (!state.isSendButtonVisible) renderSendButtonVisibility(state)
+        if (!state.isComposerVisible) return
+        when (val mode = state.sendMode) {
+            is SendMode.Regular -> renderRegularMode(mode.text)
+            is SendMode.Edit -> renderSpecialMode(MessageComposerMode.Edit(mode.timelineEvent, mode.text))
+            is SendMode.Reply -> renderSpecialMode(MessageComposerMode.Reply(mode.timelineEvent, mode.text))
+            is SendMode.Voice -> renderVoiceMessageMode(mode.text)
+        }
+        if (state.isSendButtonVisible) renderSendButtonVisibility(state)
     }
 
     private fun setupVoiceRecorder() {
@@ -547,7 +551,6 @@ class MessageComposerFragment : VectorBaseFragment<FragmentComposerBinding>(), A
     }
 
     private fun setupComposer() {
-        withState(messageComposerViewModel) { renderMicrophoneVisibility(it) }
         composer.microphoneButton.setOnClickListener {
             withState(messageComposerViewModel) { state ->
                 if (state.isComposerVisible && !state.isVoiceRecording &&

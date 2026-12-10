@@ -420,15 +420,15 @@ class PlainTextComposerLayout @JvmOverloads constructor(
         }
 
         views.sendButton.apply {
-            if (mode is MessageComposerMode.Edit) {
+            val icon = if (mode is MessageComposerMode.Edit) {
                 contentDescription = resources.getString(CommonStrings.action_save)
-                // ic_composer_rich_text_save bakes in its own filled disc, which the classic composer's flat
-                // accent tint would flood into a solid accent circle; there the glyph has to stand alone.
-                setImageResource(if (classic) R.drawable.ic_check_on else R.drawable.ic_composer_rich_text_save)
+                // Classic applies a flat tint, so its save glyph needs a transparent background.
+                if (classic) R.drawable.ic_check_on else R.drawable.ic_composer_rich_text_save
             } else {
                 contentDescription = resources.getString(CommonStrings.action_send)
-                setImageResource(if (classic) R.drawable.ic_send else R.drawable.ic_rich_composer_send)
+                if (classic) R.drawable.ic_send else R.drawable.ic_rich_composer_send
             }
+            setImageDrawable(AppCompatResources.getDrawable(context, icon))
         }
     }
 

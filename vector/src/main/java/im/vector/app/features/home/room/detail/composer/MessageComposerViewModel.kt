@@ -646,11 +646,10 @@ class MessageComposerViewModel @AssistedInject constructor(
     private fun observePowerLevelAndEncryption(room: Room) {
         combine(
                 room.flow().liveRoomPowerLevels(),
-                room.flow().liveRoomSummary().unwrap()
-        ) { pl, sum ->
-            sendingStatus(pl, sum, session.myUserId)
-        }.setOnEach {
-            copy(canSendMessage = it)
+                room.flow().liveRoomSummary().unwrap(),
+                ::Pair,
+        ).setOnEach { (powerLevels, summary) ->
+            withRoomSendingState(powerLevels, summary, session.myUserId)
         }
     }
 
@@ -1564,24 +1563,27 @@ class MessageComposerViewModel @AssistedInject constructor(
             setState { copy(sendMode = SendMode.Regular("", fromSharing = false)) }
             return
         }
+        val mode = when (currentDraft) {
+            is UserDraft.Regular -> SendMode.Regular(currentDraft.content, false)
+            is UserDraft.Reply -> room.getTimelineEvent(currentDraft.linkedEventId)?.let { SendMode.Reply(it, currentDraft.content) }
+            is UserDraft.Edit -> room.getTimelineEvent(currentDraft.linkedEventId)?.let { SendMode.Edit(it, currentDraft.content) }
+            is UserDraft.Voice -> SendMode.Voice(currentDraft.content)
+            null -> SendMode.Regular("", fromSharing = false)
+        } ?: SendMode.Regular("", fromSharing = false)
+        val draftText = when (mode) {
+            is SendMode.Regular -> mode.text
+            is SendMode.Reply -> mode.text
+            is SendMode.Edit -> mode.text
+            is SendMode.Voice -> VoiceDraftCaption.read(mode.text).orEmpty()
+        }
+        if (currentDraft != null) currentComposerText = draftText
         setState {
-            copy(
-                    sendMode = when (currentDraft) {
-                        is UserDraft.Regular -> SendMode.Regular(currentDraft.content, false)
-                        is UserDraft.Reply -> {
-                            room.getTimelineEvent(currentDraft.linkedEventId)?.let { timelineEvent ->
-                                SendMode.Reply(timelineEvent, currentDraft.content)
-                            }
-                        }
-                        is UserDraft.Edit -> {
-                            room.getTimelineEvent(currentDraft.linkedEventId)?.let { timelineEvent ->
-                                SendMode.Edit(timelineEvent, currentDraft.content)
-                            }
-                        }
-                        is UserDraft.Voice -> SendMode.Voice(currentDraft.content)
-                        else -> null
-                    } ?: SendMode.Regular("", fromSharing = false)
-            )
+            val restored = if (mode is SendMode.Voice) {
+                copy(sendMode = mode, voiceRecordingUiState = VoiceMessageRecorderView.RecordingUiState.Draft)
+            } else {
+                copy(sendMode = mode)
+            }
+            restored.copy(isSendButtonVisible = restored.computeIsSendButtonVisible())
         }
     }
 
@@ -2895,9 +2897,19 @@ class MessageComposerViewModel @AssistedInject constructor(
     companion object : MavericksViewModelFactory<MessageComposerViewModel, MessageComposerViewState> by hiltMavericksViewModelFactory() {
         private fun initialComposerState(state: MessageComposerViewState, session: Session): MessageComposerViewState {
             val room = session.getRoom(state.roomId) ?: return state.copy(isRoomError = true)
-            // Resolve before the first layout; the permission flow emits asynchronously.
-            return state.copy(canSendMessage = sendingStatus(room.stateService().getRoomPowerLevels(), room.roomSummary(), session.myUserId))
+            // The permission and encryption indicators share the cached summary for the first layout.
+            return state.withRoomSendingState(room.stateService().getRoomPowerLevels(), room.roomSummary(), session.myUserId)
         }
+
+        private fun MessageComposerViewState.withRoomSendingState(
+                powerLevels: RoomPowerLevels,
+                summary: RoomSummary?,
+                userId: String,
+        ) = copy(
+                canSendMessage = sendingStatus(powerLevels, summary, userId),
+                isRoomEncrypted = summary?.isEncrypted,
+                roomEncryptionTrustLevel = summary?.roomEncryptionTrustLevel,
+        )
 
         private fun sendingStatus(powerLevels: RoomPowerLevels, summary: RoomSummary?, userId: String): CanSendStatus {
             if (!powerLevels.isUserAllowedToSend(userId, false, EventType.MESSAGE)) return CanSendStatus.NoPermission
