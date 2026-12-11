@@ -82,6 +82,7 @@ internal class SyncResponseHandler @Inject constructor(
             persistToken: Boolean = true,
             suppressPush: Boolean = false,
             deferSpaceValidation: Boolean = false,
+            batchIncrementalRooms: Boolean = false,
     ): Boolean {
         val isInitialSync = fromToken == null
 
@@ -150,7 +151,7 @@ internal class SyncResponseHandler @Inject constructor(
             //        }
 
             MatrixPerf.timeSuspending("resp.dbTransaction") {
-                startMonarchyTransaction(syncResponse, isInitialSync, reporter, aggregator, persistToken)
+                startMonarchyTransaction(syncResponse, isInitialSync, reporter, aggregator, persistToken, batchIncrementalRooms)
             }
 
             // Purely in-memory, so it stays outside the DB transaction above.
@@ -254,9 +255,9 @@ internal class SyncResponseHandler @Inject constructor(
             reporter: ProgressReporter?,
             aggregator: SyncResponsePostTreatmentAggregator,
             persistToken: Boolean,
+            batchIncrementalRooms: Boolean,
     ) {
-        val rooms = syncResponse.rooms
-        val roomBatches = rooms?.splitForImport().orEmpty()
+        val roomBatches = syncResponse.rooms?.splitForImport(batchIncrementalRooms && !isInitialSync).orEmpty()
 
         measureSpan("task", "sql_session_transaction") {
             // Opening a transaction is not free — it queues behind every other database user and commits —
@@ -287,8 +288,7 @@ internal class SyncResponseHandler @Inject constructor(
                     }
                     if (batched) {
                         reporter?.reportProgress((index + 1).toFloat())
-                        // Room-list observers share the database dispatcher. Give them a turn between
-                        // commits so already visible rooms remain live while a cold response is hydrated.
+                        // Room-list invalidation is dispatched at commit.
                         yield()
                     }
                 }
@@ -310,15 +310,16 @@ internal class SyncResponseHandler @Inject constructor(
         }
     }
 
-    private fun RoomsSyncResponse.splitForImport(): List<RoomsSyncResponse> {
+    private fun RoomsSyncResponse.splitForImport(batchIncrementalRooms: Boolean): List<RoomsSyncResponse> {
         val roomCount = join.size + invite.size + leave.size + knock.size
-        if (roomCount <= ROOM_IMPORT_BATCH_SIZE || join.values.none { it.isInitialDelivery }) return listOf(this)
+        val batchSize = if (batchIncrementalRooms) INCREMENTAL_ROOM_IMPORT_BATCH_SIZE else ROOM_IMPORT_BATCH_SIZE
+        if (roomCount <= batchSize || (!batchIncrementalRooms && join.values.none { it.isInitialDelivery })) return listOf(this)
 
         return buildList {
-            join.entries.chunked(ROOM_IMPORT_BATCH_SIZE).forEach { add(RoomsSyncResponse(join = it.associate { entry -> entry.toPair() })) }
-            invite.entries.chunked(ROOM_IMPORT_BATCH_SIZE).forEach { add(RoomsSyncResponse(invite = it.associate { entry -> entry.toPair() })) }
-            leave.entries.chunked(ROOM_IMPORT_BATCH_SIZE).forEach { add(RoomsSyncResponse(leave = it.associate { entry -> entry.toPair() })) }
-            knock.entries.chunked(ROOM_IMPORT_BATCH_SIZE).forEach { add(RoomsSyncResponse(knock = it.associate { entry -> entry.toPair() })) }
+            join.entries.chunked(batchSize).forEach { add(RoomsSyncResponse(join = it.associate { entry -> entry.toPair() })) }
+            invite.entries.chunked(batchSize).forEach { add(RoomsSyncResponse(invite = it.associate { entry -> entry.toPair() })) }
+            leave.entries.chunked(batchSize).forEach { add(RoomsSyncResponse(leave = it.associate { entry -> entry.toPair() })) }
+            knock.entries.chunked(batchSize).forEach { add(RoomsSyncResponse(knock = it.associate { entry -> entry.toPair() })) }
         }
     }
 
@@ -400,8 +401,9 @@ internal class SyncResponseHandler @Inject constructor(
     }
 
     private companion object {
-        // One commit's worth of rooms. Sized so a batch holds the write lock for about as long as a
-        // single sliding-sync response used to, now that a response can carry more rooms than that.
         const val ROOM_IMPORT_BATCH_SIZE = 12
+
+        // Reconciling gaps in cached timelines can hold the write lock for seconds per room.
+        const val INCREMENTAL_ROOM_IMPORT_BATCH_SIZE = 6
     }
 }

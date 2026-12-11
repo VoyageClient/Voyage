@@ -267,6 +267,7 @@ internal class SlidingSyncTask @Inject constructor(
                             // so doing it each time would spend most of a first sync on it. Run it once the fill
                             // settles.
                             deferSpaceValidation = true,
+                            batchIncrementalRooms = true,
                     )
                 }
             }
