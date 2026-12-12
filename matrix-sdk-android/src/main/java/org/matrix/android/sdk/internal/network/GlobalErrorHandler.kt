@@ -38,7 +38,7 @@ internal class GlobalErrorHandler @Inject constructor(
     var listener: Listener? = null
 
     override fun handleGlobalError(globalError: GlobalError) {
-        Timber.e("Global error received: $globalError")
+        Timber.e("Global error received: ${if (globalError is GlobalError.CertificateError) "CertificateError" else globalError.toString()}")
 
         if (globalError is GlobalError.InvalidToken && globalError.softLogout) {
             DebugLog.w { "AUTHDBG invalid-token session=${OperationDiagnostics.id(sessionId)} softLogout=true listenerAttached=${listener != null}" }

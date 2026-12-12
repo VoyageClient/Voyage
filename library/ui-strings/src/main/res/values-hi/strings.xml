@@ -423,14 +423,10 @@
     </plurals>
     <string name="ssl_trust">भरोसा करें</string>
     <string name="ssl_do_not_trust">भरोसा न करें</string>
-    <string name="ssl_logout_account">लॉग आउट करें</string>
-    <string name="ssl_remain_offline">अनदेखा करें</string>
     <string name="ssl_fingerprint_hash">फ़िंगरप्रिंट (%s):</string>
     <string name="ssl_could_not_verify">रिमोट सर्वर की पहचान सत्यापित नहीं हो सकी।</string>
     <string name="ssl_cert_not_trust">इसका मतलब हो सकता है कि कोई दुर्भावनापूर्ण तरीके से आपका ट्रैफ़िक बीच में पढ़ रहा है, या आपका फ़ोन रिमोट सर्वर के दिए गए सर्टिफ़िकेट पर भरोसा नहीं करता।</string>
     <string name="ssl_cert_new_account_expl">अगर सर्वर एडमिनिस्ट्रेटर ने कहा है कि ऐसा अपेक्षित है, तो पक्का करें कि नीचे दिया गया फ़िंगरप्रिंट उनके दिए गए फ़िंगरप्रिंट से मेल खाता है।</string>
-    <string name="ssl_unexpected_existing_expl">सर्टिफ़िकेट उस सर्टिफ़िकेट से बदल गया है जिस पर आपका फ़ोन भरोसा करता था। यह बहुत असामान्य है। सलाह दी जाती है कि आप इस नए सर्टिफ़िकेट को स्वीकार न करें।</string>
-    <string name="ssl_expected_existing_expl">सर्टिफ़िकेट पहले के भरोसेमंद सर्टिफ़िकेट से बदलकर ऐसे सर्टिफ़िकेट में बदल गया है जिस पर भरोसा नहीं है। हो सकता है सर्वर ने अपना सर्टिफ़िकेट रिन्यू किया हो। अपेक्षित फ़िंगरप्रिंट के लिए सर्वर एडमिनिस्ट्रेटर से संपर्क करें।</string>
     <string name="ssl_only_accept">सर्टिफ़िकेट तभी स्वीकार करें जब सर्वर एडमिनिस्ट्रेटर ने ऊपर दिए फ़िंगरप्रिंट से मेल खाने वाला फ़िंगरप्रिंट प्रकाशित किया हो।</string>
     <string name="room_settings_permissions_title">रूम अनुमतियां</string>
     <string name="space_settings_permissions_title">स्पेस अनुमतियां</string>

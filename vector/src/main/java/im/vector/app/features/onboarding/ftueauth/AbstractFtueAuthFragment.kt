@@ -16,7 +16,6 @@ import androidx.viewbinding.ViewBinding
 import com.airbnb.mvrx.activityViewModel
 import com.airbnb.mvrx.withState
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
-import im.vector.app.core.dialogs.UnrecognizedCertificateDialog
 import im.vector.app.core.error.showUnexpectedServerPage
 import im.vector.app.core.platform.OnBackPressed
 import im.vector.app.core.platform.VectorBaseFragment
@@ -94,25 +93,9 @@ abstract class AbstractFtueAuthFragment<VB : ViewBinding> : VectorBaseFragment<V
     }
 
     private fun showUnrecognizedCertificateFailure(event: OnboardingViewEvents.UnrecognisedCertificateFailure) {
-        // Ask the user to accept the certificate
-        val cause = event.cause
-        unrecognizedCertificateDialog.show(requireActivity(),
-                cause.fingerprint,
-                cause.url,
-                object : UnrecognizedCertificateDialog.Callback {
-                    override fun onAccept() {
-                        // User accept the certificate
-                        viewModel.handle(OnboardingAction.UserAcceptCertificate(cause.fingerprint, event.retryAction))
-                    }
-
-                    override fun onIgnore() {
-                        // Cannot happen in this case
-                    }
-
-                    override fun onReject() {
-                        // Nothing to do in this case
-                    }
-                })
+        unrecognizedCertificateDialog.show(requireActivity(), event.cause) {
+            viewModel.handle(OnboardingAction.UserAcceptCertificate(event.cause.fingerprint, event.retryAction))
+        }
     }
 
     open fun onError(throwable: Throwable) {

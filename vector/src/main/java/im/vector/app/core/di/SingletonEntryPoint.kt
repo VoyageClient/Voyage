@@ -24,6 +24,7 @@ import im.vector.app.features.settings.VectorPreferences
 import im.vector.app.features.ui.UiStateRepository
 import im.vector.lib.core.utils.timer.Clock
 import kotlinx.coroutines.CoroutineScope
+import org.matrix.android.sdk.api.auth.AuthenticationService
 
 @InstallIn(SingletonComponent::class)
 @EntryPoint
@@ -36,6 +37,8 @@ interface SingletonEntryPoint {
     fun imageContentRenderer(): ImageContentRenderer
 
     fun activeSessionHolder(): ActiveSessionHolder
+
+    fun authenticationService(): AuthenticationService
 
     fun emojiSpanify(): EmojiSpanify
 

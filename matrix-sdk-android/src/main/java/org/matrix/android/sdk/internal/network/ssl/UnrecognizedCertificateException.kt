@@ -16,16 +16,22 @@
 
 package org.matrix.android.sdk.internal.network.ssl
 
+import org.matrix.android.sdk.api.failure.Failure
 import org.matrix.android.sdk.api.network.ssl.Fingerprint
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
 
-/**
- * Thrown when we are given a certificate that does match the certificate we were told to
- * expect.
- */
 internal data class UnrecognizedCertificateException(
         val certificate: X509Certificate,
         val fingerprint: Fingerprint,
         override val cause: Throwable?
-) : CertificateException("Unrecognized certificate with unknown fingerprint: " + certificate.subjectX500Principal, cause)
+) : CertificateException("Unrecognized certificate with unknown fingerprint: " + certificate.subjectX500Principal, cause) {
+    val verificationError: String?
+        get() = generateSequence(cause) { it.cause }
+                .take(10)
+                .mapNotNull { error -> error.localizedMessage?.takeIf { it.isNotBlank() } }
+                .lastOrNull()
+                ?.take(500)
+
+    fun toFailure(url: String) = Failure.UnrecognizedCertificateFailure(url, fingerprint, verificationError)
+}

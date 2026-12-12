@@ -282,14 +282,10 @@
     <string name="room_do_not_have_permission_to_post">No tienes permiso para publicar en esta sala.</string>
     <string name="ssl_trust">Confiar</string>
     <string name="ssl_do_not_trust">No confiar</string>
-    <string name="ssl_logout_account">Cerrar Sesión</string>
-    <string name="ssl_remain_offline">Ignorar</string>
     <string name="ssl_fingerprint_hash">Huella Digital (%s):</string>
     <string name="ssl_could_not_verify">No se pudo verificar la identidad del servidor remoto.</string>
     <string name="ssl_cert_not_trust">Esto podría significar que alguien está interceptando tu tráfico maliciosamente, o que tu teléfono no confía en el certificado proporcionado por el servidor remoto.</string>
     <string name="ssl_cert_new_account_expl">Si el administrador del servidor dijo que esto es de esperarse, asegúrate que la huella digital que se muestra a continuación coincide con la huella digital proporcionada por el administrador.</string>
-    <string name="ssl_unexpected_existing_expl">El certificado cambió de uno que era confiable para tu teléfono. Esto es MUY INUSUAL. Se recomienda NO ACEPTAR este nuevo certificado.</string>
-    <string name="ssl_expected_existing_expl">El certificado cambió de uno que era confiable a uno que no es confiable. El servidor puede haber renovado su certificado. Contacta al administrador del servidor para obtener la huella digital.</string>
     <string name="ssl_only_accept">Solo acepta el certificado si el administrador del servidor ha publicado una huella digital que coincide con la anterior.</string>
     <string name="search_hint">Buscar</string>
     <string name="search_members_hint">Filtrar miembros de la sala</string>

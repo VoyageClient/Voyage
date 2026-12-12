@@ -276,14 +276,10 @@
     <string name="search_members_hint">ছাঁকুন ঘরের সংখ্যাগুলো</string>
     <string name="search_hint">খোঁজা</string>
     <string name="ssl_only_accept">কেবলমাত্র সার্ভার প্রশাসকটি উপরের মেলে এমন একটি আঙুলের ছাপ প্রকাশ করলেই শংসাপত্রটি গ্রহণ করবে।</string>
-    <string name="ssl_expected_existing_expl">"সার্টিফিকেটটি পূর্বে বিশ্বাসযোগ্য এক থেকে একে বিশ্বস্ত নয়.সার্ভারটি এটির শংসাপত্র পুনর্বিকরণ করেছে।অনুমোদিত আঙুলের ছাপ এর জন্য  সার্ভার প্রশাসকের সাথে যোগাযোগ করুন।"</string>
-    <string name="ssl_unexpected_existing_expl">শংসাপত্র আপনার ফোন দ্বারা বিশ্বাস করা হয় যে এক থেকে পরিবর্তীত হয়েছে। এটি অত্যন্ত অস্বাভাবিক। আপনি এই নতুন শংসাপত্র গ্রহণ না করা বাঞ্চনীয়।</string>
     <string name="ssl_cert_new_account_expl">যদি সার্ভার এডমিনিস্ট্রেটর বলে থাকেন যে এটি প্রত্যাশিত,নিচের আঙুলের ছাপ প্রদত্ত আঙুলের ছাপ মেলে নিশ্চিত করুন।</string>
     <string name="ssl_cert_not_trust">"এর অর্থ এই যে কেউ দূষিতভাবে আপনার ট্রাফিক কে আটকাতে পারে অথবা আপনার ফোন রিমোট সার্ভার দ্বারা সর্বরাহিত শংসাপত্রের উপর বিশ্বাস করে  না."</string>
     <string name="ssl_could_not_verify">রিমোট সার্ভারএর পরিচয় যাচাই করা হয়নি।</string>
     <string name="ssl_fingerprint_hash">আঙুলেরছাপ(%s):</string>
-    <string name="ssl_remain_offline">উপেক্ষাকরা</string>
-    <string name="ssl_logout_account">লগআউট</string>
     <string name="ssl_do_not_trust">বিশ্বাস করবেন না</string>
     <string name="ssl_trust">আস্থাস্থাপন</string>
     <plurals name="room_new_messages_notification">

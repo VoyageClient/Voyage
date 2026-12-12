@@ -235,8 +235,6 @@
     <string name="room_do_not_have_permission_to_post">你没有在这个房间发帖的权限。</string>
     <string name="ssl_trust">信任</string>
     <string name="ssl_do_not_trust">不信任</string>
-    <string name="ssl_logout_account">登出</string>
-    <string name="ssl_remain_offline">忽略</string>
     <string name="ssl_fingerprint_hash">指纹（%s）：</string>
     <string name="ssl_could_not_verify">无法验证远程服务器的身份。</string>
     <string name="settings_app_info_link_title">应用信息</string>
@@ -306,8 +304,6 @@
     <string name="room_settings_set_main_address">设置为主要地址</string>
     <string name="room_settings_unset_main_address">取消设置为主要地址</string>
     <string name="ok">确认</string>
-    <string name="ssl_unexpected_existing_expl">证书已从一个先前受你的手机信任的证书更改为另一个。这高度反常。建议你不要接受此新证书。</string>
-    <string name="ssl_expected_existing_expl">证书已从曾受信任的证书更改为不受信任的证书。服务器可能已更新其证书，请联系管理员并核对服务器的指纹。</string>
     <string name="ssl_only_accept">请仅在服务器管理员发布了与上述指纹匹配的指纹的情况下接受该证书。</string>
     <string name="settings_third_party_notices">第三方通知</string>
     <string name="settings_contacts_phonebook_country">通讯录国家</string>

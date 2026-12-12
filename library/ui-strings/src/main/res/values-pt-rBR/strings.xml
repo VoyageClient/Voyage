@@ -283,14 +283,10 @@
     <string name="room_do_not_have_permission_to_post">Você não tem permissão para postar nesta sala.</string>
     <string name="ssl_trust">Confiar</string>
     <string name="ssl_do_not_trust">Não confiar</string>
-    <string name="ssl_logout_account">Deslogar</string>
-    <string name="ssl_remain_offline">Ignorar</string>
     <string name="ssl_fingerprint_hash">Impressão digital (%s):</string>
     <string name="ssl_could_not_verify">Não foi possível verificar identidade de servidor remoto.</string>
     <string name="ssl_cert_not_trust">Isto poderia significar que alguém está maliciosamente interceptando seu tráfico, ou que seu celular não confia no certificado provido pelo servidor remoto.</string>
     <string name="ssl_cert_new_account_expl">Se o administrador do servidor disse que isto é esperado, verifique se a impressão digital abaixo corresponde com a impressão digital desponibilizada por ele(a).</string>
-    <string name="ssl_unexpected_existing_expl">O certificado tem mudado de um que era confiado por seu telefone. Isto é ALTAMENTE INCOMUM. É recomendado que você NÃO ACEITE este novo certificado.</string>
-    <string name="ssl_expected_existing_expl">O certificado mudou de um previamente confiado para um que não é confiado. O servidor pode ter renovado seu certificado. Contacte o administrador do servidor para obter a impressão digital esperada.</string>
     <string name="ssl_only_accept">Somente aceite o certificado se o administrador do servidor publicou uma impressão digital que corresponde com a apresentada acima.</string>
     <string name="search_hint">Pesquisar</string>
     <string name="search_members_hint">Filtrar membros de sala</string>

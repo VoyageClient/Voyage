@@ -20,6 +20,7 @@ import kotlinx.coroutines.CancellationException
 import okhttp3.ResponseBody
 import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.extensions.tryOrNull
+import org.matrix.android.sdk.api.failure.GlobalError
 import org.matrix.android.sdk.api.logger.LoggerTag
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.statistics.StatisticEvent
@@ -36,6 +37,7 @@ import org.matrix.android.sdk.internal.di.UserId
 import org.matrix.android.sdk.internal.network.GlobalErrorReceiver
 import org.matrix.android.sdk.internal.network.TimeOutInterceptor
 import org.matrix.android.sdk.internal.network.executeRequest
+import org.matrix.android.sdk.internal.network.ssl.CertUtil
 import org.matrix.android.sdk.internal.network.toFailure
 import org.matrix.android.sdk.internal.session.SessionListeners
 import org.matrix.android.sdk.internal.session.dispatchTo
@@ -106,6 +108,11 @@ internal class DefaultSyncTask @Inject constructor(
             ownedState?.let { syncStateHolder.state.value = it }
             try {
                 doSync(params)
+            } catch (failure: Throwable) {
+                CertUtil.getCertificateException(failure)?.let {
+                    globalErrorReceiver.handleGlobalError(GlobalError.CertificateError(it.fingerprint, it.verificationError))
+                }
+                throw failure
             } finally {
                 // Identity rather than equality: never clear a state the sync thread has since taken over.
                 if (ownedState != null && syncStateHolder.state.value === ownedState) {

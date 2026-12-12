@@ -136,6 +136,8 @@ class ActiveSessionHolder @Inject constructor(
         return activeSessionReference.get() != null || authenticationService.hasAuthenticatedSessions()
     }
 
+    fun getCurrentSession(): Session? = activeSessionReference.get()
+
     fun getSafeActiveSession(): Session? {
         return runBlocking { getOrInitializeSession() }
     }

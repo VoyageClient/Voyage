@@ -446,14 +446,10 @@
     </plurals>
     <string name="ssl_trust">اعتماد کریں</string>
     <string name="ssl_do_not_trust">اعتماد نہ کریں</string>
-    <string name="ssl_logout_account">خارج ہوں</string>
-    <string name="ssl_remain_offline">نظر انداز کریں</string>
     <string name="ssl_fingerprint_hash">فنگر پرنٹ (%s):</string>
     <string name="ssl_could_not_verify">دور دراز سرور کی شناخت کی تصدیق نہیں ہو سکی۔</string>
     <string name="ssl_cert_not_trust">اس کا مطلب ہو سکتا ہے کہ کوئی بدنیتی سے آپ کا ٹریفک روک رہا ہے، یا آپ کا فون دور دراز سرور کی فراہم کردہ سند پر اعتماد نہیں کرتا۔</string>
     <string name="ssl_cert_new_account_expl">اگر سرور کے منتظم نے کہا ہے کہ یہ متوقع ہے، تو یقینی بنائیں کہ نیچے دیا گیا فنگر پرنٹ ان کے فراہم کردہ فنگر پرنٹ سے مطابقت رکھتا ہے۔</string>
-    <string name="ssl_unexpected_existing_expl">سند اس سند سے بدل گئی ہے جس پر آپ کا فون اعتماد کرتا تھا۔ یہ انتہائی غیر معمولی ہے۔ مشورہ دیا جاتا ہے کہ آپ یہ نئی سند قبول نہ کریں۔</string>
-    <string name="ssl_expected_existing_expl">سند پہلے سے قابلِ اعتماد سند سے بدل کر ایک ناقابلِ اعتماد سند ہو گئی ہے۔ ممکن ہے سرور نے اپنی سند کی تجدید کی ہو۔ متوقع فنگر پرنٹ کے لیے سرور کے منتظم سے رابطہ کریں۔</string>
     <string name="ssl_only_accept">سند صرف اسی صورت میں قبول کریں جب سرور کے منتظم نے ایسا فنگر پرنٹ شائع کیا ہو جو اوپر والے سے مطابقت رکھتا ہو۔</string>
     <string name="room_settings_permissions_title">کمرے کی اجازتیں</string>
     <string name="space_settings_permissions_title">جگہ کی اجازتیں</string>

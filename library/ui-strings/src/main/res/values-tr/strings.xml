@@ -131,14 +131,10 @@
     </plurals>
     <string name="ssl_trust">Güven</string>
     <string name="ssl_do_not_trust">Güvenme</string>
-    <string name="ssl_logout_account">Çıkış yap</string>
-    <string name="ssl_remain_offline">Göz ardı et</string>
     <string name="ssl_fingerprint_hash">Parmak izi (%s):</string>
     <string name="ssl_could_not_verify">Uzak sunucunun kimliğini doğrulayamadı.</string>
     <string name="ssl_cert_not_trust">Bu ağ trafiğinizin izlendiğinden, ya da telefonunuzun uzak sunucudaki sertifikaya güvenmediğinden dolayı olabilir.</string>
     <string name="ssl_cert_new_account_expl">Eğer sunucu yöneticisi bunun beklendiğini söylediyse aşağıdaki parmak izi ile sağlanılan parmak izinin uyuştuğunu dogrulayın.</string>
-    <string name="ssl_unexpected_existing_expl">Sertifika telefonunuzun güvendi sertifika ile değiştirildi. Bu çok OLAĞAN DIŞI. Bu yeni sertifikayı KABUL ETMEMENİZ tavsiye edilir.</string>
-    <string name="ssl_expected_existing_expl">Bu sertifika önceki güvenilen sertifikadan güvenilmez sertifikaya değiştirildi. Sunucu bu sertifikayı yenileyecek. Farklı bir parmak izi için sunucu yöneticisiyle iletişime geçin.</string>
     <string name="ssl_only_accept">Sadece sunucu yöneticisinin yukarıdaki yayınladığı parmak izleri ile uyuşan sertifikaları onaylayın.</string>
     <plurals name="room_details_selected">
         <item quantity="one">%d adet seçili</item>

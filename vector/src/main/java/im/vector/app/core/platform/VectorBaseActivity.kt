@@ -34,6 +34,7 @@ import androidx.annotation.CallSuper
 import androidx.annotation.ColorInt
 import androidx.annotation.MainThread
 import androidx.annotation.StringRes
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.coordinatorlayout.widget.CoordinatorLayout
 import androidx.core.app.MultiWindowModeChangedInfo
@@ -61,6 +62,7 @@ import com.airbnb.mvrx.MavericksView
 import com.bumptech.glide.util.Util
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.color.MaterialColors
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
 import dagger.hilt.android.EntryPointAccessors
 import im.vector.app.R
@@ -68,7 +70,6 @@ import im.vector.app.core.debug.DebugReceiver
 import im.vector.app.core.di.ActiveSessionHolder
 import im.vector.app.core.di.ActivityEntryPoint
 import im.vector.app.core.dialogs.DialogLocker
-import im.vector.app.core.dialogs.UnrecognizedCertificateDialog
 import im.vector.app.core.error.ErrorFormatter
 import im.vector.app.core.error.fatalError
 import im.vector.app.core.extensions.backgroundCompat
@@ -111,6 +112,8 @@ import im.vector.app.features.themes.ActivityOtherThemes
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.app.features.vpn.VpnWarningActivity
 import im.vector.lib.strings.CommonStrings
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.launch
@@ -118,6 +121,7 @@ import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.extensions.orFalse
 import org.matrix.android.sdk.api.extensions.tryOrNull
 import org.matrix.android.sdk.api.failure.GlobalError
+import org.matrix.android.sdk.api.session.Session
 import reactivecircus.flowbinding.android.view.clicks
 import timber.log.Timber
 import java.util.WeakHashMap
@@ -322,6 +326,8 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
     private lateinit var configurationViewModel: ConfigurationViewModel
 
     @Inject lateinit var sessionListener: SessionListener
+    private var syncCertificateDialog: AlertDialog? = null
+    private var trustSyncCertificateJob: Job? = null
     @Inject lateinit var pinLocker: PinLocker
     @Inject lateinit var vpnGateState: VpnGateState
     @Inject lateinit var buildMeta: BuildMeta
@@ -419,8 +425,13 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
             }
         }
         pinLocker.getLiveState().observeNotNull(this) {
-            if (this@VectorBaseActivity !is UnlockedActivity && it == PinLocker.State.LOCKED) {
-                navigator.openPinCode(this, pinStartForActivityResult, PinMode.AUTH)
+            if (it == PinLocker.State.LOCKED) {
+                syncCertificateDialog?.dismiss()
+                if (this@VectorBaseActivity !is UnlockedActivity) {
+                    navigator.openPinCode(this, pinStartForActivityResult, PinMode.AUTH)
+                }
+            } else {
+                maybeShowSyncCertificateError()
             }
         }
         vpnGateState.liveClosed.observe(this) { closed ->
@@ -428,6 +439,9 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
         }
         sessionListener.globalErrorLiveData.observeEvent(this) {
             handleGlobalError(it)
+        }
+        sessionListener.syncCertificateError.observe(this) {
+            maybeShowSyncCertificateError()
         }
 
         // Set flag FLAG_SECURE
@@ -513,7 +527,7 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
         when (globalError) {
             is GlobalError.InvalidToken -> handleInvalidToken(globalError)
             is GlobalError.ConsentNotGivenError -> displayConsentNotGivenDialog(globalError)
-            is GlobalError.CertificateError -> handleCertificateError(globalError)
+            is GlobalError.CertificateError -> Unit
             GlobalError.ExpiredAccount -> Unit // TODO Handle account expiration
         }
     }
@@ -522,26 +536,44 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
         consentNotGivenHelper.displayDialog(globalError.consentUri, activeSessionHolder.getActiveSession().sessionParams.homeServerHost ?: "")
     }
 
-    private fun handleCertificateError(certificateError: GlobalError.CertificateError) {
-        singletonEntryPoint()
-                .unrecognizedCertificateDialog()
-                .show(
-                        this,
-                        certificateError.fingerprint,
-                        object : UnrecognizedCertificateDialog.Callback {
-                            override fun onAccept() {
-                                // TODO Support certificate error once logged
-                            }
+    private fun maybeShowSyncCertificateError() {
+        if (this is MainActivity || !hasWindowFocus() || !lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return
+        if (pinLocker.getLiveState().value != PinLocker.State.UNLOCKED ||
+                syncCertificateDialog?.isShowing == true || trustSyncCertificateJob?.isActive == true) return
 
-                            override fun onIgnore() {
-                                // TODO Support certificate error once logged
-                            }
+        val session = activeSessionHolder.getCurrentSession() ?: return
+        val error = sessionListener.pendingSyncCertificateError(session) ?: return
+        syncCertificateDialog = singletonEntryPoint().unrecognizedCertificateDialog().showForSync(
+                activity = this,
+                session = session,
+                error = error,
+                onRefuse = { sessionListener.refuseSyncCertificate(session, error.fingerprint) },
+                onAccept = { trustSyncCertificate(session, error) },
+        )
+    }
 
-                            override fun onReject() {
-                                // TODO Support certificate error once logged
-                            }
-                        }
-                )
+    private fun trustSyncCertificate(session: Session, error: GlobalError.CertificateError) {
+        if (activeSessionHolder.getCurrentSession() !== session) return
+        trustSyncCertificateJob = lifecycleScope.launch {
+            try {
+                singletonEntryPoint().authenticationService().trustHomeServerCertificate(session.sessionId, error.fingerprint)
+            } catch (failure: CancellationException) {
+                throw failure
+            } catch (failure: Exception) {
+                Timber.e(failure, "Unable to save homeserver certificate")
+                MaterialAlertDialogBuilder(this@VectorBaseActivity)
+                        .setTitle(CommonStrings.dialog_title_error)
+                        .setMessage(errorFormatter.toHumanReadable(failure))
+                        .setPositiveButton(CommonStrings.ok, null)
+                        .show()
+                return@launch
+            }
+            sessionListener.dismissSyncCertificateError(session, error.fingerprint)
+            if (activeSessionHolder.getCurrentSession() === session) {
+                activeSessionHolder.softClearForSwitch()
+                MainActivity.restartApp(this@VectorBaseActivity, MainActivityArgs())
+            }
+        }
     }
 
     protected open fun handleInvalidToken(globalError: GlobalError.InvalidToken) {
@@ -560,6 +592,12 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
                         isSoftLogout = globalError.softLogout
                 )
         )
+    }
+
+    override fun onStop() {
+        syncCertificateDialog?.dismiss()
+        syncCertificateDialog = null
+        super.onStop()
     }
 
     override fun onDestroy() {
@@ -1145,6 +1183,7 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
 
     override fun onPostResume() {
         super.onPostResume()
+        maybeShowSyncCertificateError()
         synchronized(postResumeScheduledActions) {
             postResumeScheduledActions.forEach {
                 tryOrNull { it.invoke() }
@@ -1155,6 +1194,7 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
 
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
+        if (hasFocus && ::sessionListener.isInitialized) maybeShowSyncCertificateError()
         KeyboardDebug.log { "${javaClass.simpleName} windowFocus=$hasFocus ${KeyboardDebug.state(currentFocus ?: rootView)}" }
         if (!insetsListenerInstalled) return
         val imeInset = ViewCompat.getRootWindowInsets(rootView)?.isVisible(WindowInsetsCompat.Type.ime()) ?: false

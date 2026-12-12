@@ -7,181 +7,81 @@
 package im.vector.app.core.dialogs
 
 import android.app.Activity
+import androidx.appcompat.app.AlertDialog
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import im.vector.app.R
-import im.vector.app.core.di.ActiveSessionHolder
+import im.vector.app.core.extensions.setTextOrHide
 import im.vector.app.core.resources.StringProvider
 import im.vector.app.databinding.DialogSslFingerprintBinding
 import im.vector.lib.strings.CommonStrings
+import org.matrix.android.sdk.api.failure.Failure
+import org.matrix.android.sdk.api.failure.GlobalError
 import org.matrix.android.sdk.api.network.ssl.Fingerprint
-import timber.log.Timber
+import org.matrix.android.sdk.api.session.Session
 import javax.inject.Inject
+import javax.inject.Singleton
 
-/**
- * This class displays the unknown certificate dialog.
- */
+@Singleton
 class UnrecognizedCertificateDialog @Inject constructor(
-        private val activeSessionHolder: ActiveSessionHolder,
-        private val stringProvider: StringProvider
+        private val stringProvider: StringProvider,
 ) {
-    private val ignoredFingerprints: MutableMap<String, MutableSet<Fingerprint>> = HashMap()
-    private val openDialogIds: MutableSet<String> = HashSet()
+    private val openDialogs = mutableSetOf<Pair<String, Fingerprint>>()
 
-    /**
-     * Display a certificate dialog box, asking the user about an unknown certificate
-     * To use when user is currently logged in.
-     *
-     * @param activity the Android activity
-     * @param unrecognizedFingerprint the fingerprint for the unknown certificate
-     * @param callback callback to fire when the user makes a decision
-     */
-    fun show(
+    fun showForSync(
             activity: Activity,
-            unrecognizedFingerprint: Fingerprint,
-            callback: Callback
-    ) {
-        val userId = activeSessionHolder.getSafeActiveSession()?.myUserId
-        val hsConfig = activeSessionHolder.getSafeActiveSession()?.sessionParams?.homeServerConnectionConfig ?: return
-
-        internalShow(
+            session: Session,
+            error: GlobalError.CertificateError,
+            onRefuse: () -> Unit,
+            onAccept: () -> Unit,
+    ): AlertDialog? {
+        return show(
                 activity = activity,
-                unrecognizedFingerprint = unrecognizedFingerprint,
-                existing = true,
-                callback = callback,
-                userId = userId,
-                homeServerUrl = hsConfig.homeServerUriBase,
-                homeServerConnectionConfigHasFingerprints = hsConfig.allowedFingerprints.isNotEmpty()
+                key = session.sessionId to error.fingerprint,
+                endpoint = stringProvider.getString(CommonStrings.generic_label_and_value, stringProvider.getString(CommonStrings.username), session.myUserId),
+                verificationError = error.verificationError,
+                onAccept = onAccept,
+                onRefuse = onRefuse,
         )
     }
 
-    /**
-     * To use during login flow.
-     */
-    fun show(
-            activity: Activity,
-            unrecognizedFingerprint: Fingerprint,
-            homeServerUrl: String,
-            callback: Callback
-    ) {
-        internalShow(
+    fun show(activity: Activity, failure: Failure.UnrecognizedCertificateFailure, onAccept: () -> Unit) {
+        show(
                 activity = activity,
-                unrecognizedFingerprint = unrecognizedFingerprint,
-                existing = false,
-                callback = callback,
-                userId = null,
-                homeServerUrl = homeServerUrl,
-                homeServerConnectionConfigHasFingerprints = false
+                key = failure.url to failure.fingerprint,
+                endpoint = stringProvider.getString(CommonStrings.generic_label_and_value, stringProvider.getString(CommonStrings.hs_url), failure.url),
+                verificationError = failure.verificationError,
+                onAccept = onAccept,
         )
     }
 
-    /**
-     * Display a certificate dialog box, asking the user about an unknown certificate.
-     *
-     * @param activity the Activity
-     * @param unrecognizedFingerprint the fingerprint for the unknown certificate
-     * @param existing the current session already exist, so it mean that something has changed server side
-     * @param callback callback to fire when the user makes a decision
-     * @param userId the matrix userId
-     * @param homeServerUrl the homeserver url
-     * @param homeServerConnectionConfigHasFingerprints true if the homeServerConnectionConfig has fingerprint
-     */
-    private fun internalShow(
+    private fun show(
             activity: Activity,
-            unrecognizedFingerprint: Fingerprint,
-            existing: Boolean,
-            callback: Callback,
-            userId: String?,
-            homeServerUrl: String,
-            homeServerConnectionConfigHasFingerprints: Boolean
-    ) {
-        val dialogId = userId ?: homeServerUrl + unrecognizedFingerprint.displayableHexRepr
+            key: Pair<String, Fingerprint>,
+            endpoint: String,
+            verificationError: String?,
+            onAccept: () -> Unit,
+            onRefuse: (() -> Unit)? = null,
+    ): AlertDialog? {
+        if (key in openDialogs) return null
 
-        if (openDialogIds.contains(dialogId)) {
-            Timber.i("Not opening dialog $dialogId as one is already open.")
-            return
-        }
-
-        if (userId != null) {
-            val f: Set<Fingerprint>? = ignoredFingerprints[userId]
-            if (f != null && f.contains(unrecognizedFingerprint)) {
-                callback.onIgnore()
-                return
-            }
-        }
-
-        val builder = MaterialAlertDialogBuilder(activity)
-        val inflater = activity.layoutInflater
-        val layout = inflater.inflate(R.layout.dialog_ssl_fingerprint, null)
+        val fingerprint = key.second
+        val layout = activity.layoutInflater.inflate(R.layout.dialog_ssl_fingerprint, null)
         val views = DialogSslFingerprintBinding.bind(layout)
-        views.sslFingerprintTitle.text = stringProvider.getString(CommonStrings.ssl_fingerprint_hash, unrecognizedFingerprint.hashType.toString())
-        views.sslFingerprint.text = unrecognizedFingerprint.displayableHexRepr
-        if (userId != null) {
-            views.sslUserId.text = stringProvider.getString(
-                    CommonStrings.generic_label_and_value,
-                    stringProvider.getString(CommonStrings.username),
-                    userId
-            )
-        } else {
-            views.sslUserId.text = stringProvider.getString(
-                    CommonStrings.generic_label_and_value,
-                    stringProvider.getString(CommonStrings.hs_url),
-                    homeServerUrl
-            )
-        }
-        if (existing) {
-            if (homeServerConnectionConfigHasFingerprints) {
-                views.sslExplanation.text = stringProvider.getString(CommonStrings.ssl_expected_existing_expl)
-            } else {
-                views.sslExplanation.text = stringProvider.getString(CommonStrings.ssl_unexpected_existing_expl)
-            }
-        } else {
-            views.sslExplanation.text = stringProvider.getString(CommonStrings.ssl_cert_new_account_expl)
-        }
-        builder.setView(layout)
-        builder.setTitle(CommonStrings.ssl_could_not_verify)
-        builder.setPositiveButton(CommonStrings.ssl_trust) { _, _ ->
-            callback.onAccept()
-        }
-        if (existing) {
-            builder.setNegativeButton(CommonStrings.ssl_remain_offline) { _, _ ->
-                if (userId != null) {
-                    var f = ignoredFingerprints[userId]
-                    if (f == null) {
-                        f = HashSet()
-                        ignoredFingerprints[userId] = f
-                    }
-                    f.add(unrecognizedFingerprint)
-                }
-                callback.onIgnore()
-            }
-            builder.setNeutralButton(CommonStrings.ssl_logout_account) { _, _ -> callback.onReject() }
-        } else {
-            builder.setNegativeButton(CommonStrings.action_cancel) { _, _ -> callback.onReject() }
-        }
+        views.sslUserId.text = endpoint
+        views.sslVerificationError.setTextOrHide(verificationError?.let {
+            stringProvider.getString(CommonStrings.generic_label_and_value, stringProvider.getString(CommonStrings.dialog_title_error), it)
+        })
+        views.sslFingerprintTitle.text = stringProvider.getString(CommonStrings.ssl_fingerprint_hash, fingerprint.hashType.toString())
+        views.sslFingerprint.text = fingerprint.displayableHexRepr
 
-        builder.setOnDismissListener {
-            Timber.d("Dismissed!")
-            openDialogIds.remove(dialogId)
-        }
-
-        builder.show()
-        openDialogIds.add(dialogId)
-    }
-
-    interface Callback {
-        /**
-         * The certificate was explicitly accepted.
-         */
-        fun onAccept()
-
-        /**
-         * The warning was ignored by the user.
-         */
-        fun onIgnore()
-
-        /**
-         * The unknown certificate was explicitly rejected.
-         */
-        fun onReject()
+        return MaterialAlertDialogBuilder(activity)
+                .setView(layout)
+                .setTitle(CommonStrings.ssl_could_not_verify)
+                .setPositiveButton(CommonStrings.ssl_trust) { _, _ -> onAccept() }
+                .setNegativeButton(if (onRefuse != null) CommonStrings.ssl_do_not_trust else CommonStrings.action_cancel) { _, _ -> onRefuse?.invoke() }
+                .setOnCancelListener { onRefuse?.invoke() }
+                .setOnDismissListener { openDialogs.remove(key) }
+                .show()
+                .also { openDialogs.add(key) }
     }
 }

@@ -12,7 +12,6 @@ import okhttp3.OkHttpClient
 import org.matrix.android.sdk.api.auth.LoginType
 import org.matrix.android.sdk.api.auth.data.Credentials
 import org.matrix.android.sdk.api.auth.data.HomeServerConnectionConfig
-import org.matrix.android.sdk.api.failure.Failure
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.internal.auth.AuthAPI
 import org.matrix.android.sdk.internal.auth.SessionCreator
@@ -51,10 +50,7 @@ internal class DefaultDirectTokenLoginTask @Inject constructor(
             }
         } catch (throwable: Throwable) {
             throw when (throwable) {
-                is UnrecognizedCertificateException -> Failure.UnrecognizedCertificateFailure(
-                        homeServerUrl,
-                        throwable.fingerprint
-                )
+                is UnrecognizedCertificateException -> throwable.toFailure(homeServerUrl)
                 else -> throwable
             }
         }

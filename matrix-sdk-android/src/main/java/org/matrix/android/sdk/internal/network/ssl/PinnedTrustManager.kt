@@ -42,10 +42,7 @@ internal class PinnedTrustManager(
                 return
             }
         } catch (e: CertificateException) {
-            // If there is an exception we fall back to checking fingerprints
-            if (fingerprints.isEmpty()) {
-                throw UnrecognizedCertificateException(chain[0], Fingerprint.newSha256Fingerprint(chain[0]), e.cause)
-            }
+            return checkTrusted(chain, e)
         }
 
         checkTrusted(chain)
@@ -59,21 +56,18 @@ internal class PinnedTrustManager(
                 return
             }
         } catch (e: CertificateException) {
-            // If there is an exception we fall back to checking fingerprints
-            if (fingerprints.isEmpty()) {
-                throw UnrecognizedCertificateException(chain[0], Fingerprint.newSha256Fingerprint(chain[0]), e.cause /* BMA: Shouldn't be `e` ? */)
-            }
+            return checkTrusted(chain, e)
         }
 
         checkTrusted(chain)
     }
 
     @Throws(CertificateException::class)
-    private fun checkTrusted(chain: Array<X509Certificate>) {
+    private fun checkTrusted(chain: Array<X509Certificate>, cause: CertificateException? = null) {
         val cert = chain[0]
 
         if (!fingerprints.any { it.matchesCert(cert) }) {
-            throw UnrecognizedCertificateException(cert, Fingerprint.newSha256Fingerprint(cert), null)
+            throw UnrecognizedCertificateException(cert, Fingerprint.newSha256Fingerprint(cert), cause)
         }
     }
 

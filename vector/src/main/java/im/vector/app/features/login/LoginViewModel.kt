@@ -161,7 +161,7 @@ class LoginViewModel @AssistedInject constructor(
                         HomeServerConnectionConfig.Builder()
                                 // Will be replaced by the task
                                 .withHomeServerUri("https://dummy.org")
-                                .withAllowedFingerPrints(listOf(action.fingerprint))
+                                .withAllowedFingerPrints(currentHomeServerConnectionConfig?.allowedFingerprints.orEmpty() + action.fingerprint)
                                 .build()
                 )
             else -> Unit
@@ -565,6 +565,7 @@ class LoginViewModel @AssistedInject constructor(
     }
 
     private fun handleDirectLogin(action: LoginAction.LoginOrRegister, homeServerConnectionConfig: HomeServerConnectionConfig?) {
+        currentHomeServerConnectionConfig = homeServerConnectionConfig
         setState {
             copy(
                     asyncLoginAction = Loading()

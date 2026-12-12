@@ -35,6 +35,7 @@ import im.vector.app.config.Config
 import im.vector.app.core.debug.LeakDetector
 import im.vector.app.core.dex.MultiDexLoader
 import im.vector.app.core.di.ActiveSessionHolder
+import im.vector.app.core.extensions.singletonEntryPoint
 import im.vector.app.core.glide.GlideMemoryTrimmer
 import im.vector.app.core.pushers.FcmHelper
 import im.vector.app.core.resources.BuildMeta
@@ -225,6 +226,7 @@ class VectorApplication :
         ProcessLifecycleOwner.get().lifecycle.addObserver(object : DefaultLifecycleObserver {
             override fun onResume(owner: LifecycleOwner) {
                 Timber.i("App entered foreground")
+                singletonEntryPoint().sessionListener().onAppForegrounded()
                 // Media can be opened from anywhere in the app, and a Bluetooth sink that has gone
                 // idle takes about a second to start playing again.
                 AudioRouteKeepAlive.acquire(this@VectorApplication)

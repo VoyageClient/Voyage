@@ -21,7 +21,6 @@ import kotlinx.coroutines.delay
 import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.debug.DiagnosticContext
 import org.matrix.android.sdk.api.failure.Failure
-import org.matrix.android.sdk.api.failure.GlobalError
 import org.matrix.android.sdk.api.failure.getRetryDelay
 import org.matrix.android.sdk.api.failure.isLimitExceededError
 import org.matrix.android.sdk.api.failure.shouldBeRetried
@@ -72,14 +71,7 @@ internal suspend inline fun <DATA> executeRequest(
                 Timber.e("Exception when executing request ${request.method()} ${request.url().toString().substringBefore("?")}")
             }
 
-            // Check if this is a certificateException
-            CertUtil.getCertificateException(exception)
-                    // TODO Support certificate error once logged
-                    // ?.also { unrecognizedCertificateException ->
-                    //    // Send the error to the bus, for a global management
-                    //    eventBus?.post(GlobalError.CertificateError(unrecognizedCertificateException))
-                    // }
-                    ?.also { unrecognizedCertificateException -> throw unrecognizedCertificateException }
+            CertUtil.getCertificateException(exception)?.let { throw it }
 
             currentRetryCount++
 

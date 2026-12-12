@@ -23,6 +23,7 @@ import org.matrix.android.sdk.api.auth.data.SessionParams
 import org.matrix.android.sdk.api.auth.login.LoginWizard
 import org.matrix.android.sdk.api.auth.registration.RegistrationWizard
 import org.matrix.android.sdk.api.auth.wellknown.WellknownResult
+import org.matrix.android.sdk.api.network.ssl.Fingerprint
 import org.matrix.android.sdk.api.session.Session
 
 /**
@@ -102,6 +103,9 @@ interface AuthenticationService {
      * Returns the locally stored [SessionParams] for the given sessionId, or null.
      */
     fun getSessionParams(sessionId: String): SessionParams?
+
+    /** Save the homeserver certificate explicitly accepted for this account. */
+    suspend fun trustHomeServerCertificate(sessionId: String, fingerprint: Fingerprint)
 
     /**
      * Get (or build) the [Session] for the given [SessionParams]. No network call is performed.

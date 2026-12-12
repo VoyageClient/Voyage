@@ -277,14 +277,10 @@
     <string name="room_do_not_have_permission_to_post">У вас нет разрешения писать сообщения в этой комнате.</string>
     <string name="ssl_trust">Доверять</string>
     <string name="ssl_do_not_trust">Не доверять</string>
-    <string name="ssl_logout_account">Выйти</string>
-    <string name="ssl_remain_offline">Игнорировать</string>
     <string name="ssl_fingerprint_hash">Отпечаток (%s):</string>
     <string name="ssl_could_not_verify">Не удалось проверить сертификат удаленного сервера.</string>
     <string name="ssl_cert_not_trust">Это может означать, что кто-то злонамеренно перехватывает ваш трафик или что ваш телефон не доверяет сертификату, предоставленному удаленным сервером.</string>
     <string name="ssl_cert_new_account_expl">Если администратор сервера сказал, что это ожидалось, убедитесь, что отпечаток сертификата ниже совпадает с отпечатком сертификата предоставленным администратором.</string>
-    <string name="ssl_unexpected_existing_expl">Сертификат был изменен с того, которому доверял ваш телефон. Это ОЧЕНЬ НЕОБЫЧНО. Рекомендуется НЕ ПРИНИМАТЬ этот новый сертификат.</string>
-    <string name="ssl_expected_existing_expl">Сертификат изменился с ранее доверенного на недействительный. Возможно, сервер обновил свой сертификат. Свяжитесь с администратором сервера для получения ожидаемого отпечатка сертификата.</string>
     <string name="ssl_only_accept">Примите сертификат только если администратор сервера опубликовал отпечаток сертификата, который соответствует указанному выше.</string>
     <string name="search_hint">Поиск</string>
     <string name="search_members_hint">Фильтр списка пользователей</string>

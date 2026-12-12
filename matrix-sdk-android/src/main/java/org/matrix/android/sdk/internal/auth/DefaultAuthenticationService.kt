@@ -34,6 +34,7 @@ import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.debug.OperationDiagnostics
 import org.matrix.android.sdk.api.failure.Failure
 import org.matrix.android.sdk.api.failure.MatrixIdFailure
+import org.matrix.android.sdk.api.network.ssl.Fingerprint
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.util.appendParamToUrl
 import org.matrix.android.sdk.internal.SessionManager
@@ -92,6 +93,12 @@ internal class DefaultAuthenticationService @Inject constructor(
 
     override fun getSessionParams(sessionId: String): org.matrix.android.sdk.api.auth.data.SessionParams? {
         return sessionParamsStore.get(sessionId)
+    }
+
+    override suspend fun trustHomeServerCertificate(sessionId: String, fingerprint: Fingerprint) {
+        sessionParamsStore.updateHomeServerConnectionConfig(sessionId) { config ->
+            config.copy(allowedFingerprints = (config.allowedFingerprints + fingerprint).distinct())
+        }
     }
 
     override fun getOrCreateSession(sessionParams: org.matrix.android.sdk.api.auth.data.SessionParams): Session {
@@ -185,7 +192,7 @@ internal class DefaultAuthenticationService @Inject constructor(
                     },
                     {
                         if (it is UnrecognizedCertificateException) {
-                            throw Failure.UnrecognizedCertificateFailure(homeServerConnectionConfig.homeServerUriBase, it.fingerprint)
+                            throw it.toFailure(homeServerConnectionConfig.homeServerUriBase)
                         } else {
                             throw it
                         }

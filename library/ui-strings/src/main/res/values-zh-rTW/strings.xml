@@ -291,8 +291,6 @@
     </plurals>
     <string name="ssl_trust">信任</string>
     <string name="ssl_do_not_trust">不信任</string>
-    <string name="ssl_logout_account">登出</string>
-    <string name="ssl_remain_offline">忽略</string>
     <string name="ssl_fingerprint_hash">指紋（%s）：</string>
     <string name="ssl_could_not_verify">無法驗證遠端伺服器的身分。</string>
     <plurals name="membership_changes">
@@ -300,7 +298,6 @@
     </plurals>
     <string name="ssl_cert_not_trust">這可能表示有人正惡意地攔截您的流量，或是您的手機並不信任由遠端伺服器提供的憑證。</string>
     <string name="ssl_cert_new_account_expl">如果伺服器管理員認為這是正常的，請確保底下的指紋與他們所提供的指紋相符。</string>
-    <string name="ssl_unexpected_existing_expl">憑證已從您手機原先信任的憑證更改為另一張憑證。這種情形非常不尋常，建議您「不要」接受這張新憑證。</string>
     <string name="title_activity_choose_sticker">傳送貼圖</string>
     <string name="action_download">下載</string>
     <string name="no_sticker_application_dialog_content">您目前沒有啟用任何貼圖包。
@@ -309,7 +306,6 @@
     <string name="error_no_external_application_found">對不起，沒有應用程式可以完成此操作。</string>
     <string name="e2e_re_request_encryption_key">從其他工作階段重新請求加密金鑰。</string>
     <string name="e2e_re_request_encryption_key_dialog_content">請在另一個可以解密訊息的裝置上啟動 ${app_name}，以便它將金鑰傳送到此工作階段。</string>
-    <string name="ssl_expected_existing_expl">受信任憑證已被變更為不受信任的憑證。此伺服器可能已更新憑證。請與伺服器管理員聯繫，取得所需的指紋驗證。</string>
     <string name="ssl_only_accept">僅當伺服器管理員發佈的指紋與上面的指紋相符時才接受此憑證。</string>
     <string name="search_hint">搜尋</string>
     <string name="search_members_hint">過濾聊天室成員</string>

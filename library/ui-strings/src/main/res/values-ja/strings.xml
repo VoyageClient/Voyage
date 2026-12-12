@@ -190,8 +190,6 @@
     <string name="room_participants_action_ignore">無視</string>
     <string name="room_participants_action_unignore">無視を解除</string>
     <string name="room_participants_action_mention">メンション</string>
-    <string name="ssl_logout_account">ログアウト</string>
-    <string name="ssl_remain_offline">無視</string>
     <string name="search_members_hint">ルームのメンバーを絞り込む</string>
     <string name="search_no_results">結果がありません</string>
     <string name="settings_app_term_conditions">利用規約</string>
@@ -249,8 +247,6 @@
     <string name="ssl_could_not_verify">リモートサーバーのIDを認証できませんでした。</string>
     <string name="ssl_cert_not_trust">これは、誰かがあなたのトラフィックを傍受しているか、あなたの電話機がリモートサーバーから提供された証明書を信頼していないことを意味している可能性があります。</string>
     <string name="ssl_cert_new_account_expl">サーバーの管理者が、これは想定されていることであると述べた場合は、以下のフィンガープリントが、管理者によるフィンガープリントと一致することを確認してください。</string>
-    <string name="ssl_unexpected_existing_expl">証明書はあなたの電話により信頼されていたものから変更されています。これはきわめて異常な事態です。この新しい証明書を承認しないことを強く推奨します。</string>
-    <string name="ssl_expected_existing_expl">証明書が以前に信頼されたものから信頼されていないものに変更されました。サーバーが証明書を更新した可能性があります。サーバーの管理者に連絡して、適切なフィンガープリントを確認してください。</string>
     <string name="ssl_only_accept">サーバーの管理者が上記のものと一致するフィンガープリントを発行した場合にのみ、証明書を承認してください。</string>
     <string name="search_hint">検索</string>
     <string name="settings_app_info_link_summary">このアプリケーションの情報をシステム設定で表示。</string>

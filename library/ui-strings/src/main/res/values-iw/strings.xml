@@ -207,14 +207,10 @@
         <item quantity="other">%d נבחרים</item>
     </plurals>
     <string name="ssl_only_accept">קבל את האישור רק אם מנהל השרת פרסם טביעת אצבע התואמת את זו שלמעלה.</string>
-    <string name="ssl_expected_existing_expl">האישור השתנה מאישור מהימן בעבר לאיש מהימן. ייתכן שהשרת חידש את האישור שלו. פנה למנהל השרת לקבלת טביעת האצבע הצפויה.</string>
-    <string name="ssl_unexpected_existing_expl">האישור השתנה מאישור שהטלפון שלך אמין עליו. זה מאוד לא שגרתי. מומלץ לא לקבל את האישור החדש הזה.</string>
     <string name="ssl_cert_new_account_expl">אם מנהל השרת אמר שזה צפוי, ודא שטביעת האצבע שלמטה תואמת את טביעת האצבע שמספקת אותם.</string>
     <string name="ssl_cert_not_trust">יכול להיות שמישהו מיירט את התעבורה שלך בזדון, או שהטלפון שלך לא סומך על האישור שמספק השרת המרוחק.</string>
     <string name="ssl_could_not_verify">לא ניתן לאמת את זהות השרת המרוחק.</string>
     <string name="ssl_fingerprint_hash">טביעת אצבע (%s):</string>
-    <string name="ssl_remain_offline">התעלם</string>
-    <string name="ssl_logout_account">יציאה</string>
     <string name="ssl_do_not_trust">אל תתן אמון</string>
     <string name="ssl_trust">אמון</string>
     <plurals name="room_new_messages_notification">

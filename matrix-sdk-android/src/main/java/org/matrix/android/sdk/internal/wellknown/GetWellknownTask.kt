@@ -18,10 +18,12 @@ package org.matrix.android.sdk.internal.wellknown
 
 import android.util.MalformedJsonException
 import dagger.Lazy
+import kotlinx.coroutines.CancellationException
 import okhttp3.OkHttpClient
 import org.matrix.android.sdk.api.auth.data.HomeServerConnectionConfig
 import org.matrix.android.sdk.api.auth.data.WellKnown
 import org.matrix.android.sdk.api.auth.wellknown.WellknownResult
+import org.matrix.android.sdk.api.debug.DebugLog
 import org.matrix.android.sdk.api.failure.Failure
 import org.matrix.android.sdk.internal.di.Unauthenticated
 import org.matrix.android.sdk.internal.network.RetrofitFactory
@@ -87,27 +89,19 @@ internal class DefaultGetWellknownTask @Inject constructor(
                 wellKnownAPI.getWellKnown(domain)
             }
 
-            // Success
             val homeServerBaseUrl = wellKnown.homeServer?.baseURL
-            if (homeServerBaseUrl.isNullOrBlank()) {
-                WellknownResult.FailPrompt(null, null)
-            } else {
-                if (homeServerBaseUrl.isValidUrl()) {
-                    // Check that HS is a real one
-                    validateHomeServer(homeServerBaseUrl, wellKnown, client)
-                } else {
-                    WellknownResult.FailError
-                }
+            when {
+                homeServerBaseUrl.isNullOrBlank() -> WellknownResult.FailPrompt(null, null)
+                !homeServerBaseUrl.isValidUrl() -> WellknownResult.FailError
+                else -> validateHomeServer(homeServerBaseUrl, wellKnown, client)
             }
         } catch (throwable: Throwable) {
             when (throwable) {
                 is UnrecognizedCertificateException -> {
-                    throw Failure.UnrecognizedCertificateFailure(
-                            "https://$domain",
-                            throwable.fingerprint
-                    )
+                    throw throwable.toFailure("https://$domain")
                 }
                 is Failure.NetworkConnection -> {
+                    DebugLog.w { "AUTHDBG well-known request failed error=${throwable.ioException?.javaClass?.simpleName}" }
                     WellknownResult.Ignore
                 }
                 is Failure.OtherServerError -> {
@@ -137,7 +131,12 @@ internal class DefaultGetWellknownTask @Inject constructor(
             executeRequest(null) {
                 capabilitiesAPI.ping()
             }
-        } catch (throwable: Throwable) {
+        } catch (failure: UnrecognizedCertificateException) {
+            throw failure.toFailure(homeServerBaseUrl)
+        } catch (failure: CancellationException) {
+            throw failure
+        } catch (failure: Throwable) {
+            DebugLog.w { "AUTHDBG well-known homeserver check failed error=${failure.javaClass.simpleName} cause=${failure.cause?.javaClass?.simpleName}" }
             return WellknownResult.FailError
         }
 
@@ -178,6 +177,8 @@ internal class DefaultGetWellknownTask @Inject constructor(
             }
 
             true
+        } catch (failure: CancellationException) {
+            throw failure
         } catch (throwable: Throwable) {
             false
         }

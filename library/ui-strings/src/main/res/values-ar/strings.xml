@@ -214,7 +214,6 @@
     <string name="room_participants_action_unignore">اعرض كل رسائل هذا المستخدم</string>
     <string name="room_one_user_is_typing">‏⁨%1$s⁩ يكتب…</string>
     <string name="room_do_not_have_permission_to_post">لا أذن لديك للنشر في هذه الغرفة.</string>
-    <string name="ssl_logout_account">خروج</string>
     <string name="ssl_fingerprint_hash">البصمة (⁨%s⁩):</string>
     <string name="ssl_could_not_verify">تعذّر التحقق من معرّف الخادوم البعيد.</string>
     <string name="search_no_results">لا نتائج</string>
@@ -344,7 +343,6 @@
     <string name="room_participants_ban_prompt_msg">حظر مستخدم عن هذه الغرفة سيمنعه من الانضمام إليها ثانية.</string>
     <string name="ssl_trust">ثِق</string>
     <string name="ssl_do_not_trust">لا تثق</string>
-    <string name="ssl_remain_offline">تجاهل</string>
     <string name="search_hint">ابحث</string>
     <string name="search_members_hint">رشّح أعضاء الغرفة</string>
     <string name="room_settings_all_messages">كل الرسائل</string>
@@ -405,7 +403,6 @@
     <string name="room_participants_action_invite">ادعُ</string>
     <string name="ssl_cert_not_trust">قد يعني هذا بأن أحدهم يعترض الاتصال بعدوانية، أو أن هاتفك لا يثق بالشهادة التي قدّمها الخادوم البعيد.</string>
     <string name="ssl_cert_new_account_expl">إن قال مدير الخادوم بأن هذا متوقع، فتأكد من أن البصمة أدناه تطابق البصمة التي وفّرها.</string>
-    <string name="ssl_expected_existing_expl">تغيّرت الشهادة من شهادة كنت تثق بها إلى شهادة لا تثق بها. لربما جدّد الخادوم شهادته. راسل إدارة الخادوم واسألهم عن البصمة المتوقعة.</string>
     <string name="room_settings_add_homescreen_shortcut">أضِف اختصارا إلى الشاشة الرئيسية</string>
     <string name="settings_app_info_link_summary">أظهر معلومات التطبيق في إعدادات النظام.</string>
     <string name="settings_call_invitations">دعوات المكالمات</string>
@@ -3492,7 +3489,6 @@
     <string name="image_pack_telegram_downloading">ينزّل %1$s… (%2$d/%3$d)</string>
     <string name="image_pack_telegram_skipped">تعذّر تحويل هذه الملصقات فاستُبعدت: %1$s</string>
     <string name="e2e_re_request_encryption_key">أعِد طلب مفاتيح التعمية من جلساتك الأخرى.</string>
-    <string name="ssl_unexpected_existing_expl">تغيّرت الشهادة عن تلك التي كان هاتفك يثق بها. هذا أمر غير معتاد إطلاقًا. يُنصح بعدم قبول هذه الشهادة الجديدة.</string>
     <string name="ssl_only_accept">لا تقبل الشهادة إلا إذا نشر مدير الخادوم بصمةً تطابق البصمة أعلاه.</string>
     <string name="encryption_information_not_verified">غير مؤكّدة</string>
     <string name="command_description_tg_export">صدّر حزم ملصقات Telegram، ملف zip لكل رابط</string>
