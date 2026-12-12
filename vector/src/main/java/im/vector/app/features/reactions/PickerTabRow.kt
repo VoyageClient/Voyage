@@ -13,6 +13,7 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.util.AttributeSet
 import android.view.Gravity
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.inputmethod.EditorInfo
@@ -25,6 +26,7 @@ import androidx.core.content.getSystemService
 import androidx.core.view.isVisible
 import androidx.core.widget.ImageViewCompat
 import im.vector.app.R
+import im.vector.app.core.extensions.hideKeyboard
 import im.vector.app.databinding.ViewPickerTabRowBinding
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.core.utils.text.neutralizeDirectionOverridesInput
@@ -86,8 +88,12 @@ class PickerTabRow @JvmOverloads constructor(
                 onQueryChanged?.invoke(s?.toString().orEmpty())
             }
         })
-        views.pickerInput.setOnEditorActionListener { _, actionId, _ ->
-            if (mode == Mode.FREEFORM && actionId == EditorInfo.IME_ACTION_DONE) {
+        views.pickerInput.setOnEditorActionListener { input, actionId, event ->
+            val isSearchAction = actionId == EditorInfo.IME_ACTION_SEARCH || actionId == EditorInfo.IME_ACTION_DONE
+            if (mode == Mode.SEARCH && (isSearchAction || event?.keyCode == KeyEvent.KEYCODE_ENTER)) {
+                if (event == null || event.action == KeyEvent.ACTION_UP) input.hideKeyboard()
+                true
+            } else if (mode == Mode.FREEFORM && actionId == EditorInfo.IME_ACTION_DONE) {
                 submitFreeform()
                 true
             } else {
