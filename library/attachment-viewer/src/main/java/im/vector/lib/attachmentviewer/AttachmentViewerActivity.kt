@@ -129,6 +129,8 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
 
     private var topInset = 0
     private var bottomInset = 0
+    private var backInsetLeft = 0
+    private var backInsetRight = 0
     private var systemUiVisibility = true
 
     private var overlayView: View? = null
@@ -143,29 +145,25 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
     private lateinit var views: ActivityAttachmentViewerBinding
 
     private lateinit var swipeDismissHandler: SwipeToDismissHandler
-    private lateinit var directionDetector: SwipeDirectionDetector
     private lateinit var scaleDetector: ScaleGestureDetector
     private lateinit var gestureDetector: GestureDetector
 
     var currentPosition = 0
         private set
 
-    private var swipeDirection: SwipeDirection? = null
+    private enum class Gesture { UNDECIDED, BACK, PAGE, DISMISS, ZOOM }
+
+    private var gesture = Gesture.UNDECIDED
+    private var downX = 0f
+    private var downY = 0f
+    private val startsAtEdge get() = downX < backInsetLeft || downX >= views.rootContainer.width - backInsetRight
+    private val pagingSlop by lazy { ViewConfiguration.get(this).scaledPagingTouchSlop.toFloat() }
 
     private fun isScaled() = attachmentsAdapter.isScaled(currentPosition)
 
     private val attachmentsAdapter = AttachmentsAdapter()
 
-    private var wasScaled: Boolean = false
-    private var isSwipeToDismissAllowed: Boolean = true
-    private var isOverlayWasClicked = false
-
-//    private val shouldDismissToBottom: Boolean
-//        get() = e == null
-//                || !externalTransitionImageView.isRectVisible
-//                || !isAtStartPosition
-
-    private var isImagePagerIdle = true
+    private val isImagePagerIdle get() = pager2.scrollState == ViewPager2.SCROLL_STATE_IDLE
 
     fun setSourceProvider(sourceProvider: AttachmentSourceProvider) {
         attachmentsAdapter.attachmentSourceProvider = sourceProvider
@@ -183,22 +181,15 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
         }
         views.attachmentPager.orientation = ViewPager2.ORIENTATION_HORIZONTAL
         views.attachmentPager.adapter = attachmentsAdapter
-        directionDetector = createSwipeDirectionDetector()
         gestureDetector = createGestureDetector()
 
         views.attachmentPager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
-            override fun onPageScrollStateChanged(state: Int) {
-                isImagePagerIdle = state == ViewPager2.SCROLL_STATE_IDLE
-            }
-
             override fun onPageSelected(position: Int) {
                 onSelectedPositionChanged(position)
             }
         })
 
         swipeDismissHandler = createSwipeToDismissHandler()
-        views.rootContainer.setOnTouchListener(swipeDismissHandler)
-        views.rootContainer.viewTreeObserver.addOnGlobalLayoutListener { swipeDismissHandler.translationLimit = views.dismissContainer.height / 4 }
 
         scaleDetector = createScaleGestureDetector()
 
@@ -207,6 +198,11 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
                 val systemBarsInsets = insets.getInsets(WindowInsetsCompat.Type.systemBars())
 
                 overlayView?.updatePadding(top = systemBarsInsets.top, bottom = systemBarsInsets.bottom)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    val gestures = insets.getInsets(WindowInsetsCompat.Type.systemGestures())
+                    backInsetLeft = gestures.left
+                    backInsetRight = gestures.right
+                }
                 topInset = systemBarsInsets.top
                 bottomInset = systemBarsInsets.bottom
                 insets
@@ -417,68 +413,81 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> scheduleAutoHide()
         }
 
-        // The zoomable view is configured to disallow interception when image is zoomed
+        if (dispatchOverlayTouch(ev)) return true
 
-        // Check if the overlay is visible, and wants to handle the click
-        if (overlayView?.isVisible == true && overlayView?.dispatchTouchEvent(ev) == true) {
-            return true
+        val action = ev.actionMasked
+        if (action == MotionEvent.ACTION_DOWN) {
+            downX = ev.x
+            downY = ev.y
+            gesture = if (!startsAtEdge && isScaled()) Gesture.ZOOM else Gesture.UNDECIDED
         }
 
-        // Log.v("ATTACHEMENTS", "================\ndispatchTouchEvent $ev")
-        handleUpDownEvent(ev)
+        scaleDetector.onTouchEvent(ev)
+        gestureDetector.onTouchEvent(ev)
 
-        // Log.v("ATTACHEMENTS", "scaleDetector is in progress ${scaleDetector.isInProgress}")
-        // Log.v("ATTACHEMENTS", "pointerCount ${ev.pointerCount}")
-        // Log.v("ATTACHEMENTS", "wasScaled $wasScaled")
-        if (swipeDirection == null && (scaleDetector.isInProgress || ev.pointerCount > 1 || wasScaled)) {
-            wasScaled = true
-//            Log.v("ATTACHEMENTS", "dispatch to pager")
-            return views.attachmentPager.dispatchTouchEvent(ev)
+        // Keep a pinch with the image after one finger lifts.
+        if (gesture != Gesture.ZOOM && (ev.pointerCount > 1 || scaleDetector.isInProgress)) {
+            if (gesture == Gesture.DISMISS) swipeDismissHandler.dragTo(0f)
+            gesture = Gesture.ZOOM
+            if (pager2.scrollState == ViewPager2.SCROLL_STATE_DRAGGING) restartAfterPageDrag(ev)
         }
 
-        // Log.v("ATTACHEMENTS", "is current item scaled ${isScaled()}")
-        return (if (isScaled()) super.dispatchTouchEvent(ev) else handleTouchIfNotScaled(ev)).also {
-//            Log.v("ATTACHEMENTS", "\n================")
+        if (gesture == Gesture.UNDECIDED && action == MotionEvent.ACTION_MOVE) {
+            val dx = abs(ev.x - downX)
+            val dy = abs(ev.y - downY)
+            if (maxOf(dx, dy) <= pagingSlop) return true
+            // Android sends moves before cancelling for Back. Only let clear vertical drags escape the edge.
+            gesture = when {
+                startsAtEdge && dy <= 2 * dx -> Gesture.BACK
+                isScaled() -> Gesture.ZOOM
+                dy > dx && isImagePagerIdle -> Gesture.DISMISS
+                else -> Gesture.PAGE
+            }
         }
+
+        when (gesture) {
+            Gesture.DISMISS -> when (action) {
+                MotionEvent.ACTION_MOVE -> swipeDismissHandler.dragTo(ev.y - downY)
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    cancelPagerTouch(ev)
+                    if (action == MotionEvent.ACTION_UP) swipeDismissHandler.release() else swipeDismissHandler.dragTo(0f)
+                }
+            }
+            Gesture.ZOOM -> {
+                attachmentsAdapter.recyclerView?.requestDisallowInterceptTouchEvent(true)
+                pager2.dispatchTouchEvent(ev)
+            }
+            Gesture.BACK -> if (action == MotionEvent.ACTION_UP || action == MotionEvent.ACTION_CANCEL) cancelPagerTouch(ev)
+            Gesture.PAGE, Gesture.UNDECIDED -> pager2.dispatchTouchEvent(ev)
+        }
+        return true
     }
 
-    private fun handleUpDownEvent(event: MotionEvent) {
-        // Log.v("ATTACHEMENTS", "handleUpDownEvent $event")
-        if (event.action == MotionEvent.ACTION_UP) {
-            handleEventActionUp(event)
-        }
-
-        if (event.action == MotionEvent.ACTION_DOWN) {
-            handleEventActionDown(event)
-        }
-
-        scaleDetector.onTouchEvent(event)
-        gestureDetector.onTouchEvent(event)
+    private fun restartAfterPageDrag(event: MotionEvent) {
+        // RecyclerView already cancelled the child's DOWN. Recenter before CANCEL can snap to a neighbour.
+        currentViewHolder()?.let { attachmentsAdapter.recyclerView?.scrollBy(it.itemView.left, 0) }
+        cancelPagerTouch(event)
+        val first = if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && event.actionIndex == 0) 1 else 0
+        val down = MotionEvent.obtain(
+                event.downTime, event.eventTime, MotionEvent.ACTION_DOWN, 1,
+                arrayOf(MotionEvent.PointerProperties().also { event.getPointerProperties(first, it) }),
+                arrayOf(MotionEvent.PointerCoords().also { event.getPointerCoords(first, it) }),
+                event.metaState, event.buttonState, event.xPrecision, event.yPrecision,
+                event.deviceId, event.edgeFlags, event.source, event.flags
+        )
+        pager2.dispatchTouchEvent(down)
+        down.recycle()
     }
 
-    private fun handleEventActionDown(event: MotionEvent) {
-        swipeDirection = null
-        wasScaled = false
-        views.attachmentPager.dispatchTouchEvent(event)
-
-        swipeDismissHandler.onTouch(views.rootContainer, event)
-        isOverlayWasClicked = dispatchOverlayTouch(event)
+    private fun cancelPagerTouch(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event)
+        cancel.action = MotionEvent.ACTION_CANCEL
+        pager2.dispatchTouchEvent(cancel)
+        cancel.recycle()
     }
 
-    private fun handleEventActionUp(event: MotionEvent) {
-//        wasDoubleTapped = false
-        swipeDismissHandler.onTouch(views.rootContainer, event)
-        views.attachmentPager.dispatchTouchEvent(event)
-        isOverlayWasClicked = dispatchOverlayTouch(event)
-    }
-
-    private fun handleSingleTap(event: MotionEvent, isOverlayWasClicked: Boolean) {
-        if (isOverlayWasClicked) return
-        // TODO if there is no overlay, we should at least toggle system bars?
-        if (overlayView != null) {
-            toggleOverlayViewVisibility()
-            super.dispatchTouchEvent(event)
-        }
+    private fun handleSingleTap() {
+        if (overlayView != null) toggleOverlayViewVisibility()
     }
 
     private val deferredBarsHide = Runnable { if (!systemUiVisibility) hideSystemUI() }
@@ -503,27 +512,10 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
         }
     }
 
-    private fun handleTouchIfNotScaled(event: MotionEvent): Boolean {
-//        Log.v("ATTACHEMENTS", "handleTouchIfNotScaled $event")
-        directionDetector.handleTouchEvent(event)
-
-        return when (swipeDirection) {
-            SwipeDirection.Up, SwipeDirection.Down -> {
-                if (isSwipeToDismissAllowed && !wasScaled && isImagePagerIdle) {
-                    swipeDismissHandler.onTouch(views.rootContainer, event)
-                } else true
-            }
-            SwipeDirection.Left, SwipeDirection.Right -> {
-                views.attachmentPager.dispatchTouchEvent(event)
-            }
-            else -> true
-        }
-    }
-
     private var overlayHiddenForDrag = false
 
-    private fun handleSwipeViewMove(translationY: Float, translationLimit: Int) {
-        val alpha = calculateTranslationAlpha(translationY, translationLimit)
+    private fun handleSwipeViewMove(translationY: Float) {
+        val alpha = (1f - abs(translationY) / views.dismissContainer.height.coerceAtLeast(1)).coerceAtLeast(0f)
         views.backgroundView.alpha = alpha
         views.dismissContainer.alpha = alpha
         // The chrome fades away as soon as the dismiss drag starts, and only comes back — with
@@ -560,9 +552,6 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
                     ?.let { it.isVisible && it.dispatchTouchEvent(event) }
                     ?: false
 
-    private fun calculateTranslationAlpha(translationY: Float, translationLimit: Int): Float =
-            1.0f - 1.0f / translationLimit.toFloat() / 4f * abs(translationY)
-
     private fun createSwipeToDismissHandler(): SwipeToDismissHandler =
             SwipeToDismissHandler(
                     swipeView = views.dismissContainer,
@@ -570,9 +559,6 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
                     onDismiss = { animateClose() },
                     onSwipeViewMove = ::handleSwipeViewMove
             )
-
-    private fun createSwipeDirectionDetector() =
-            SwipeDirectionDetector(this) { swipeDirection = it }
 
     private fun createScaleGestureDetector() =
             ScaleGestureDetector(this, ScaleGestureDetector.SimpleOnScaleGestureListener())
@@ -593,14 +579,14 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
                     val width = views.rootContainer.width
                     if (holder is VideoViewHolder && width > 0 && !holder.handlesDoubleTapAt(e.x / width)) {
                         handledOnUp = true
-                        if (isImagePagerIdle) handleSingleTap(e, isOverlayWasClicked)
+                        if (isImagePagerIdle) handleSingleTap()
                     }
                     return false
                 }
 
                 override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                     if (!handledOnUp && isImagePagerIdle) {
-                        handleSingleTap(e, isOverlayWasClicked)
+                        handleSingleTap()
                     }
                     return false
                 }
@@ -619,7 +605,7 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
             attachmentsAdapter.recyclerView?.findViewHolderForAdapterPosition(currentPosition) as? BaseViewHolder
 
     private fun handleDoubleTap(event: MotionEvent) {
-        if (!isImagePagerIdle || isOverlayWasClicked || isScaled()) return
+        if (!isImagePagerIdle || gesture != Gesture.UNDECIDED || isScaled()) return
         val holder = currentViewHolder() ?: return
         val width = views.rootContainer.width
         if (width <= 0) return
@@ -627,7 +613,7 @@ abstract class AttachmentViewerActivity : AppCompatActivity(), AttachmentEventLi
         // A double tap with nothing to do on a video is two quick chrome toggles (hide, reveal).
         // Images keep their double tap: it belongs to the zoom.
         if (!consumed && holder is VideoViewHolder) {
-            handleSingleTap(event, isOverlayWasClicked)
+            handleSingleTap()
         }
     }
 

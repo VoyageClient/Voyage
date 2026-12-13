@@ -10,112 +10,57 @@ package im.vector.lib.attachmentviewer
 
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
-import android.annotation.SuppressLint
-import android.graphics.Rect
-import android.os.Build
-import android.view.MotionEvent
+import android.animation.ValueAnimator
 import android.view.View
-import android.view.ViewPropertyAnimator
 import android.view.animation.AccelerateInterpolator
 
-class SwipeToDismissHandler(
+internal class SwipeToDismissHandler(
         private val swipeView: View,
         private val onDismiss: () -> Unit,
-        private val onSwipeViewMove: (translationY: Float, translationLimit: Int) -> Unit,
+        private val onSwipeViewMove: (translationY: Float) -> Unit,
         private val shouldAnimateDismiss: () -> Boolean
-) : View.OnTouchListener {
+) {
 
-    companion object {
-        private const val ANIMATION_DURATION = 200L
+    private var animation: ValueAnimator? = null
+
+    fun dragTo(translationY: Float) {
+        animation?.cancel()
+        moveTo(translationY)
     }
 
-    var translationLimit: Int = swipeView.height / 4
-    private var isTracking = false
-    private var startY: Float = 0f
-
-    @SuppressLint("ClickableViewAccessibility")
-    override fun onTouch(v: View, event: MotionEvent): Boolean {
-        when (event.action) {
-            MotionEvent.ACTION_DOWN -> {
-                if (swipeView.hitRect.contains(event.x.toInt(), event.y.toInt())) {
-                    isTracking = true
-                }
-                startY = event.y
-                return true
-            }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                if (isTracking) {
-                    isTracking = false
-                    onTrackingEnd(v.height)
-                }
-                return true
-            }
-            MotionEvent.ACTION_MOVE -> {
-                if (isTracking) {
-                    val translationY = event.y - startY
-                    swipeView.translationY = translationY
-                    onSwipeViewMove(translationY, translationLimit)
-                }
-                return true
-            }
-            else -> {
-                return false
-            }
-        }
+    private fun moveTo(translationY: Float) {
+        swipeView.translationY = translationY
+        onSwipeViewMove(translationY)
     }
 
-    internal fun initiateDismissToBottom() {
-        animateTranslation(swipeView.height.toFloat())
-    }
-
-    private fun onTrackingEnd(parentHeight: Int) {
-        val animateTo = when {
-            swipeView.translationY < -translationLimit -> -parentHeight.toFloat()
-            swipeView.translationY > translationLimit -> parentHeight.toFloat()
+    fun release() {
+        val height = swipeView.height
+        val target = when {
+            swipeView.translationY < -height / 4 -> -height.toFloat()
+            swipeView.translationY > height / 4 -> height.toFloat()
             else -> 0f
         }
-
-        if (animateTo != 0f && !shouldAnimateDismiss()) {
+        if (target != 0f && !shouldAnimateDismiss()) {
             onDismiss()
-        } else {
-            animateTranslation(animateTo)
+            return
         }
-    }
 
-    private fun animateTranslation(translationTo: Float) {
-        val animator = swipeView.animate()
-                .translationY(translationTo)
-                .setDuration(ANIMATION_DURATION)
-                .setInterpolator(AccelerateInterpolator())
-        // ViewPropertyAnimator.setUpdateListener is API 19+; pre-19 the per-frame swipe callback is skipped.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-            animator.setUpdateListener { onSwipeViewMove(swipeView.translationY, translationLimit) }
-        }
-        animator.setAnimatorEndListener {
-            if (translationTo != 0f) {
-                onDismiss()
-            } else {
-                // An abandoned drag must land a final zero, or (pre-19, with no per-frame
-                // callbacks) the listener would never learn the swipe was called off.
-                onSwipeViewMove(0f, translationLimit)
+        val animator = ValueAnimator.ofFloat(swipeView.translationY, target)
+        animation = animator
+        animator.duration = 200L
+        animator.interpolator = AccelerateInterpolator()
+        animator.addUpdateListener { moveTo(it.animatedValue as Float) }
+        animator.addListener(object : AnimatorListenerAdapter() {
+            override fun onAnimationCancel(animator: Animator) {
+                animation = null
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.KITKAT) {
-                // remove the update listener, otherwise it will be saved on the next animation execution:
-                swipeView.animate().setUpdateListener(null)
+
+            override fun onAnimationEnd(animator: Animator) {
+                if (animation !== animator) return
+                animation = null
+                if (target != 0f) onDismiss()
             }
-        }.start()
+        })
+        animator.start()
     }
 }
-
-private fun ViewPropertyAnimator.setAnimatorEndListener(
-        onAnimationEnd: () -> Unit,
-) = setListener(
-        object : AnimatorListenerAdapter() {
-            override fun onAnimationEnd(animation: Animator) {
-                onAnimationEnd()
-            }
-        }
-)
-
-private val View.hitRect: Rect
-    get() = Rect().also { getHitRect(it) }

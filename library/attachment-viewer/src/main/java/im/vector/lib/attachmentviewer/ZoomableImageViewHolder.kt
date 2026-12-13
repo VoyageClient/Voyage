@@ -16,22 +16,6 @@ class ZoomableImageViewHolder constructor(itemView: View) :
     val views = ItemImageAttachmentBinding.bind(itemView)
 
     init {
-        views.touchImageView.setAllowParentInterceptOnEdge(false)
-        // The OnScaleChangeListener's `scaleFactor` parameter is the per-event delta, not the
-        // absolute current scale — checking it leaves the pager-intercept flag stuck off if
-        // the user happens to end a pinch on a small zoom-in delta (e.g. fingers wobbling
-        // back toward each other on release). Use `scale` (the absolute value) instead. We
-        // also watch matrix changes since a pan can finish without firing the scale listener.
-        val updatePagerIntercept = {
-            // The pitch comparison is fuzzy because PhotoView doesn't clamp to exactly 1.0
-            views.touchImageView.setAllowParentInterceptOnEdge(views.touchImageView.scale <= 1.0008f)
-        }
-        views.touchImageView.setOnScaleChangeListener { _, _, _ -> updatePagerIntercept() }
-        views.touchImageView.setOnMatrixChangeListener { updatePagerIntercept() }
-        views.touchImageView.setScale(1.0f, true)
-        views.touchImageView.setAllowParentInterceptOnEdge(true)
-        // PhotoView's defaults are min=1, medium=1.75, max=3. Bump just the cap so users can
-        // pinch further into the source image while leaving the double-tap step alone.
         views.touchImageView.setMaximumScale(6f)
     }
 

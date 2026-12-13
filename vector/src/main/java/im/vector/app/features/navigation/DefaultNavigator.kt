@@ -560,8 +560,8 @@ class DefaultNavigator @Inject constructor(
         val lifecycle = (activity as? LifecycleOwner)?.lifecycle ?: return true
         sceneTransitionOwner = WeakReference(activity)
         lifecycle.addObserver(object : LifecycleEventObserver {
-            // The observer is registered while the activity is still resumed, so wait for it to leave.
-            private var left = false
+            // A deferred launch can arrive after ON_PAUSE. Ignore only the initial RESUME replayed by addObserver.
+            private var left = lifecycle.currentState != Lifecycle.State.RESUMED
 
             override fun onStateChanged(source: LifecycleOwner, event: Lifecycle.Event) {
                 when (event) {

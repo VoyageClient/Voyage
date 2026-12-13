@@ -14,6 +14,9 @@ import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.RecyclerView
 import java.util.WeakHashMap
 
+// PhotoView can settle slightly above 1x after a pinch.
+internal const val ZOOM_THRESHOLD = 1.0008f
+
 class AttachmentsAdapter : RecyclerView.Adapter<BaseViewHolder>() {
 
     private var attachmentIds: List<String> = emptyList()
@@ -128,8 +131,8 @@ class AttachmentsAdapter : RecyclerView.Adapter<BaseViewHolder>() {
 
     fun isScaled(position: Int): Boolean {
         return when (val holder = recyclerView?.findViewHolderForAdapterPosition(position)) {
-            is ZoomableImageViewHolder -> holder.views.touchImageView.attacher.scale > 1f
-            is AnimatedImageViewHolder -> holder.views.imageView.attacher.scale > 1f
+            is ZoomableImageViewHolder -> holder.views.touchImageView.scale > ZOOM_THRESHOLD
+            is AnimatedImageViewHolder -> holder.views.imageView.scale > ZOOM_THRESHOLD
             is VideoViewHolder -> holder.isScaled()
             else -> false
         }

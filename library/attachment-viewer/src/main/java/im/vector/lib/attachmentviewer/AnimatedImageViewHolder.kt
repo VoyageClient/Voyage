@@ -16,16 +16,6 @@ class AnimatedImageViewHolder constructor(itemView: View) :
     val views = ItemAnimatedImageAttachmentBinding.bind(itemView)
 
     init {
-        // Mirrors ZoomableImageViewHolder so animated images (GIFs, animated WebP) get the
-        // same pinch-zoom + pager-intercept behaviour as still images.
-        views.imageView.setAllowParentInterceptOnEdge(false)
-        val updatePagerIntercept = {
-            views.imageView.setAllowParentInterceptOnEdge(views.imageView.scale <= 1.0008f)
-        }
-        views.imageView.setOnScaleChangeListener { _, _, _ -> updatePagerIntercept() }
-        views.imageView.setOnMatrixChangeListener { updatePagerIntercept() }
-        views.imageView.setScale(1.0f, true)
-        views.imageView.setAllowParentInterceptOnEdge(true)
         views.imageView.setMaximumScale(6f)
     }
 

@@ -241,7 +241,7 @@ class VideoViewHolder constructor(itemView: View) :
         var panActive = false
 
         view.setOnTouchListener { v, event ->
-            val zoomed = userScale() > 1.0008f
+            val zoomed = userScale() > ZOOM_THRESHOLD
             // Only block the parent ViewPager from intercepting when we are actually using a
             // gesture (active pinch, or a pan while zoomed). Otherwise leave intercept open so
             // horizontal swipes between media still work.
@@ -363,7 +363,7 @@ class VideoViewHolder constructor(itemView: View) :
         handleCommand(AttachmentCommands.StartVideo)
     }
 
-    internal fun isScaled(): Boolean = userScale() > 1.0008f || pinchActive
+    internal fun isScaled(): Boolean = userScale() > ZOOM_THRESHOLD || pinchActive
 
     override fun onRecycled() {
         super.onRecycled()
