@@ -98,7 +98,7 @@ class HomeFilteredRoomsController @Inject constructor(
             roomSummaryItemFactory.create(
                     roomSummary = item,
                     roomChangeMembershipStates = roomChangeMembershipStates.orEmpty(),
-                    selectedRoomIds = emptySet(),
+                    selectedRoomIds = null,
                     displayMode = RoomListDisplayMode.ROOMS,
                     listener = listener,
                     singleLineLastEvent = shouldUseSingleLine

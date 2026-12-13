@@ -140,7 +140,7 @@ class DeviceListEpoxyController @Inject constructor(
             // Can this really happen?
             genericFooterItem {
                 id("empty")
-                text(host.stringProvider.getString(CommonStrings.search_no_results).toEpoxyCharSequence())
+                text(host.stringProvider.getString(CommonStrings.no_result_placeholder).toEpoxyCharSequence())
             }
         } else {
             // Build list of device with status

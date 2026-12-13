@@ -309,7 +309,6 @@
     <string name="ssl_only_accept">僅當伺服器管理員發佈的指紋與上面的指紋相符時才接受此憑證。</string>
     <string name="search_hint">搜尋</string>
     <string name="search_members_hint">過濾聊天室成員</string>
-    <string name="search_no_results">沒有結果</string>
     <string name="room_settings_all_messages">所有訊息</string>
     <string name="room_settings_add_homescreen_shortcut">新增到主畫面</string>
     <string name="settings_display_name">顯示名稱</string>
@@ -780,10 +779,6 @@
     <string name="message_edits">訊息編輯紀錄</string>
     <string name="no_message_edits_found">找不到編輯</string>
     <string name="room_filtering_filter_hint">過濾對話…</string>
-    <string name="room_filtering_footer_title">找不到您要尋找的東西？</string>
-    <string name="room_filtering_footer_create_new_room">建立一間新聊天室</string>
-    <string name="room_filtering_footer_create_new_direct_message">傳送新的私人訊息</string>
-    <string name="room_filtering_footer_open_room_directory">檢視聊天室目錄</string>
     <string name="room_directory_search_hint">名稱或 ID（#example:matrix.org）</string>
     <string name="link_copied_to_clipboard">已將連結複製到剪貼簿</string>
     <string name="settings_integration_manager">整合管理員</string>
@@ -1967,7 +1962,6 @@
     <string name="location_share_live_view">檢視即時位置</string>
     <string name="location_share_live_ended">已結束分享即時位置</string>
     <string name="space_explore_filter_no_result_description">有些結果可能是隱藏的，因為它們是私密聊天室，您需要收到邀請才可加入。</string>
-    <string name="space_explore_filter_no_result_title">找不到結果</string>
     <string name="space_leave_radio_button_none">不離開</string>
     <string name="space_leave_radio_button_all">離開全部</string>
     <string name="space_leave_radio_buttons_title">此聊天空間內的東西</string>
@@ -3236,7 +3230,6 @@
     </plurals>
     <string name="mentions_title">提及</string>
     <string name="mentions_empty">還沒有人提及您。</string>
-    <string name="mentions_no_results">沒有符合搜尋的提及。</string>
     <string name="mentions_search_hint">搜尋提及</string>
     <string name="mentions_filter_keywords">關鍵字提及</string>
     <string name="mentions_filter_exclude_dms">排除私訊</string>

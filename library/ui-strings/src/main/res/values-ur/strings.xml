@@ -505,7 +505,6 @@
     <string name="search_hint">تلاش کریں</string>
     <string name="search_members_hint">کمرے کے اراکین چھانٹیں</string>
     <string name="search_banned_user_hint">پابندی یافتہ صارفین چھانٹیں</string>
-    <string name="search_no_results">کوئی نتائج نہیں</string>
     <string name="search_space_two_parents">%1$s اور %2$s</string>
     <plurals name="search_space_multiple_parents">
         <item quantity="one">%1$s اور %2$d دیگر</item>
@@ -1179,10 +1178,6 @@
     <string name="message_edits">پیغام کی ترامیم</string>
     <string name="no_message_edits_found">کوئی ترمیم نہیں ملی</string>
     <string name="room_filtering_filter_hint">گفتگوئیں چھانٹیں…</string>
-    <string name="room_filtering_footer_title">جو ڈھونڈ رہے ہیں وہ نہیں مل رہا؟</string>
-    <string name="room_filtering_footer_create_new_room">نیا کمرہ بنائیں</string>
-    <string name="room_filtering_footer_create_new_direct_message">نیا براہِ راست پیغام بھیجیں</string>
-    <string name="room_filtering_footer_open_room_directory">کمروں کا راہنامچہ دیکھیں</string>
     <string name="room_directory_search_hint">نام یا ID (#example:matrix.org)</string>
     <string name="user_directory_search_hint_2">نام، ID یا ای میل سے تلاش کریں</string>
     <string name="search_hint_room_name">نام تلاش کریں</string>
@@ -1953,7 +1948,6 @@
     <string name="space_leave_prompt_msg_only_you">یہاں صرف آپ ہیں۔ اگر آپ چھوڑ دیں تو آئندہ کوئی بھی شامل نہیں ہو سکے گا، آپ بھی نہیں۔</string>
     <string name="space_leave_prompt_msg_private">دوبارہ مدعو کیے بغیر آپ دوبارہ شامل نہیں ہو سکیں گے۔</string>
     <string name="space_leave_prompt_msg_as_admin">آپ اس جگہ کے واحد منتظم ہیں۔ اسے چھوڑنے کا مطلب ہے کہ اس پر کسی کا اختیار نہیں رہے گا۔</string>
-    <string name="space_explore_filter_no_result_title">کوئی نتائج نہیں ملے</string>
     <string name="space_explore_filter_no_result_description">کچھ نتائج پوشیدہ ہو سکتے ہیں کیونکہ وہ نجی ہیں اور ان کے لیے آپ کو دعوت درکار ہے۔</string>
     <string name="space_add_existing_rooms_only">موجودہ کمرے شامل کریں</string>
     <string name="space_add_existing_spaces">موجودہ جگہیں شامل کریں</string>
@@ -3201,7 +3195,6 @@
     </plurals>
     <string name="mentions_title">ذکر</string>
     <string name="mentions_empty">ابھی تک کسی نے آپ کا ذکر نہیں کیا۔</string>
-    <string name="mentions_no_results">کوئی ذکر آپ کی تلاش سے مطابقت نہیں رکھتا۔</string>
     <string name="mentions_search_hint">ذکر تلاش کریں</string>
     <string name="mentions_filter_keywords">کلیدی الفاظ والے ذکر</string>
     <string name="mentions_filter_exclude_dms">براہِ راست پیغامات شامل نہ کریں</string>

@@ -18,8 +18,8 @@ import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.content.res.AppCompatResources
 import androidx.appcompat.widget.PopupMenu
-import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.isVisible
 import androidx.lifecycle.Lifecycle
@@ -44,10 +44,10 @@ import im.vector.app.core.platform.OnBackPressed
 import im.vector.app.core.platform.StateView
 import im.vector.app.core.platform.VectorBaseFragment
 import im.vector.app.core.resources.UserPreferencesProvider
+import im.vector.app.core.ui.list.noResultsAdapter
 import im.vector.app.core.utils.PerfTrace
 import im.vector.app.databinding.FragmentRoomListBinding
 import im.vector.app.features.home.RoomListDisplayMode
-import im.vector.app.features.home.room.filtered.FilteredRoomFooterItem
 import im.vector.app.features.home.room.list.actions.RoomListQuickActionsBottomSheet
 import im.vector.app.features.home.room.list.actions.RoomListQuickActionsSharedAction
 import im.vector.app.features.home.room.list.actions.RoomListQuickActionsSharedActionViewModel
@@ -61,6 +61,7 @@ import im.vector.app.features.notifications.NotificationDrawerManager
 import im.vector.app.features.room.LeaveRoomPrompt
 import im.vector.lib.strings.CommonStrings
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.launchIn
@@ -80,7 +81,8 @@ import javax.inject.Inject
 
 @Parcelize
 data class RoomListParams(
-        val displayMode: RoomListDisplayMode
+        val displayMode: RoomListDisplayMode,
+        val multiSelect: Boolean = false,
 ) : Parcelable
 
 @AndroidEntryPoint
@@ -88,8 +90,15 @@ class RoomListFragment :
         VectorBaseFragment<FragmentRoomListBinding>(),
         RoomListListener,
         OnBackPressed,
-        FilteredRoomFooterItem.Listener,
         NotifsFabMenuView.Listener {
+
+    interface SelectionHost {
+        val selectedRoomIds: StateFlow<Set<String>>
+        fun onRoomToggled(room: RoomSummary)
+    }
+
+    private val selectionHost: SelectionHost?
+        get() = if (roomListParams.multiSelect) requireParentFragment() as SelectionHost else null
 
     @Inject lateinit var pagedControllerFactory: RoomSummaryPagedControllerFactory
     @Inject lateinit var pgpDecryptor: im.vector.app.features.pgp.PgpDecryptor
@@ -99,7 +108,6 @@ class RoomListFragment :
     @Inject lateinit var codeBlockHighlighter: im.vector.app.features.html.highlight.CodeBlockHighlighter
     @Inject lateinit var vectorPreferences: im.vector.app.features.settings.VectorPreferences
     @Inject lateinit var notificationDrawerManager: NotificationDrawerManager
-    @Inject lateinit var footerController: RoomListFooterController
     @Inject lateinit var userPreferencesProvider: UserPreferencesProvider
     @Inject lateinit var bulkInviteActions: BulkInviteActions
 
@@ -127,6 +135,7 @@ class RoomListFragment :
 
     private val adapterInfosList = mutableListOf<SectionAdapterInfo>()
     private var concatAdapter: ConcatAdapter? = null
+    private val emptyResults by lazy { noResultsAdapter() }
     private var boundSections: List<RoomsSection> = emptyList()
     private val itemCountJobs = mutableListOf<Job>()
     private var adapterSwapPending = false
@@ -135,10 +144,6 @@ class RoomListFragment :
     private var sectionReorderAdapter: SectionReorderAdapter? = null
     private var fingerDown = false
     private val sectionItemTouchHelper by lazy { ItemTouchHelper(SectionReorderCallback()) }
-
-    override fun onCreate(savedInstanceState: Bundle?) {
-        super.onCreate(savedInstanceState)
-    }
 
     // super.onViewCreated runs inside onViewCreatedBody; lint cannot see through the tracing wrapper.
     @SuppressLint("MissingSuperCall")
@@ -233,8 +238,7 @@ class RoomListFragment :
     override fun onStart() {
         super.onStart()
 
-        // Local rooms should not exist anymore when the room list is shown
-        roomListViewModel.handle(RoomListAction.DeleteAllLocalRoom)
+        if (!roomListParams.multiSelect) roomListViewModel.handle(RoomListAction.DeleteAllLocalRoom)
     }
 
     override fun onResume() {
@@ -313,8 +317,6 @@ class RoomListFragment :
         adapterSwapPending = false
         modelBuildListener = null
         views.roomListView.cleanup()
-        footerController.listener = null
-        // TODO Cleanup listener on the ConcatAdapter's adapters?
         stateRestorer.clear()
         views.createChatFabMenu.listener = null
         concatAdapter = null
@@ -371,23 +373,8 @@ class RoomListFragment :
     }
 
     fun filterRoomsWith(filter: String) {
-        // Scroll the list to top
-        views.roomListView.scrollToPosition(0)
-
+        if (view != null) views.roomListView.scrollToPosition(0)
         roomListViewModel.handle(RoomListAction.FilterWith(filter))
-    }
-
-    // FilteredRoomFooterItem.Listener
-    override fun createRoom(initialName: String) {
-        navigator.openCreateRoom(requireActivity(), initialName)
-    }
-
-    override fun createDirectChat() {
-        navigator.openCreateDirectRoom(requireActivity())
-    }
-
-    override fun openRoomDirectory(initialFilter: String) {
-        navigator.openRoomDirectory(requireActivity(), initialFilter)
     }
 
     // NotifsFabMenuView.Listener
@@ -461,8 +448,9 @@ class RoomListFragment :
                     onSectionLoaded()
                 }
             }
+            val editableTag = section.customTag.takeUnless { roomListParams.displayMode == RoomListDisplayMode.FILTERED }
             val sectionAdapter = SectionHeaderAdapter(
-                    SectionHeaderAdapter.RoomsSectionData(section.sectionName, isCustom = section.customTag != null),
+                    SectionHeaderAdapter.RoomsSectionData(section.sectionName, isCustom = editableTag != null),
                     onClickAction = {
                         // getOrNull: a click on a still-displayed old header can land while a rebuild
                         // has already cleared the list and not yet swapped the new adapters in.
@@ -470,9 +458,9 @@ class RoomListFragment :
                             roomListViewModel.handle(RoomListAction.ToggleSection(section))
                         }
                     },
-                    onLongClickAction = section.customTag?.let { _ -> { headerView -> beginSectionDrag(headerView) } },
-                    onRenameAction = section.customTag?.let { tag -> { promptRenameSection(tag, section.sectionName) } },
-                    onDeleteAction = section.customTag?.let { tag -> { promptDeleteSection(tag, section) } },
+                    onLongClickAction = editableTag?.let { _ -> { headerView -> beginSectionDrag(headerView) } },
+                    onRenameAction = editableTag?.let { tag -> { promptRenameSection(tag, section.sectionName) } },
+                    onDeleteAction = editableTag?.let { tag -> { promptDeleteSection(tag, section) } },
                     onMoreAction = section.queryParams
                             ?.takeIf { it.value.memberships == listOf(Membership.INVITE) }
                             ?.let { query -> { anchor -> showInvitesSectionMenu(anchor, query.value) } }
@@ -482,6 +470,7 @@ class RoomListFragment :
                         section.livePages != null -> {
                             pagedControllerFactory.createRoomSummaryPagedController(roomListParams.displayMode)
                                     .also { controller ->
+                                        controller.selectedRoomIds = selectionHost?.selectedRoomIds
                                         section.livePages.observe(viewLifecycleOwner) { pl ->
                                             controller.submitList(pl)
                                             sectionAdapter.updateSection {
@@ -577,10 +566,6 @@ class RoomListFragment :
             concatAdapter.addAdapter(sectionAdapter)
             concatAdapter.addAdapter(contentAdapter.adapter)
         }
-
-        // Add the footer controller
-        footerController.listener = this
-        concatAdapter.addAdapter(footerController.adapter)
 
         if (deferSwap) {
             // In case some section never emits, swap anyway rather than freezing the old list.
@@ -884,46 +869,28 @@ class RoomListFragment :
         }
     }
 
-    override fun invalidate() = withState(roomListViewModel) { state ->
-        footerController.setData(state)
-        checkEmptyState()
-    }
+    override fun invalidate() = checkEmptyState()
 
     private fun checkEmptyState() {
-        // While a rebuilt adapter waits to be swapped in, its still-loading sections would read as
-        // "all hidden" and flash the empty state over the frozen list.
         if (adapterSwapPending) return
-        val isInitialSyncInProgress = withState(roomListViewModel) { it.isInitialSyncInProgress }
-        val shouldShowEmpty = adapterInfosList.all { it.sectionHeaderAdapter.roomsSectionData.isHidden } &&
-                !adapterInfosList.any { it.sectionHeaderAdapter.roomsSectionData.isLoading } &&
-                (!isInitialSyncInProgress ||
-                        roomListParams.displayMode == RoomListDisplayMode.ROOMS ||
-                        roomListParams.displayMode == RoomListDisplayMode.PEOPLE)
-        if (shouldShowEmpty) {
-            val emptyState = when (roomListParams.displayMode) {
-                RoomListDisplayMode.NOTIFICATIONS -> {
-                    StateView.State.Empty(
-                            title = getString(CommonStrings.room_list_catchup_empty_title),
-                            image = ContextCompat.getDrawable(requireContext(), R.drawable.ic_noun_party_popper),
-                            message = getString(CommonStrings.room_list_catchup_empty_body)
-                    )
-                }
-                RoomListDisplayMode.PEOPLE,
-                RoomListDisplayMode.ROOMS,
-                RoomListDisplayMode.ALL ->
-                    StateView.State.Empty()
-                RoomListDisplayMode.FILTERED ->
-                    // Always display the content in this mode, because if the footer
-                    StateView.State.Content
-            }
-            views.stateView.state = emptyState
-        } else {
-            // is there something to show already?
-            if (adapterInfosList.any { !it.sectionHeaderAdapter.roomsSectionData.isHidden }) {
-                views.stateView.state = StateView.State.Content
-            } else {
-                views.stateView.state = StateView.State.Loading
-            }
+        val mode = roomListParams.displayMode
+        val hasRooms = adapterInfosList.any { !it.sectionHeaderAdapter.roomsSectionData.isHidden }
+        val loading = !hasRooms && (adapterInfosList.any { it.sectionHeaderAdapter.roomsSectionData.isLoading } ||
+                (mode != RoomListDisplayMode.ROOMS && mode != RoomListDisplayMode.PEOPLE &&
+                        withState(roomListViewModel) { it.isInitialSyncInProgress }))
+        if (mode == RoomListDisplayMode.FILTERED) {
+            val adapter = if (hasRooms || loading) concatAdapter else emptyResults
+            if (views.roomListView.adapter !== adapter) views.roomListView.adapter = adapter
+        }
+        views.stateView.state = when {
+            loading -> StateView.State.Loading
+            hasRooms || mode == RoomListDisplayMode.FILTERED -> StateView.State.Content
+            mode == RoomListDisplayMode.NOTIFICATIONS -> StateView.State.Empty(
+                    title = getString(CommonStrings.room_list_catchup_empty_title),
+                    image = AppCompatResources.getDrawable(requireContext(), R.drawable.ic_noun_party_popper),
+                    message = getString(CommonStrings.room_list_catchup_empty_body)
+            )
+            else -> StateView.State.Empty()
         }
     }
 
@@ -941,10 +908,19 @@ class RoomListFragment :
     }
 
     override fun onRoomClicked(room: RoomSummary) {
-        roomListViewModel.handle(RoomListAction.SelectRoom(room))
+        val host = selectionHost
+        if (host == null) {
+            roomListViewModel.handle(RoomListAction.SelectRoom(room))
+        } else {
+            host.onRoomToggled(room)
+        }
     }
 
     override fun onRoomLongClicked(room: RoomSummary): Boolean {
+        if (roomListParams.multiSelect) {
+            onRoomClicked(room)
+            return true
+        }
         userPreferencesProvider.neverShowLongClickOnRoomHelpAgain()
         // Watched rooms have no local Room object, which the quick-actions sheet requires;
         // the only action anyway is to stop watching.
@@ -958,10 +934,6 @@ class RoomListFragment :
                     .setNegativeButton(CommonStrings.action_cancel, null)
                     .show()
             return true
-        }
-        withState(roomListViewModel) {
-            // refresh footer
-            footerController.setData(it)
         }
         RoomListQuickActionsBottomSheet
                 .newInstance(room.roomId)

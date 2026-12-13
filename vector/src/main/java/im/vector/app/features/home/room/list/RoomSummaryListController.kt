@@ -27,7 +27,7 @@ class RoomSummaryListController(
 
     override fun buildModels(data: List<RoomSummary>?) {
         data?.forEach {
-            add(roomSummaryItemFactory.create(it, emptyMap(), emptySet(), displayMode, listener, shouldUseSingleLine))
+            add(roomSummaryItemFactory.create(it, emptyMap(), null, displayMode, listener, shouldUseSingleLine))
         }
     }
 }

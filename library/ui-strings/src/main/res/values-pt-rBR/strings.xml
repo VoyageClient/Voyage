@@ -290,7 +290,6 @@
     <string name="ssl_only_accept">Somente aceite o certificado se o administrador do servidor publicou uma impressão digital que corresponde com a apresentada acima.</string>
     <string name="search_hint">Pesquisar</string>
     <string name="search_members_hint">Filtrar membros de sala</string>
-    <string name="search_no_results">Nenhum resultado</string>
     <string name="settings_display_name">Nome de Exibição</string>
     <string name="settings_add_email_address">Adicionar endereço de email</string>
     <string name="settings_add_phone_number">Adicionar número de telefone</string>
@@ -887,10 +886,6 @@
     <string name="message_edits">Edições de Mensagem</string>
     <string name="no_message_edits_found">Nenhuma edição encontrada</string>
     <string name="room_filtering_filter_hint">Filtrar conversas…</string>
-    <string name="room_filtering_footer_title">Não consegue encontrar o que você está procurando\?</string>
-    <string name="room_filtering_footer_create_new_room">Criar uma nova sala</string>
-    <string name="room_filtering_footer_create_new_direct_message">Enviar uma nova mensagem direta</string>
-    <string name="room_filtering_footer_open_room_directory">Visualizar o diretório de salas</string>
     <string name="room_directory_search_hint">Nome ou ID (#exemplo:matrix.org)</string>
     <string name="labs_show_unread_notifications_as_tab">Adicionar uma aba dedicada para notificações não-lidas em tela principal.</string>
     <string name="link_copied_to_clipboard">Link copiado para clipboard</string>
@@ -2008,7 +2003,6 @@
     <string name="location_share_live_view">Ver localização ao vivo</string>
     <string name="location_share_live_ended">Localização ao vivo terminou</string>
     <string name="space_explore_filter_no_result_description">Alguns resultados podem estar escondidos porque eles são privados e você precisa de um convite para eles.</string>
-    <string name="space_explore_filter_no_result_title">Nenhum resultado encontrado</string>
     <string name="space_leave_radio_button_none">Sair de nenhum</string>
     <string name="space_leave_radio_button_all">Sair de todos</string>
     <string name="space_leave_radio_buttons_title">Coisas neste espaço</string>
@@ -3289,7 +3283,6 @@
     </plurals>
     <string name="mentions_title">Menções</string>
     <string name="mentions_empty">Ninguém mencionou você ainda.</string>
-    <string name="mentions_no_results">Nenhuma menção corresponde à sua pesquisa.</string>
     <string name="mentions_search_hint">Pesquisar menções</string>
     <string name="mentions_filter_room">Menções @room</string>
     <string name="mentions_filter_keywords">Menções de palavras-chave</string>

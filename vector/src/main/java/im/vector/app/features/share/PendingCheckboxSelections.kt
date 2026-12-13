@@ -7,28 +7,27 @@
 
 package im.vector.app.features.share
 
-import java.util.concurrent.ConcurrentHashMap
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 
-/**
- * Ticks a user made but the view model has not reported back yet. Model building and diffing run off
- * the main thread, so a build started before a tap is bound after it and would otherwise paint the
- * pre-tap selection; a tick is held here until a committed selection agrees with it.
- */
+// Keep immediate taps visible until the asynchronously delivered view state catches up.
 class PendingCheckboxSelections {
+    private val pending = mutableMapOf<String, Boolean>()
+    private var committed: Set<String> = emptySet()
+    private val current = MutableStateFlow(emptySet<String>())
+    val selectedIds: StateFlow<Set<String>> = current
 
-    private val pending = ConcurrentHashMap<String, Boolean>()
-
-    @Volatile private var committed: Set<String> = emptySet()
-
-    fun isTicked(id: String) = pending[id] ?: committed.contains(id)
+    fun isTicked(id: String) = id in current.value
 
     fun toggle(id: String) {
         pending[id] = !isTicked(id)
+        current.value = applyTo(committed)
     }
 
     fun commit(selection: Set<String>) {
         committed = selection
         pending.entries.removeAll { (id, ticked) -> selection.contains(id) == ticked }
+        current.value = applyTo(selection)
     }
 
     fun applyTo(selection: Set<String>): Set<String> {

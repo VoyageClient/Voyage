@@ -12,14 +12,12 @@ import im.vector.app.features.attachments.SendMediaMaterializer
 import im.vector.app.features.attachments.UploadPrivacyPolicy
 import im.vector.app.features.settings.PrivacyMode
 import im.vector.app.features.settings.VectorPreferences
-import im.vector.app.test.testCoroutineDispatchers
 import im.vector.app.test.testDispatcher
 import io.mockk.CapturingSlot
 import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
-import kotlinx.coroutines.flow.emptyFlow
 import org.amshove.kluent.shouldBeEqualTo
 import org.amshove.kluent.shouldNotBeEqualTo
 import org.junit.Assert.assertTrue
@@ -56,9 +54,6 @@ class IncomingShareUploadPrivacyTest {
         val randomizedRoom = roomCapturing("!randomized:example.org", randomizedSlot)
         val keptRoom = roomCapturing("!kept:example.org", keptSlot)
         val session = mockk<Session>(relaxed = true) {
-            every { coroutineDispatchers } returns testCoroutineDispatchers
-            every { roomService().getRoomSummariesFlow(any(), any()) } returns emptyFlow()
-            every { roomService().getRoomSummaries(any(), any()) } returns emptyList()
             every { roomService().getRoom("!randomized:example.org") } returns randomizedRoom
             every { roomService().getRoom("!kept:example.org") } returns keptRoom
         }
@@ -83,7 +78,7 @@ class IncomingShareUploadPrivacyTest {
                         sharedData = SharedData.Attachments(listOf(file)),
                         selectedRoomIds = setOf("!randomized:example.org", "!kept:example.org"),
                 ),
-                session, mockk(relaxed = true), materializer, UploadPrivacyPolicy(preferences), mockk(relaxed = true),
+                session, materializer, UploadPrivacyPolicy(preferences), mockk(relaxed = true),
         )
 
         viewModel.handle(IncomingShareAction.ShareMedia(keepOriginalSize = false))

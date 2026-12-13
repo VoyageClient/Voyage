@@ -12,8 +12,10 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import androidx.appcompat.widget.SearchView
+import androidx.fragment.app.FragmentManager
 import dagger.hilt.android.AndroidEntryPoint
-import im.vector.app.core.extensions.replaceFragment
+import im.vector.app.core.extensions.commitTransaction
+import im.vector.app.core.extensions.toMvRxBundle
 import im.vector.app.core.platform.VectorBaseActivity
 import im.vector.app.databinding.ActivityFilteredRoomsBinding
 import im.vector.app.features.home.RoomListDisplayMode
@@ -23,11 +25,6 @@ import im.vector.app.features.home.room.list.RoomListParams
 
 @AndroidEntryPoint
 class FilteredRoomsActivity : VectorBaseActivity<ActivityFilteredRoomsBinding>() {
-
-    private val roomListFragment: RoomListFragment?
-        get() {
-            return supportFragmentManager.findFragmentByTag(FRAGMENT_TAG) as? RoomListFragment
-        }
 
     override fun getBinding() = ActivityFilteredRoomsBinding.inflate(layoutInflater)
 
@@ -40,30 +37,32 @@ class FilteredRoomsActivity : VectorBaseActivity<ActivityFilteredRoomsBinding>()
         super.onCreate(savedInstanceState)
         setupToolbar(views.filteredRoomsToolbar)
                 .allowBack()
-        if (isFirstCreation()) {
-            val params = RoomListParams(RoomListDisplayMode.FILTERED)
-            replaceFragment(views.filteredRoomsFragmentContainer, RoomListFragment::class.java, params, FRAGMENT_TAG)
-        }
-        views.filteredRoomsSearchView.setupUserTextInput()
-        views.filteredRoomsSearchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String): Boolean {
-                return true
-            }
-
-            override fun onQueryTextChange(newText: String): Boolean {
-                roomListFragment?.filterRoomsWith(newText)
-                return true
-            }
-        })
-        // Open the keyboard immediately
+        views.setupRoomPicker(supportFragmentManager)
         views.filteredRoomsSearchView.requestFocus()
     }
 
     companion object {
-        private const val FRAGMENT_TAG = "RoomListFragment"
-
         fun newIntent(context: Context): Intent {
             return Intent(context, FilteredRoomsActivity::class.java)
         }
     }
+}
+
+internal fun ActivityFilteredRoomsBinding.setupRoomPicker(manager: FragmentManager, multiSelect: Boolean = false) {
+    val containerId = filteredRoomsFragmentContainer.id
+    if (manager.findFragmentById(containerId) == null) {
+        val params = RoomListParams(RoomListDisplayMode.FILTERED, multiSelect)
+        manager.commitTransaction {
+            replace(containerId, RoomListFragment::class.java, params.toMvRxBundle())
+        }
+    }
+    filteredRoomsSearchView.setupUserTextInput()
+    filteredRoomsSearchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+        override fun onQueryTextSubmit(query: String) = true
+
+        override fun onQueryTextChange(newText: String): Boolean {
+            (manager.findFragmentById(containerId) as? RoomListFragment)?.filterRoomsWith(newText)
+            return true
+        }
+    })
 }

@@ -41,7 +41,7 @@ class MentionsController @Inject constructor(
         val host = this
         val items = data.mentions() ?: return
         if (items.isEmpty()) {
-            val emptyText = if (data.searchQuery.isBlank()) CommonStrings.mentions_empty else CommonStrings.mentions_no_results
+            val emptyText = if (data.searchQuery.isBlank()) CommonStrings.mentions_empty else CommonStrings.no_result_placeholder
             genericFooterItem {
                 id("empty")
                 text(host.stringProvider.getString(emptyText).toEpoxyCharSequence())

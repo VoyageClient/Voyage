@@ -27,6 +27,7 @@ import im.vector.app.features.settings.VectorPreferences
 import im.vector.lib.core.utils.epoxy.charsequence.toEpoxyCharSequence
 import im.vector.lib.strings.CommonPlurals
 import im.vector.lib.strings.CommonStrings
+import kotlinx.coroutines.flow.StateFlow
 import org.matrix.android.sdk.api.session.room.members.ChangeMembershipState
 import org.matrix.android.sdk.api.session.room.model.Membership
 import org.matrix.android.sdk.api.session.room.model.RoomSummary
@@ -55,7 +56,7 @@ class RoomSummaryItemFactory @Inject constructor(
     fun create(
             roomSummary: RoomSummary,
             roomChangeMembershipStates: Map<String, ChangeMembershipState>,
-            selectedRoomIds: Set<String>,
+            selectedRoomIds: StateFlow<Set<String>>?,
             displayMode: RoomListDisplayMode,
             listener: RoomListListener?,
             singleLineLastEvent: Boolean = false
@@ -128,21 +129,19 @@ class RoomSummaryItemFactory @Inject constructor(
                 .listener { listener?.onRoomClicked(roomSummary) }
     }
 
-    fun createRoomItem(
+    private fun createRoomItem(
             roomSummary: RoomSummary,
-            selectedRoomIds: Set<String>,
+            selectedRoomIds: StateFlow<Set<String>>?,
             displayMode: RoomListDisplayMode,
             singleLineLastEvent: Boolean,
             onClick: ((RoomSummary) -> Unit)?,
             onLongClick: ((RoomSummary) -> Boolean)?,
             onVisibilityChanged: ((String, Boolean) -> Unit)? = null,
-            showCheckbox: Boolean = false,
-            checkboxStateProvider: (() -> Boolean)? = null,
     ): VectorEpoxyModel<*> {
         val subtitle = getSearchResultSubtitle(roomSummary)
         val unreadCount = roomSummary.notificationCount
         val showHighlighted = roomSummary.highlightCount > 0
-        val showSelected = selectedRoomIds.contains(roomSummary.roomId)
+        val selection = selectedRoomIds?.let { RoomSelection(roomSummary.roomId, it) }
         var latestFormattedEvent: CharSequence = ""
         var latestEventTime = ""
         // The mapped summary already resolved its latest previewable event; re-fetching it through
@@ -161,12 +160,12 @@ class RoomSummaryItemFactory @Inject constructor(
 
         return if (subtitle.isBlank() && displayMode == RoomListDisplayMode.FILTERED) {
             createCenteredRoomSummaryItem(
-                    roomSummary, displayMode, showSelected, showCheckbox, checkboxStateProvider, unreadCount, onClick, onLongClick, onVisibilityChanged
+                    roomSummary, displayMode, selection, unreadCount, onClick, onLongClick, onVisibilityChanged
             )
         } else {
             createRoomSummaryItem(
                     roomSummary, displayMode, subtitle, latestEventTime, typingMessage, latestFormattedEvent,
-                    latestEvent?.root?.isRedacted() == true, showHighlighted, showSelected, showCheckbox, checkboxStateProvider, unreadCount,
+                    latestEvent?.root?.isRedacted() == true, showHighlighted, selection, unreadCount,
                     singleLineLastEvent, onClick, onLongClick, onVisibilityChanged
             )
         }
@@ -181,9 +180,7 @@ class RoomSummaryItemFactory @Inject constructor(
             latestFormattedEvent: CharSequence,
             latestEventRedacted: Boolean,
             showHighlighted: Boolean,
-            showSelected: Boolean,
-            showCheckbox: Boolean,
-            checkboxStateProvider: (() -> Boolean)?,
+            selection: RoomSelection?,
             unreadCount: Int,
             singleLineLastEvent: Boolean,
             onClick: ((RoomSummary) -> Unit)?,
@@ -206,9 +203,7 @@ class RoomSummaryItemFactory @Inject constructor(
             .lastFormattedEvent(latestFormattedEvent.toEpoxyCharSequence())
             .lastEventRedacted(latestEventRedacted)
             .showHighlighted(showHighlighted)
-            .showSelected(showSelected)
-            .showCheckbox(showCheckbox)
-            .checkboxStateProvider(checkboxStateProvider)
+            .selection(selection)
             .hasFailedSending(roomSummary.hasFailedSending)
             .unreadNotificationCount(unreadCount)
             .hasUnreadMessage(roomSummary.hasUnreadMessages || roomSummary.markedUnread)
@@ -221,9 +216,7 @@ class RoomSummaryItemFactory @Inject constructor(
     private fun createCenteredRoomSummaryItem(
             roomSummary: RoomSummary,
             displayMode: RoomListDisplayMode,
-            showSelected: Boolean,
-            showCheckbox: Boolean,
-            checkboxStateProvider: (() -> Boolean)?,
+            selection: RoomSelection?,
             unreadCount: Int,
             onClick: ((RoomSummary) -> Unit)?,
             onLongClick: ((RoomSummary) -> Boolean)?,
@@ -238,9 +231,7 @@ class RoomSummaryItemFactory @Inject constructor(
             .izPgp(isRoomPgpOn(roomSummary))
             .izDirect(roomSummary.isDirect)
             .matrixItem(avatarRenderer.displayedItem(roomSummary))
-            .showSelected(showSelected)
-            .showCheckbox(showCheckbox)
-            .checkboxStateProvider(checkboxStateProvider)
+            .selection(selection)
             .hasFailedSending(roomSummary.hasFailedSending)
             .unreadNotificationCount(unreadCount)
             .hasUnreadMessage(roomSummary.hasUnreadMessages || roomSummary.markedUnread)

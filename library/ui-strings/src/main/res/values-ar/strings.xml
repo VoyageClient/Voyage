@@ -216,7 +216,6 @@
     <string name="room_do_not_have_permission_to_post">لا أذن لديك للنشر في هذه الغرفة.</string>
     <string name="ssl_fingerprint_hash">البصمة (⁨%s⁩):</string>
     <string name="ssl_could_not_verify">تعذّر التحقق من معرّف الخادوم البعيد.</string>
-    <string name="search_no_results">لا نتائج</string>
     <string name="settings_display_name">اسم العرض</string>
     <string name="settings_add_email_address">أضِف بريدا إلكترونيا</string>
     <string name="settings_add_phone_number">أضِف رقم هاتف</string>
@@ -1411,10 +1410,6 @@
     <string name="message_edits">تعديلات الرسالة</string>
     <string name="no_message_edits_found">لم يُعثر على تعديلات</string>
     <string name="room_filtering_filter_hint">رشّح المحادثات…</string>
-    <string name="room_filtering_footer_title">ألا تجد ما تبحث عنه؟</string>
-    <string name="room_filtering_footer_create_new_room">أنشئ غرفة جديدة</string>
-    <string name="room_filtering_footer_create_new_direct_message">أرسل رسالة مباشرة جديدة</string>
-    <string name="room_filtering_footer_open_room_directory">اعرض دليل الغرف</string>
     <string name="room_directory_search_hint">الاسم أو المعرّف (‎#example:matrix.org)</string>
     <string name="search_hint_room_name">ابحث بالاسم</string>
     <string name="labs_show_unread_notifications_as_tab">أضِف لسانًا مخصّصًا للإخطارات غير المقروءة في الشاشة الرئيسية.</string>
@@ -2107,7 +2102,6 @@
     <string name="space_leave_radio_button_all">اترك الكل</string>
     <string name="space_leave_radio_button_none">لا تترك شيئًا</string>
     <string name="space_leave_prompt_msg_with_name">أمتأكّد من ترك %s؟</string>
-    <string name="space_explore_filter_no_result_title">لم يُعثر على نتائج</string>
     <string name="space_explore_filter_no_result_description">قد تكون بعض النتائج مخفية لأنها خاصة وتحتاج إلى دعوة إليها.</string>
     <string name="space_add_existing_rooms_only">أضِف غرفًا موجودة</string>
     <string name="space_add_existing_spaces">أضِف مساحات موجودة</string>
@@ -3396,7 +3390,6 @@
     </plurals>
     <string name="mentions_title">الإشارات</string>
     <string name="mentions_empty">لم يُشر إليك أحد بعد.</string>
-    <string name="mentions_no_results">لا توجد إشارة تطابق بحثك.</string>
     <string name="mentions_search_hint">ابحث في الإشارات</string>
     <string name="mentions_filter_room">إشارات ‎@room</string>
     <string name="mentions_filter_keywords">إشارات الكلمات المفتاحية</string>

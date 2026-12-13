@@ -191,7 +191,6 @@
     <string name="room_participants_action_unignore">無視を解除</string>
     <string name="room_participants_action_mention">メンション</string>
     <string name="search_members_hint">ルームのメンバーを絞り込む</string>
-    <string name="search_no_results">結果がありません</string>
     <string name="settings_app_term_conditions">利用規約</string>
     <string name="settings_copyright">著作権</string>
     <string name="settings_privacy_policy">プライバシーポリシー</string>
@@ -1029,7 +1028,6 @@
     <string name="active_widget_view_action">表示</string>
     <string name="direct_room_encryption_enabled_tile_description">このチャットのメッセージはエンドツーエンドで暗号化されています。</string>
     <string name="room_member_open_or_create_dm">ダイレクトメッセージ</string>
-    <string name="room_filtering_footer_create_new_direct_message">新しいダイレクトメッセージを送信</string>
     <string name="login_set_email_optional_hint">電子メール（任意）</string>
     <string name="login_set_email_mandatory_hint">電子メール</string>
     <string name="login_set_email_notice">アカウント復旧用のメールアドレスを設定します。後からこのメールアドレスによって知人に見つけてもらえるようにできます（任意）。</string>
@@ -1171,9 +1169,6 @@
     <string name="labs_show_unread_notifications_as_tab">メイン画面に未読通知専用のタブを追加。</string>
     <string name="search_hint_room_name">ルーム名を検索</string>
     <string name="room_directory_search_hint">名前もしくはID（#example:matrix.org）</string>
-    <string name="room_filtering_footer_open_room_directory">ルームディレクトリーを見る</string>
-    <string name="room_filtering_footer_create_new_room">新しいルームを作成</string>
-    <string name="room_filtering_footer_title">お探しのものが見つかりませんか？</string>
     <string name="push_gateway_item_format">フォーマット：</string>
     <string name="push_gateway_item_url">URL：</string>
     <string name="push_gateway_item_device_name">セッションの表示名：</string>
@@ -2101,7 +2096,6 @@
     <string name="a11y_audio_playback_duration" tools:ignore="PluralsCandidate">%1$d分%2$d秒</string>
     <string name="settings_show_latest_profile_description">全てのメッセージに最新のプロフィール情報（アバターと表示名）を表示。</string>
     <string name="settings_show_latest_profile">最新のユーザー情報を表示</string>
-    <string name="space_explore_filter_no_result_title">検索結果がありません</string>
     <string name="space_leave_radio_button_none">退出しない</string>
     <string name="space_leave_radio_button_all">全て退出</string>
     <string name="room_alias_preview_not_found">現在、このエイリアスにはアクセスできません。
@@ -3233,7 +3227,6 @@
     </plurals>
     <string name="mentions_title">メンション</string>
     <string name="mentions_empty">まだ誰もあなたをメンションしていません。</string>
-    <string name="mentions_no_results">検索に一致するメンションはありません。</string>
     <string name="mentions_search_hint">メンションを検索</string>
     <string name="mentions_filter_room">\@roomメンション</string>
     <string name="mentions_filter_keywords">キーワードのメンション</string>

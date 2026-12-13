@@ -15,6 +15,5 @@ sealed class IncomingShareAction : VectorViewModelAction {
     data class ShareToSelectedRooms(val silent: Boolean = false) : IncomingShareAction()
     data class ShareToRoom(val roomId: String) : IncomingShareAction()
     data class ShareMedia(val keepOriginalSize: Boolean) : IncomingShareAction()
-    data class FilterWith(val filter: String) : IncomingShareAction()
     data class UpdateSharedData(val sharedData: SharedData) : IncomingShareAction()
 }

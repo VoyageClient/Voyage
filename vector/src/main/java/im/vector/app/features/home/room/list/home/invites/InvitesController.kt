@@ -35,6 +35,6 @@ class InvitesController @Inject constructor(
 
     override fun buildItemModel(currentPosition: Int, item: RoomSummary?): EpoxyModel<*> {
         item ?: return RoomSummaryPlaceHolderItem_().apply { id(currentPosition) }
-        return roomSummaryItemFactory.create(item, roomChangeMembershipStates.orEmpty(), emptySet(), RoomListDisplayMode.ROOMS, listener)
+        return roomSummaryItemFactory.create(item, roomChangeMembershipStates.orEmpty(), null, RoomListDisplayMode.ROOMS, listener)
     }
 }

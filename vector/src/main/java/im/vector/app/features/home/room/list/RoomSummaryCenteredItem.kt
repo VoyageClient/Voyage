@@ -77,27 +77,15 @@ abstract class RoomSummaryCenteredItem : VectorEpoxyModel<RoomSummaryCenteredIte
     var itemClickListener: ClickListener? = null
 
     @EpoxyAttribute
-    var showSelected: Boolean = false
-
-    @EpoxyAttribute
-    var showCheckbox: Boolean = false
-
-    // Models build off the main thread, so showSelected can be stale by bind time; a live answer wins.
-    @EpoxyAttribute(EpoxyAttribute.Option.DoNotHash)
-    var checkboxStateProvider: (() -> Boolean)? = null
+    var selection: RoomSelection? = null
 
     override fun bind(holder: Holder) {
         super.bind(holder)
 
-        holder.rootView.onClick { view ->
-            itemClickListener?.invoke(view)
-            renderCurrentSelection(holder)
-        }
+        holder.rootView.onClick(itemClickListener)
         holder.rootView.setOnLongClickListener {
             it.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
-            val handled = itemLongClickListener?.onLongClick(it) ?: false
-            renderCurrentSelection(holder)
-            handled
+            itemLongClickListener?.onLongClick(it) ?: false
         }
         holder.titleView.text = matrixItem.getBestName().prepareForDisplay()
         avatarRenderer.render(matrixItem, holder.avatarImageView)
@@ -108,7 +96,7 @@ abstract class RoomSummaryCenteredItem : VectorEpoxyModel<RoomSummaryCenteredIte
         )
         holder.roomAvatarPublicDecorationImageView.applyThemeShapeColorCompat(android.R.attr.colorBackground)
         holder.roomAvatarFailSendingImageView.isVisible = hasFailedSending
-        renderSelection(holder, checkboxStateProvider?.invoke() ?: showSelected)
+        holder.checkbox.bind(selection, coroutineScope)
     }
 
     override fun unbind(holder: Holder) {
@@ -118,21 +106,9 @@ abstract class RoomSummaryCenteredItem : VectorEpoxyModel<RoomSummaryCenteredIte
         super.unbind(holder)
     }
 
-    private fun renderSelection(holder: Holder, isSelected: Boolean) {
-        holder.selectionCheckBox.isVisible = showCheckbox
-        if (showCheckbox) {
-            holder.selectionCheckBox.renderRoomSelectionCheckbox(isSelected)
-        }
-    }
-
-    private fun renderCurrentSelection(holder: Holder) {
-        if (!showCheckbox) return
-        checkboxStateProvider?.let { renderSelection(holder, it()) }
-    }
-
     class Holder : VectorEpoxyHolder() {
         val titleView by bind<TextView>(R.id.roomNameView)
-        val selectionCheckBox by bind<ImageView>(R.id.roomSelectionCheckBox)
+        val checkbox by lazy { RoomSelectionCheckbox(view.findViewById(R.id.roomSelectionCheckBox)) }
         val avatarImageView by bind<ImageView>(R.id.roomAvatarImageView)
         val roomAvatarDecorationImageView by bind<ShieldImageView>(R.id.roomAvatarDecorationImageView)
         val roomAvatarPublicDecorationImageView by bind<ImageView>(R.id.roomAvatarPublicDecorationImageView)

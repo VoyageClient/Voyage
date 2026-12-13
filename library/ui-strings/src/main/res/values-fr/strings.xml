@@ -245,7 +245,6 @@
     <string name="ssl_do_not_trust">Ne pas faire confiance</string>
     <string name="search_hint">Rechercher</string>
     <string name="search_members_hint">Filtrer les membres du salon</string>
-    <string name="search_no_results">Aucun résultat</string>
     <string name="settings_display_name">Nom affiché</string>
     <string name="settings_add_email_address">Ajouter une adresse électronique</string>
     <string name="settings_add_phone_number">Ajouter un numéro de téléphone</string>
@@ -779,10 +778,6 @@
     <string name="message_edits">Modifications de message</string>
     <string name="no_message_edits_found">Aucune modification trouvée</string>
     <string name="room_filtering_filter_hint">Filtrer les conversations…</string>
-    <string name="room_filtering_footer_title">Vous ne trouvez pas ce que vous cherchez \?</string>
-    <string name="room_filtering_footer_create_new_room">Créer un nouveau salon</string>
-    <string name="room_filtering_footer_create_new_direct_message">Envoyer un nouveau message privé</string>
-    <string name="room_filtering_footer_open_room_directory">Voir le répertoire des salons</string>
     <string name="room_directory_search_hint">Nom ou identifiant (#exemple:matrix.org)</string>
     <string name="link_copied_to_clipboard">Lien copié dans le presse-papiers</string>
     <string name="settings_integration_manager">Gestionnaire d’intégrations</string>
@@ -2008,7 +2003,6 @@
     <string name="location_share_live_view">Voir la position en direct</string>
     <string name="location_share_live_ended">Position en temps réel terminée</string>
     <string name="space_explore_filter_no_result_description">Certains résultats peuvent être cachés car ils sont privés et requièrent une invitation.</string>
-    <string name="space_explore_filter_no_result_title">Aucun résultat</string>
     <string name="space_leave_radio_button_none">Ne rien quitter</string>
     <string name="space_leave_radio_button_all">Tout quitter</string>
     <string name="space_leave_radio_buttons_title">Choses dans cet espace</string>
@@ -3289,7 +3283,6 @@
     </plurals>
     <string name="mentions_title">Mentions</string>
     <string name="mentions_empty">Personne ne vous a encore mentionné.</string>
-    <string name="mentions_no_results">Aucune mention ne correspond à votre recherche.</string>
     <string name="mentions_search_hint">Rechercher dans les mentions</string>
     <string name="mentions_filter_room">Mentions @room</string>
     <string name="mentions_filter_keywords">Mentions par mot-clé</string>

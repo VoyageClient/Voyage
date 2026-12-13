@@ -17,7 +17,7 @@
         style="@style/Widget.Vector.TextView.Body.Medium"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:text="@string/space_explore_filter_no_result_title" />
+        android:text="@string/no_result_placeholder" />
 
     <TextView
         style="@style/Widget.Vector.TextView.Body"

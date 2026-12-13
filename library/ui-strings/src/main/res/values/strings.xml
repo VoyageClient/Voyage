@@ -683,7 +683,6 @@
     <string name="search_hint">Search</string>
     <string name="search_members_hint">Filter room members</string>
     <string name="search_banned_user_hint">Filter banned users</string>
-    <string name="search_no_results">No results</string>
     <string name="search_space_two_parents">%1$s and %2$s</string>
     <plurals name="search_space_multiple_parents">
         <item quantity="one">%1$s and %2$d other</item>
@@ -1641,10 +1640,6 @@
 
     <!-- Room filtering -->
     <string name="room_filtering_filter_hint">Filter conversations…</string>
-    <string name="room_filtering_footer_title">Can’t find what you’re looking for?</string>
-    <string name="room_filtering_footer_create_new_room">Create a new room</string>
-    <string name="room_filtering_footer_create_new_direct_message">Send a new direct message</string>
-    <string name="room_filtering_footer_open_room_directory">View the room directory</string>
 
     <string name="room_directory_search_hint">Name or ID (#example:matrix.org)</string>
     <string name="user_directory_search_hint_2">Search by name, ID or mail</string>
@@ -2790,7 +2785,6 @@
     <string name="space_leave_prompt_msg_private">You won\'t be able to rejoin unless you are re-invited.</string>
     <string name="space_leave_prompt_msg_as_admin">You\'re the only admin of this space. Leaving it will mean no one has control over it.</string>
 
-    <string name="space_explore_filter_no_result_title">No results found</string>
     <string name="space_explore_filter_no_result_description">Some results may be hidden because they’re private and you need an invite to them.</string>
 
     <string name="space_add_existing_rooms_only">Add existing rooms</string>
@@ -4463,7 +4457,6 @@
     </plurals>
     <string name="mentions_title">Mentions</string>
     <string name="mentions_empty">Nobody has mentioned you yet.</string>
-    <string name="mentions_no_results">No mention matches your search.</string>
     <string name="mentions_search_hint">Search mentions</string>
     <string name="mentions_filter_room">@room mentions</string>
     <string name="mentions_filter_keywords">Keyword mentions</string>

@@ -26,6 +26,7 @@ import im.vector.app.core.epoxy.LoadingItem_
 import im.vector.app.core.epoxy.NoResultItem_
 import im.vector.app.core.platform.StateView
 import im.vector.app.core.platform.VectorBaseFragment
+import im.vector.app.core.ui.list.noResultsAdapter
 import im.vector.app.core.utils.JsonViewerActions
 import im.vector.app.databinding.FragmentSearchBinding
 import im.vector.app.features.home.room.detail.search.SearchActivity
@@ -130,6 +131,16 @@ class TimelineArchiveSearchFragment : VectorBaseFragment<FragmentSearchBinding>(
                     source.events.asSequence().filter { filter.matches(it.timelineEvent().root) }.sortedByDescending { it.timestamp }.toList()
                 }
                 hasMore = hits.size > limit
+                if (hits.isEmpty()) {
+                    media?.cancel()
+                    manager.stackFromEnd = false
+                    views.searchResultRecycler.adapter = noResultsAdapter()
+                    document?.release()
+                    document = null
+                    shownRows = emptyList()
+                    views.stateView.state = StateView.State.Content
+                    return@launch
+                }
                 val shown = hits.take(limit).asReversed()
                 val ids = shown.map { it.id }.toSet()
                 val replies = shown.mapNotNull { it.replyTo }.toSet()
@@ -162,18 +173,16 @@ class TimelineArchiveSearchFragment : VectorBaseFragment<FragmentSearchBinding>(
                 document?.release()
                 document = rendered
                 shownRows = rendered.rows.indices.filter { index -> rendered.rows[index].events.any { it.id in ids } }
-                edge.model = when {
-                    hasMore -> LoadingItem_().id("loadMore")
-                    shown.isNotEmpty() -> NoResultItem_().id("noMoreResult").text(getString(CommonStrings.no_more_results))
-                    else -> null
-                }
+                edge.model = if (hasMore) LoadingItem_().id("loadMore")
+                else NoResultItem_().id("noMoreResult").text(getString(CommonStrings.no_more_results))
+                manager.stackFromEnd = true
                 views.searchResultRecycler.adapter = ConcatAdapter(edge, TimelineArchiveAdapter(rendered, shownRows))
                 anchor?.let { (eventId, top) ->
                     val row = shownRows.indexOfFirst { index -> rendered.rows[index].events.any { it.id == eventId } }
                     if (row >= 0) manager.scrollToPositionWithOffset(row + edge.itemCount, top)
                 }
                 next = null
-                views.stateView.state = if (shown.isEmpty()) StateView.State.Empty(message = getString(CommonStrings.no_result_placeholder)) else StateView.State.Content
+                views.stateView.state = StateView.State.Content
                 views.searchResultRecycler.post { loadMedia() }
                 Timber.d("ExportTrace archive native search hits=%d displayed=%d", hits.size, shown.size)
             } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) {

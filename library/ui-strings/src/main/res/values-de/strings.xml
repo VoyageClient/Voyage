@@ -290,7 +290,6 @@
     <string name="ssl_only_accept">Akzeptiere das Zertifikat nur dann, wenn der Server-Administrator einen Fingerprint veröffentlicht hat, der mit dem obigen übereinstimmt.</string>
     <string name="search_hint">Suchen</string>
     <string name="search_members_hint">Raummitglieder filtern</string>
-    <string name="search_no_results">Keine Suchergebnisse</string>
     <string name="settings_display_name">Anzeigename</string>
     <string name="settings_add_email_address">E-Mail-Adresse hinzufügen</string>
     <string name="settings_add_phone_number">Telefonnummer hinzufügen</string>
@@ -794,16 +793,12 @@
     <string name="message_edits">Nachrichtenbearbeitung</string>
     <string name="no_message_edits_found">Keine Änderungen gefunden</string>
     <string name="room_filtering_filter_hint">Konversationen filtern …</string>
-    <string name="room_filtering_footer_create_new_direct_message">Sende eine neue Direktnachricht</string>
-    <string name="room_filtering_footer_open_room_directory">Das Raumverzeichnis anzeigen</string>
     <string name="link_copied_to_clipboard">Link in die Zwischenablage kopiert</string>
     <string name="creating_direct_room">Raum erstellen …</string>
     <string name="message_view_edit_history">Bearbeitungsverlauf anzeigen</string>
     <string name="send_file_step_sending_thumbnail">Miniaturbild wird gesendet (%1$s / %2$s)</string>
     <string name="send_file_step_sending_file">Datei wird gesendet (%1$s / %2$s)</string>
     <string name="downloaded_file">Die Datei %1$s wurde heruntergeladen!</string>
-    <string name="room_filtering_footer_title">Kannst du nicht finden, wonach du suchst\?</string>
-    <string name="room_filtering_footer_create_new_room">Erstelle einen neuen Raum</string>
     <string name="room_directory_search_hint">Name oder ID (#beispiel:matrix.org)</string>
     <string name="action_decline">Ablehnen</string>
     <string name="push_gateway_item_app_id">App-ID:</string>
@@ -2037,7 +2032,6 @@
     <string name="time_unit_second_short">sek</string>
     <string name="time_unit_minute_short">min</string>
     <string name="space_explore_filter_no_result_description">Einige Ergebnisse werden möglicherweise ausgeblendet, weil sie privat sind und Du eine Einladung benötigst, um sie zu sehen.</string>
-    <string name="space_explore_filter_no_result_title">Keine Ergebnisse gefunden</string>
     <string name="space_leave_radio_button_none">Nichts verlassen</string>
     <string name="space_leave_radio_button_all">Alles verlassen</string>
     <string name="space_leave_radio_buttons_title">Dinge in diesem Space</string>
@@ -3287,7 +3281,6 @@
     </plurals>
     <string name="mentions_title">Erwähnungen</string>
     <string name="mentions_empty">Bisher hat dich niemand erwähnt.</string>
-    <string name="mentions_no_results">Keine Erwähnung passt zu deiner Suche.</string>
     <string name="mentions_search_hint">Erwähnungen durchsuchen</string>
     <string name="mentions_filter_keywords">Erwähnungen per Stichwort</string>
     <string name="mentions_filter_exclude_dms">Direktnachrichten ausschließen</string>

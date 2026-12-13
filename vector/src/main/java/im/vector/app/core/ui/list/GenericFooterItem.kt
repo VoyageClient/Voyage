@@ -9,8 +9,10 @@ package im.vector.app.core.ui.list
 import android.view.Gravity
 import android.widget.TextView
 import androidx.annotation.ColorInt
+import androidx.fragment.app.Fragment
 import com.airbnb.epoxy.EpoxyAttribute
 import com.airbnb.epoxy.EpoxyModelClass
+import com.airbnb.epoxy.SimpleEpoxyController
 import im.vector.app.R
 import im.vector.app.core.epoxy.ClickListener
 import im.vector.app.core.epoxy.VectorEpoxyHolder
@@ -20,6 +22,8 @@ import im.vector.app.core.extensions.setTextOrHide
 import im.vector.app.core.utils.DimensionConverter
 import im.vector.app.features.themes.ThemeUtils
 import im.vector.lib.core.utils.epoxy.charsequence.EpoxyCharSequence
+import im.vector.lib.core.utils.epoxy.charsequence.toEpoxyCharSequence
+import im.vector.lib.strings.CommonStrings
 
 /**
  * A generic list item.
@@ -76,3 +80,8 @@ abstract class GenericFooterItem : VectorEpoxyModel<GenericFooterItem.Holder>(R.
         val text by bind<TextView>(R.id.itemGenericFooterText)
     }
 }
+
+internal fun Fragment.noResultsAdapter() = SimpleEpoxyController().apply {
+    val row = GenericFooterItem_().id("noResults").text(getString(CommonStrings.no_result_placeholder).toEpoxyCharSequence())
+    setModels(listOf(row))
+}.adapter

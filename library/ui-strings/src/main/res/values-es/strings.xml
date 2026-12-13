@@ -289,7 +289,6 @@
     <string name="ssl_only_accept">Solo acepta el certificado si el administrador del servidor ha publicado una huella digital que coincide con la anterior.</string>
     <string name="search_hint">Buscar</string>
     <string name="search_members_hint">Filtrar miembros de la sala</string>
-    <string name="search_no_results">No hay resultados</string>
     <string name="settings_display_name">Nombre Público</string>
     <string name="settings_add_email_address">Añadir dirección de correo electrónico</string>
     <string name="settings_add_phone_number">Añadir número telefónico</string>
@@ -843,10 +842,6 @@
     <string name="message_edits">Modificación de mensajes</string>
     <string name="no_message_edits_found">No se han encontrado modificaciones</string>
     <string name="room_filtering_filter_hint">Filtrar conversaciones…</string>
-    <string name="room_filtering_footer_title">¿No encuentras lo que buscas\?</string>
-    <string name="room_filtering_footer_create_new_room">Crear una nueva sala</string>
-    <string name="room_filtering_footer_create_new_direct_message">Enviar un nuevo mensaje directo</string>
-    <string name="room_filtering_footer_open_room_directory">Ver el directorio de la sala</string>
     <string name="room_directory_search_hint">Nombre o ID (#ejemplo:servidor.org)</string>
     <string name="link_copied_to_clipboard">Enlace copiado al portapapeles</string>
     <string name="creating_direct_room">Creando sala…</string>
@@ -2004,7 +1999,6 @@
     <string name="location_share_live_view">Ver ubicación en tiempo real</string>
     <string name="location_share_live_ended">La ubicación en tiempo real ha terminado</string>
     <string name="space_explore_filter_no_result_description">Algunos resultados podrían estar ocultos por que son privados y necesitarías una invitación.</string>
-    <string name="space_explore_filter_no_result_title">Ningún resultado</string>
     <string name="space_leave_radio_button_none">No salir de ninguno</string>
     <string name="space_leave_radio_button_all">Salir de todo</string>
     <string name="space_leave_radio_buttons_title">Cosas en este espacio</string>
@@ -3277,7 +3271,6 @@
     </plurals>
     <string name="mentions_title">Menciones</string>
     <string name="mentions_empty">Nadie te ha mencionado todavía.</string>
-    <string name="mentions_no_results">Ninguna mención coincide con tu búsqueda.</string>
     <string name="mentions_search_hint">Buscar menciones</string>
     <string name="mentions_filter_room">Menciones de @room</string>
     <string name="mentions_filter_keywords">Menciones por palabra clave</string>

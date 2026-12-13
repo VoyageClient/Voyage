@@ -272,7 +272,6 @@
     <string name="room_settings_all_messages">সব বার্তাগুলি</string>
 
 
-    <string name="search_no_results">কোনো ফলাফল নেই</string>
     <string name="search_members_hint">ছাঁকুন ঘরের সংখ্যাগুলো</string>
     <string name="search_hint">খোঁজা</string>
     <string name="ssl_only_accept">কেবলমাত্র সার্ভার প্রশাসকটি উপরের মেলে এমন একটি আঙুলের ছাপ প্রকাশ করলেই শংসাপত্রটি গ্রহণ করবে।</string>
@@ -1215,10 +1214,6 @@
     <string name="message_edits">বার্তার সম্পাদনা</string>
     <string name="no_message_edits_found">কোনো সম্পাদনা পাওয়া যায়নি</string>
     <string name="room_filtering_filter_hint">কথোপকথন ফিল্টার করুন…</string>
-    <string name="room_filtering_footer_title">যা খুঁজছেন তা পাচ্ছেন না?</string>
-    <string name="room_filtering_footer_create_new_room">নতুন রুম তৈরি করুন</string>
-    <string name="room_filtering_footer_create_new_direct_message">নতুন সরাসরি বার্তা পাঠান</string>
-    <string name="room_filtering_footer_open_room_directory">রুম ডিরেক্টরি দেখুন</string>
     <string name="room_directory_search_hint">নাম বা আইডি (#example:matrix.org)</string>
     <string name="user_directory_search_hint_2">নাম, আইডি বা ইমেল দিয়ে খুঁজুন</string>
     <string name="search_hint_room_name">নাম খুঁজুন</string>
@@ -1993,7 +1988,6 @@
     <string name="space_leave_prompt_msg_only_you">এখানে শুধু আপনিই আছেন। আপনি চলে গেলে ভবিষ্যতে আপনিসহ আর কেউ যোগ দিতে পারবেন না।</string>
     <string name="space_leave_prompt_msg_private">আবার আমন্ত্রণ না পেলে আপনি আবার যোগ দিতে পারবেন না।</string>
     <string name="space_leave_prompt_msg_as_admin">আপনিই এই স্পেসের একমাত্র অ্যাডমিন। এটি ছেড়ে গেলে এর নিয়ন্ত্রণ আর কারও হাতে থাকবে না।</string>
-    <string name="space_explore_filter_no_result_title">কোনো ফলাফল পাওয়া যায়নি</string>
     <string name="space_explore_filter_no_result_description">কিছু ফলাফল লুকানো থাকতে পারে কারণ সেগুলি ব্যক্তিগত এবং সেগুলিতে যোগ দিতে আমন্ত্রণ প্রয়োজন।</string>
     <string name="space_add_existing_rooms_only">বিদ্যমান রুম যোগ করুন</string>
     <string name="space_add_existing_spaces">বিদ্যমান স্পেস যোগ করুন</string>
@@ -3248,7 +3242,6 @@
     </plurals>
     <string name="mentions_title">উল্লেখ</string>
     <string name="mentions_empty">এখনও কেউ আপনাকে উল্লেখ করেননি।</string>
-    <string name="mentions_no_results">কোনো উল্লেখ আপনার অনুসন্ধানের সাথে মেলে না।</string>
     <string name="mentions_search_hint">উল্লেখ খুঁজুন</string>
     <string name="mentions_filter_keywords">কীওয়ার্ড উল্লেখ</string>
     <string name="mentions_filter_exclude_dms">সরাসরি বার্তা বাদ দিন</string>

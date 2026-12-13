@@ -9,7 +9,6 @@ package im.vector.app.features.share
 
 import com.airbnb.mvrx.test.MavericksTestRule
 import im.vector.app.features.bulk.BulkActionQueue
-import im.vector.app.test.testCoroutineDispatchers
 import im.vector.app.test.testDispatcher
 import io.mockk.every
 import io.mockk.mockk
@@ -17,7 +16,6 @@ import io.mockk.slot
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -54,9 +52,6 @@ class IncomingShareForwardTest {
             mockk(relaxed = true)
         }
         val session = mockk<Session>(relaxed = true) {
-            every { coroutineDispatchers } returns testCoroutineDispatchers
-            every { roomService().getRoomSummariesFlow(any(), any()) } returns emptyFlow()
-            every { roomService().getRoomSummaries(any(), any()) } returns emptyList()
             every { roomService().getRoom("!target:example.org") } returns room
         }
         val payloadId = ForwardPayloadHolder.put(mapOf(ForwardedInfo.STABLE_KEY to mapOf(
@@ -66,7 +61,7 @@ class IncomingShareForwardTest {
                 IncomingShareViewState(
                         sharedData = SharedData.Forward(listOf(ForwardItem(EventType.MESSAGE, payloadId))),
                         selectedRoomIds = setOf("!target:example.org"),
-                ), session, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
+                ), session, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true),
         )
         val events = Channel<IncomingShareViewEvents>(Channel.UNLIMITED)
         val collector = launch(Dispatchers.Unconfined, start = CoroutineStart.UNDISPATCHED) {
@@ -97,11 +92,7 @@ class IncomingShareForwardTest {
     @Test
     fun `several forwarded messages go to the queue in order`() {
         val queue = mockk<BulkActionQueue>(relaxed = true)
-        val session = mockk<Session>(relaxed = true) {
-            every { coroutineDispatchers } returns testCoroutineDispatchers
-            every { roomService().getRoomSummariesFlow(any(), any()) } returns emptyFlow()
-            every { roomService().getRoomSummaries(any(), any()) } returns emptyList()
-        }
+        val session = mockk<Session>(relaxed = true)
         val items = listOf("one", "two").map { body ->
             ForwardItem(EventType.MESSAGE, ForwardPayloadHolder.put(mapOf(ForwardedInfo.STABLE_KEY to mapOf(
                     "content" to mapOf("msgtype" to "m.text", "body" to body),
@@ -109,7 +100,7 @@ class IncomingShareForwardTest {
         }
         val viewModel = IncomingShareViewModel(
                 IncomingShareViewState(sharedData = SharedData.Forward(items), selectedRoomIds = setOf("!target:example.org")),
-                session, mockk(relaxed = true), mockk(relaxed = true), mockk(relaxed = true), queue,
+                session, mockk(relaxed = true), mockk(relaxed = true), queue,
         )
         val forwards = slot<List<Triple<String, Content, Int?>>>()
         val queued = CountDownLatch(1)

@@ -43,6 +43,7 @@ import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.update
 import org.matrix.android.sdk.api.extensions.tryOrNull
+import org.matrix.android.sdk.api.query.QueryStringValue
 import org.matrix.android.sdk.api.query.RoomCategoryFilter
 import org.matrix.android.sdk.api.query.RoomTagQueryFilter
 import org.matrix.android.sdk.api.query.SpaceFilter
@@ -65,7 +66,7 @@ class RoomListSectionBuilder(
         private val tagFilterStateHandler: TagFilterStateHandler,
         private val viewModelScope: CoroutineScope,
         private val autoAcceptInvites: AutoAcceptInvites,
-        private val onUpdatable: (UpdatableLivePageResult) -> Unit,
+        private val roomFilter: () -> String,
         private val suggestedRoomJoiningState: LiveData<Map<String, Async<Unit>>>,
         private val vectorPreferences: VectorPreferences,
         private val homeScreenVisibility: HomeScreenVisibility,
@@ -85,44 +86,40 @@ class RoomListSectionBuilder(
 
     private val activeSpaceAwareQueries = mutableListOf<RoomListViewModel.ActiveSpaceQueryUpdater>()
 
-    // Snapshot of the custom-section definitions at build time; the view model rebuilds the whole
-    // section list when the definitions change.
     private var sectionsConfig: RoomSections.Config = RoomSections.Config.EMPTY
 
     private fun collapseKeyFor(sectionName: String) = "${displayMode.name}|$sectionName"
 
-    /**
-     * Rebuild every section's paged list from the current data, reusing the space/tag query the
-     * section is already showing. Used to reflect a setting change (e.g. forced DM display) that
-     * only alters how summaries are computed, which a Realm paged list won't pick up on its own.
-     */
+    private val searchQueries = mutableListOf<UpdatableLivePageResult>()
+
     fun refreshSections() {
+        if (displayMode == RoomListDisplayMode.FILTERED) {
+            val displayName = searchDisplayName()
+            searchQueries.forEach { it.queryParams = it.queryParams.copy(displayName = displayName) }
+            return
+        }
         val selectedSpaceId = spaceStateHandler.getCurrentSpace()?.roomId
         val selectedTag = tagFilterStateHandler.getSelectedTag()
         activeSpaceAwareQueries.forEach { it.updateForSpaceId(selectedSpaceId, selectedTag) }
     }
 
-    fun buildSections(mode: RoomListDisplayMode): List<RoomsSection> {
+    fun buildSections(mode: RoomListDisplayMode, multiSelect: Boolean): List<RoomsSection> {
         displayMode = mode
         sectionsConfig = RoomSections.get(session).takeIf { it.showSections } ?: RoomSections.Config.EMPTY
         val sections = mutableListOf<RoomsSection>()
         activeSpaceAwareQueries.clear()
+        searchQueries.clear()
         when (mode) {
             RoomListDisplayMode.PEOPLE -> {
-                // 4 sections Invites / Fav / Dms / Low Priority
                 buildDmSections(sections, activeSpaceAwareQueries)
             }
             RoomListDisplayMode.ROOMS -> {
-                // 6 sections invites / Fav / Rooms / Low Priority / Server notice / Suggested rooms
                 buildRoomsSections(sections, activeSpaceAwareQueries)
             }
-            RoomListDisplayMode.ALL -> {
-                // Unified list: invites / Fav / Rooms+DMs / Low Priority / System alerts / Suggested rooms
-                buildUnifiedSections(sections, activeSpaceAwareQueries)
-            }
+            RoomListDisplayMode.ALL,
             RoomListDisplayMode.FILTERED -> {
-                // Used when searching for rooms
-                buildFilteredSection(sections)
+                buildUnifiedSections(sections, activeSpaceAwareQueries, multiSelect)
+                if (mode == RoomListDisplayMode.FILTERED) return sections
             }
             RoomListDisplayMode.NOTIFICATIONS -> {
                 buildNotificationsSection(sections, activeSpaceAwareQueries)
@@ -236,15 +233,26 @@ class RoomListSectionBuilder(
 
     private fun buildUnifiedSections(
             sections: MutableList<RoomsSection>,
-            activeSpaceAwareQueries: MutableList<RoomListViewModel.ActiveSpaceQueryUpdater>
+            activeSpaceAwareQueries: MutableList<RoomListViewModel.ActiveSpaceQueryUpdater>,
+            multiSelect: Boolean,
     ) {
-        if (autoAcceptInvites.showInvites()) {
+        val filtered = displayMode == RoomListDisplayMode.FILTERED
+        val unifiedStrategy = when {
+            filtered -> RoomListViewModel.SpaceFilterStrategy.NONE
+            onlyOrphansInHome -> RoomListViewModel.SpaceFilterStrategy.ORPHANS_IF_SPACE_NULL
+            else -> RoomListViewModel.SpaceFilterStrategy.ALL_IF_SPACE_NULL
+        }
+        if (!multiSelect && (filtered || autoAcceptInvites.showInvites())) {
             addSection(
                     sections = sections,
                     activeSpaceUpdaters = activeSpaceAwareQueries,
                     nameRes = CommonStrings.invitations_header,
                     notifyOfLocalEcho = true,
-                    spaceFilterStrategy = RoomListViewModel.SpaceFilterStrategy.ALL_IF_SPACE_NULL,
+                    spaceFilterStrategy = if (filtered) {
+                        RoomListViewModel.SpaceFilterStrategy.NONE
+                    } else {
+                        RoomListViewModel.SpaceFilterStrategy.ALL_IF_SPACE_NULL
+                    },
                     countRoomAsNotif = true
             ) {
                 it.memberships = listOf(Membership.INVITE)
@@ -256,20 +264,10 @@ class RoomListSectionBuilder(
                 activeSpaceAwareQueries,
                 CommonStrings.bottom_action_favourites,
                 false,
-                if (onlyOrphansInHome) {
-                    RoomListViewModel.SpaceFilterStrategy.ORPHANS_IF_SPACE_NULL
-                } else {
-                    RoomListViewModel.SpaceFilterStrategy.ALL_IF_SPACE_NULL
-                }
+                unifiedStrategy
         ) {
             it.memberships = listOf(Membership.JOIN)
             it.roomTagQueryFilter = RoomTagQueryFilter(true, null, null)
-        }
-
-        val unifiedStrategy = if (onlyOrphansInHome) {
-            RoomListViewModel.SpaceFilterStrategy.ORPHANS_IF_SPACE_NULL
-        } else {
-            RoomListViewModel.SpaceFilterStrategy.ALL_IF_SPACE_NULL
         }
 
         addCustomSections(sections, activeSpaceAwareQueries, sectionsConfig.aboveChats, null, unifiedStrategy)
@@ -294,11 +292,7 @@ class RoomListSectionBuilder(
                 activeSpaceUpdaters = activeSpaceAwareQueries,
                 nameRes = CommonStrings.low_priority_header,
                 notifyOfLocalEcho = false,
-                spaceFilterStrategy = if (onlyOrphansInHome) {
-                    RoomListViewModel.SpaceFilterStrategy.ORPHANS_IF_SPACE_NULL
-                } else {
-                    RoomListViewModel.SpaceFilterStrategy.ALL_IF_SPACE_NULL
-                }
+                spaceFilterStrategy = unifiedStrategy
         ) {
             it.memberships = listOf(Membership.JOIN)
             it.roomTagQueryFilter = RoomTagQueryFilter(null, true, null)
@@ -309,17 +303,13 @@ class RoomListSectionBuilder(
                 activeSpaceUpdaters = activeSpaceAwareQueries,
                 nameRes = CommonStrings.system_alerts_header,
                 notifyOfLocalEcho = false,
-                spaceFilterStrategy = if (onlyOrphansInHome) {
-                    RoomListViewModel.SpaceFilterStrategy.ORPHANS_IF_SPACE_NULL
-                } else {
-                    RoomListViewModel.SpaceFilterStrategy.ALL_IF_SPACE_NULL
-                }
+                spaceFilterStrategy = unifiedStrategy
         ) {
             it.memberships = listOf(Membership.JOIN)
             it.roomTagQueryFilter = RoomTagQueryFilter(null, null, true)
         }
 
-        addSuggestedRoomsSection(sections)
+        if (!filtered) addSuggestedRoomsSection(sections)
     }
 
     private fun addCustomSections(
@@ -517,30 +507,9 @@ class RoomListSectionBuilder(
         }
     }
 
-    private fun buildFilteredSection(sections: MutableList<RoomsSection>) {
-        // Used when searching for rooms
-        withQueryParams(
-                {
-                    it.memberships = Membership.activeMemberships()
-                },
-                { queryParams ->
-                    val name = stringProvider.getString(CommonStrings.bottom_action_rooms)
-                    val updatableFilterLivePageResult = (session.roomService() as RoomPagingService).getFilteredPagedRoomSummariesLive(queryParams)
-                    onUpdatable(updatableFilterLivePageResult)
-
-                    val itemCountFlow = updatableFilterLivePageResult.livePagedList.asFlow()
-                            .flatMapLatest { session.roomService().getRoomCountFlow(updatableFilterLivePageResult.queryParams) }
-                            .distinctUntilChanged()
-
-                    sections.add(
-                            RoomsSection(
-                                    sectionName = name,
-                                    livePages = updatableFilterLivePageResult.livePagedList,
-                                    itemCount = itemCountFlow
-                            )
-                    )
-                }
-        )
+    private fun searchDisplayName(): QueryStringValue {
+        val filter = roomFilter()
+        return if (filter.isEmpty()) QueryStringValue.NoCondition else QueryStringValue.Contains(filter, QueryStringValue.Case.NORMALIZED)
     }
 
     private fun addSection(
@@ -576,19 +545,26 @@ class RoomListSectionBuilder(
             query: (RoomSummaryQueryParams.Builder) -> Unit
     ) {
         withQueryParams(query) { roomQueryParams ->
-            val updatedQueryParams = roomQueryParams.process(spaceFilterStrategy, spaceStateHandler.getSafeActiveSpaceId())
+            val filtered = displayMode == RoomListDisplayMode.FILTERED
+            val updatedQueryParams = if (filtered) {
+                roomQueryParams.copy(displayName = searchDisplayName())
+            } else {
+                roomQueryParams.process(spaceFilterStrategy, spaceStateHandler.getSafeActiveSpaceId())
+            }
             val liveQueryParams = MutableStateFlow(updatedQueryParams)
-            val itemCountFlow = liveQueryParams
-                    .flatMapLatest {
-                        session.roomService().getRoomCountFlow(it)
-                    }
-                    .flowOn(Dispatchers.Main)
-                    .distinctUntilChanged()
-
             val filteredPagedRoomSummariesLive = (session.roomService() as RoomPagingService).getFilteredPagedRoomSummariesLive(
-                    roomQueryParams.process(spaceFilterStrategy, spaceStateHandler.getSafeActiveSpaceId()),
+                    updatedQueryParams,
                     pagedListConfig
             )
+            val itemCountFlow = if (filtered) {
+                searchQueries.add(filteredPagedRoomSummariesLive)
+                filteredPagedRoomSummariesLive.livePagedList.asFlow().map { it.size }.distinctUntilChanged()
+            } else {
+                liveQueryParams.flatMapLatest { session.roomService().getRoomCountFlow(it) }
+                        .flowOn(Dispatchers.Main)
+                        .distinctUntilChanged()
+            }
+
             // Historical/Watching views: the main joined sections (no positive tag requirement —
             // the unified layout's main section carries an all-false RoomTagQueryFilter, not null)
             // switch to kicked/banned resp. watched rooms; every other section (invites,
@@ -673,15 +649,12 @@ class RoomListSectionBuilder(
                     itemCount = itemCountFlow,
                     customTag = customTag,
                     reorderTag = reorderTag,
-                    queryParams = liveQueryParams
+                    queryParams = liveQueryParams.takeUnless { filtered }
             )
             sections.add(section)
+            if (filtered) return@withQueryParams
 
-            // The count must NOT be driven off livePagedList: collecting it observes forever, which pins the
-            // paged list active for the ViewModel's whole life and re-pages every section on every sync even
-            // while the room list is off-screen. Drive it off the summary ticker so the list itself stays
-            // lifecycle-bound. Reference the section directly: searching `sections` from this background
-            // flow races the main thread still appending later sections (ConcurrentModificationException).
+            // Observing pages for notification counts would keep off-screen sections paging on every sync.
             combine(
                     liveQueryParams,
                     homeScreenVisibility.whileVisible({ session.roomService().getRoomSummaryUpdateFlow() }, Unit)

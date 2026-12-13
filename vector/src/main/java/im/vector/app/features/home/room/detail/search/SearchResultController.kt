@@ -20,6 +20,7 @@ import im.vector.app.core.epoxy.LoadingItem_
 import im.vector.app.core.epoxy.VectorEpoxyModel
 import im.vector.app.core.epoxy.noResultItem
 import im.vector.app.core.resources.StringProvider
+import im.vector.app.core.ui.list.genericFooterItem
 import im.vector.app.features.audio.AudioGalleryData
 import im.vector.app.features.home.room.detail.RoomDetailAction
 import im.vector.app.features.home.room.detail.timeline.TimelineEventController
@@ -146,17 +147,15 @@ class SearchResultController @Inject constructor(
                         }
                     }
                     .addTo(this)
+        } else if (data.searchResult.isEmpty()) {
+            genericFooterItem {
+                id("noResult")
+                text(host.stringProvider.getString(CommonStrings.no_result_placeholder).toEpoxyCharSequence())
+            }
         } else {
-            if (data.searchResult.isEmpty()) {
-                noResultItem {
-                    id("noResult")
-                    text(host.stringProvider.getString(CommonStrings.no_result_placeholder))
-                }
-            } else {
-                noResultItem {
-                    id("noMoreResult")
-                    text(host.stringProvider.getString(CommonStrings.no_more_results))
-                }
+            noResultItem {
+                id("noMoreResult")
+                text(host.stringProvider.getString(CommonStrings.no_more_results))
             }
         }
 

@@ -17,43 +17,38 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.Toast
 import androidx.annotation.StringRes
-import androidx.appcompat.widget.SearchView
 import com.airbnb.mvrx.fragmentViewModel
 import com.airbnb.mvrx.withState
 import dagger.hilt.android.AndroidEntryPoint
 import im.vector.app.R
-import im.vector.app.core.extensions.cleanup
-import im.vector.app.core.extensions.configureWith
 import im.vector.app.core.extensions.registerStartForActivityResult
 import im.vector.app.core.platform.VectorBaseFragment
 import im.vector.app.core.platform.VectorMenuProvider
-import im.vector.app.databinding.FragmentIncomingShareBinding
+import im.vector.app.databinding.ActivityFilteredRoomsBinding
 import im.vector.app.features.attachments.ShareIntentHandler
 import im.vector.app.features.attachments.preview.AttachmentsPreviewActivity
 import im.vector.app.features.attachments.preview.AttachmentsPreviewArgs
-import im.vector.app.features.home.room.detail.timeline.tools.setupUserTextInput
+import im.vector.app.features.home.room.filtered.setupRoomPicker
+import im.vector.app.features.home.room.list.RoomListFragment
 import im.vector.lib.strings.CommonStrings
 import org.matrix.android.sdk.api.session.room.model.RoomSummary
 import javax.inject.Inject
 
-/**
- * Display the list of rooms.
- * The user can select multiple rooms to send the data to.
- */
 @AndroidEntryPoint
 class IncomingShareFragment :
-        VectorBaseFragment<FragmentIncomingShareBinding>(),
+        VectorBaseFragment<ActivityFilteredRoomsBinding>(),
         VectorMenuProvider,
-        IncomingShareController.Callback {
+        RoomListFragment.SelectionHost {
 
-    @Inject lateinit var incomingShareController: IncomingShareController
     @Inject lateinit var shareIntentHandler: ShareIntentHandler
 
     private val viewModel: IncomingShareViewModel by fragmentViewModel()
     private var isForwardMode = false
+    private val selections = PendingCheckboxSelections()
+    override val selectedRoomIds = selections.selectedIds
 
-    override fun getBinding(inflater: LayoutInflater, container: ViewGroup?): FragmentIncomingShareBinding {
-        return FragmentIncomingShareBinding.inflate(inflater, container, false)
+    override fun getBinding(inflater: LayoutInflater, container: ViewGroup?): ActivityFilteredRoomsBinding {
+        return ActivityFilteredRoomsBinding.inflate(inflater, container, false)
     }
 
     override fun getMenuRes() = R.menu.menu_incoming_share
@@ -65,8 +60,8 @@ class IncomingShareFragment :
         sendItem.icon?.mutate()?.setAlpha(if (enabled) 255 else 100)
         // Long-press forwards without saying where the message came from; the action view only exists post-layout.
         if (isForwardMode) {
-            views.incomingShareToolbar.post {
-                views.incomingShareToolbar.findViewById<View>(R.id.incomingShareSend)?.setOnLongClickListener {
+            views.filteredRoomsToolbar.post {
+                views.filteredRoomsToolbar.findViewById<View>(R.id.incomingShareSend)?.setOnLongClickListener {
                     val allowed = withState(viewModel) { it.selectedRoomIds.isNotEmpty() }
                     if (allowed) viewModel.handle(IncomingShareAction.ShareToSelectedRooms(silent = true))
                     allowed
@@ -87,8 +82,8 @@ class IncomingShareFragment :
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        setupRecyclerView()
-        setupToolbar(views.incomingShareToolbar)
+        views.setupRoomPicker(childFragmentManager, multiSelect = true)
+        setupToolbar(views.filteredRoomsToolbar)
         viewModel.onEach(IncomingShareViewState::selectedRoomIds) { invalidateOptionsMenu() }
 
         viewModel.observeViewEvents {
@@ -116,8 +111,8 @@ class IncomingShareFragment :
         val forwardItems = IncomingShareActivity.forwardItems(intent)
         isForwardMode = forwardItems != null
         if (isForwardMode) {
-            views.incomingShareToolbar.setNavigationIcon(R.drawable.ic_back_24dp)
-            views.incomingShareToolbar.setNavigationOnClickListener { requireActivity().finish() }
+            views.filteredRoomsToolbar.setNavigationIcon(R.drawable.ic_back_24dp)
+            views.filteredRoomsToolbar.setNavigationOnClickListener { requireActivity().finish() }
         }
         val isShareManaged = if (isForwardMode) {
             viewModel.handle(IncomingShareAction.UpdateSharedData(SharedData.Forward(forwardItems!!)))
@@ -139,18 +134,6 @@ class IncomingShareFragment :
         if (!isShareManaged) {
             cannotManageShare(CommonStrings.error_handling_incoming_share)
         }
-
-        views.incomingShareSearchView.setupUserTextInput()
-        views.incomingShareSearchView.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
-            override fun onQueryTextSubmit(query: String): Boolean {
-                return true
-            }
-
-            override fun onQueryTextChange(newText: String): Boolean {
-                viewModel.handle(IncomingShareAction.FilterWith(newText))
-                return true
-            }
-        })
     }
 
     private fun handleIncomingShareIntent(intent: Intent) = shareIntentHandler.handleIncomingShareIntent(
@@ -198,34 +181,17 @@ class IncomingShareFragment :
         navigator.openRoomForSharingAndFinish(requireActivity(), event.roomSummary.roomId, event.sharedData)
     }
 
-    override fun onDestroyView() {
-        incomingShareController.callback = null
-        views.incomingShareRoomList.cleanup()
-        super.onDestroyView()
-    }
-
-    private fun setupRecyclerView() {
-        views.incomingShareRoomList.configureWith(incomingShareController, hasFixedSize = true)
-        incomingShareController.callback = this
-    }
-
     private fun cannotManageShare(@StringRes messageResId: Int) {
         Toast.makeText(requireContext(), messageResId, Toast.LENGTH_LONG).show()
         requireActivity().finish()
     }
 
     override fun invalidate() = withState(viewModel) {
-        incomingShareController.submitState(it)
+        selections.commit(it.selectedRoomIds)
     }
 
-    override fun onRoomClicked(roomSummary: RoomSummary) {
-        incomingShareController.onRoomToggled(roomSummary.roomId)
-        viewModel.handle(IncomingShareAction.SelectRoom(roomSummary))
-    }
-
-    override fun onRoomLongClicked(roomSummary: RoomSummary): Boolean {
-        incomingShareController.onRoomToggled(roomSummary.roomId)
-        viewModel.handle(IncomingShareAction.SelectRoom(roomSummary))
-        return true
+    override fun onRoomToggled(room: RoomSummary) {
+        selections.toggle(room.roomId)
+        viewModel.handle(IncomingShareAction.SelectRoom(room))
     }
 }

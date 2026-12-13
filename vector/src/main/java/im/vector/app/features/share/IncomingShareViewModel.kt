@@ -19,30 +19,21 @@ import im.vector.app.features.attachments.SendMediaMaterializer
 import im.vector.app.features.attachments.UploadPrivacyPolicy
 import im.vector.app.features.attachments.toGroupedContentAttachmentData
 import im.vector.app.features.bulk.BulkActionQueue
-import im.vector.app.features.home.room.list.BreadcrumbsRoomComparator
 import im.vector.app.features.media.MSC4193_SPOILER_KEY
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.sample
 import kotlinx.coroutines.launch
-import org.matrix.android.sdk.api.query.QueryStringValue
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.content.ContentAttachmentData
 import org.matrix.android.sdk.api.session.getRoom
 import org.matrix.android.sdk.api.session.getRoomSummary
 import org.matrix.android.sdk.api.session.room.Room
 import org.matrix.android.sdk.api.session.room.model.Membership
-import org.matrix.android.sdk.api.session.room.roomSummaryQueryParams
-import org.matrix.android.sdk.flow.flow
 import timber.log.Timber
 
 class IncomingShareViewModel @AssistedInject constructor(
         @Assisted initialState: IncomingShareViewState,
         private val session: Session,
-        private val breadcrumbsRoomComparator: BreadcrumbsRoomComparator,
         private val sendMediaMaterializer: SendMediaMaterializer,
         private val uploadPrivacyPolicy: UploadPrivacyPolicy,
         private val bulkActionQueue: BulkActionQueue,
@@ -56,49 +47,12 @@ class IncomingShareViewModel @AssistedInject constructor(
 
     companion object : MavericksViewModelFactory<IncomingShareViewModel, IncomingShareViewState> by hiltMavericksViewModelFactory()
 
-    private val filterStream = MutableStateFlow("")
-
-    init {
-        observeRoomSummaries()
-    }
-
-    private fun observeRoomSummaries() {
-        val queryParams = roomSummaryQueryParams {
-            memberships = listOf(Membership.JOIN)
-        }
-        session
-                .flow().liveRoomSummaries(queryParams)
-                .execute {
-                    copy(roomSummaries = it)
-                }
-
-        filterStream
-                .flatMapLatest { filter ->
-                    val displayNameQuery = if (filter.isEmpty()) {
-                        QueryStringValue.NoCondition
-                    } else {
-                        QueryStringValue.Contains(filter, QueryStringValue.Case.INSENSITIVE)
-                    }
-                    val filterQueryParams = roomSummaryQueryParams {
-                        displayName = displayNameQuery
-                        memberships = listOf(Membership.JOIN)
-                    }
-                    session.flow().liveRoomSummaries(filterQueryParams)
-                }
-                .sample(300)
-                .map { it.sortedWith(breadcrumbsRoomComparator) }
-                .execute {
-                    copy(filteredRoomSummaries = it)
-                }
-    }
-
     override fun handle(action: IncomingShareAction) {
         when (action) {
             is IncomingShareAction.SelectRoom -> handleSelectRoom(action)
             is IncomingShareAction.ShareToSelectedRooms -> handleShareToSelectedRooms(action.silent)
             is IncomingShareAction.ShareToRoom -> handleShareToRoom(action)
             is IncomingShareAction.ShareMedia -> handleShareMediaToSelectedRooms(action)
-            is IncomingShareAction.FilterWith -> handleFilter(action)
             is IncomingShareAction.UpdateSharedData -> handleUpdateSharedData(action)
         }
     }
@@ -107,18 +61,13 @@ class IncomingShareViewModel @AssistedInject constructor(
         setState { copy(sharedData = action.sharedData) }
     }
 
-    private fun handleFilter(action: IncomingShareAction.FilterWith) {
-        filterStream.tryEmit(action.filter)
-    }
-
     private fun handleShareToSelectedRooms(silent: Boolean = false) = withState { state ->
         val sharedData = state.sharedData ?: return@withState
         if (state.selectedRoomIds.isEmpty()) return@withState
         // A forward is sent straight away, so it never goes through the room screen.
         if (state.selectedRoomIds.size == 1 && sharedData !is SharedData.Forward) {
-            // In this case the edition of the media will be handled by the RoomDetailFragment
-            val selectedRoomId = state.selectedRoomIds.first()
-            val selectedRoom = state.roomSummaries()?.find { it.roomId == selectedRoomId } ?: return@withState
+            val selectedRoom = session.getRoomSummary(state.selectedRoomIds.single())
+                    ?.takeIf { it.membership == Membership.JOIN } ?: return@withState
             _viewEvents.post(IncomingShareViewEvents.ShareToRoom(selectedRoom, sharedData))
         } else {
             when (sharedData) {

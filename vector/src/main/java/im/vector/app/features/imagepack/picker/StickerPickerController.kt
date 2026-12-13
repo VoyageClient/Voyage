@@ -80,7 +80,7 @@ class StickerPickerController @Inject constructor(
         if (packs.isEmpty() && frequent.isEmpty()) {
             genericFooterItem {
                 id("search_empty")
-                text(host.stringProvider.getString(CommonStrings.search_no_results).toEpoxyCharSequence())
+                text(host.stringProvider.getString(CommonStrings.no_result_placeholder).toEpoxyCharSequence())
                 spanSizeOverride { totalSpanCount, _, _ -> totalSpanCount }
             }
             return

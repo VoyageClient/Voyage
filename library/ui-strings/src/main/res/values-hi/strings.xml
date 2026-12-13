@@ -482,7 +482,6 @@
     <string name="search_hint">खोजें</string>
     <string name="search_members_hint">रूम सदस्य फ़िल्टर करें</string>
     <string name="search_banned_user_hint">प्रतिबंधित उपयोगकर्ता फ़िल्टर करें</string>
-    <string name="search_no_results">कोई परिणाम नहीं</string>
     <string name="search_space_two_parents">%1$s और %2$s</string>
     <plurals name="search_space_multiple_parents">
         <item quantity="one">%1$s और %2$d अन्य</item>
@@ -1158,10 +1157,6 @@
     <string name="message_edits">मैसेज के संपादन</string>
     <string name="no_message_edits_found">कोई संपादन नहीं मिला</string>
     <string name="room_filtering_filter_hint">बातचीत फ़िल्टर करें…</string>
-    <string name="room_filtering_footer_title">जो ढूंढ रहे हैं वह नहीं मिल रहा?</string>
-    <string name="room_filtering_footer_create_new_room">नया रूम बनाएं</string>
-    <string name="room_filtering_footer_create_new_direct_message">नया डायरेक्ट मैसेज भेजें</string>
-    <string name="room_filtering_footer_open_room_directory">रूम डायरेक्टरी देखें</string>
     <string name="room_directory_search_hint">नाम या ID (#example:matrix.org)</string>
     <string name="user_directory_search_hint_2">नाम, ID या ईमेल से खोजें</string>
     <string name="search_hint_room_name">नाम खोजें</string>
@@ -1941,7 +1936,6 @@
     <string name="space_leave_prompt_msg_only_you">यहां केवल आप हैं। अगर आप छोड़ते हैं, तो भविष्य में आप सहित कोई भी शामिल नहीं हो पाएगा।</string>
     <string name="space_leave_prompt_msg_private">दोबारा आमंत्रित किए बिना आप फिर से शामिल नहीं हो पाएंगे।</string>
     <string name="space_leave_prompt_msg_as_admin">आप इस स्पेस के एकमात्र एडमिन हैं। इसे छोड़ने पर किसी का भी इस पर नियंत्रण नहीं रहेगा।</string>
-    <string name="space_explore_filter_no_result_title">कोई नतीजा नहीं मिला</string>
     <string name="space_explore_filter_no_result_description">कुछ नतीजे छिपे हो सकते हैं, क्योंकि वे निजी हैं और उनके लिए आपको आमंत्रण चाहिए।</string>
     <string name="space_add_existing_rooms_only">मौजूदा रूम जोड़ें</string>
     <string name="space_add_existing_spaces">मौजूदा स्पेस जोड़ें</string>
@@ -3189,7 +3183,6 @@
     </plurals>
     <string name="mentions_title">उल्लेख</string>
     <string name="mentions_empty">अभी तक किसी ने आपका उल्लेख नहीं किया है।</string>
-    <string name="mentions_no_results">कोई उल्लेख आपकी खोज से मेल नहीं खाता।</string>
     <string name="mentions_search_hint">उल्लेख खोजें</string>
     <string name="mentions_filter_keywords">कीवर्ड उल्लेख</string>
     <string name="mentions_filter_exclude_dms">डायरेक्ट मैसेज शामिल न करें</string>

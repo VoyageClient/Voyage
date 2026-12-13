@@ -12,6 +12,7 @@ import com.airbnb.epoxy.paging.PagedListEpoxyController
 import im.vector.app.core.utils.createUIHandler
 import im.vector.app.features.home.RoomListDisplayMode
 import im.vector.app.features.settings.FontScalePreferences
+import kotlinx.coroutines.flow.StateFlow
 import org.matrix.android.sdk.api.session.room.members.ChangeMembershipState
 import org.matrix.android.sdk.api.session.room.model.RoomSummary
 
@@ -25,6 +26,7 @@ class RoomSummaryPagedController(
 ), CollapsableControllerExtension {
 
     var listener: RoomListListener? = null
+    var selectedRoomIds: StateFlow<Set<String>>? = null
     private val shouldUseSingleLine: Boolean
 
     init {
@@ -69,7 +71,7 @@ class RoomSummaryPagedController(
                 useSingleLineForLastEvent(host.shouldUseSingleLine)
             }
         } else {
-            roomSummaryItemFactory.create(item, roomChangeMembershipStates.orEmpty(), emptySet(), displayMode, listener, shouldUseSingleLine)
+            roomSummaryItemFactory.create(item, roomChangeMembershipStates.orEmpty(), selectedRoomIds, displayMode, listener, shouldUseSingleLine)
         }
     }
 }

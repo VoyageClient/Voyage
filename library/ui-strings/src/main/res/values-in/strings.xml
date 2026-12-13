@@ -126,7 +126,6 @@
     </plurals>
     <string name="search_hint">Cari</string>
     <string name="search_members_hint">Saring anggota ruang</string>
-    <string name="search_no_results">Tidak ada hasil</string>
     <string name="room_settings_all_messages">Semua pesan</string>
     <string name="room_settings_add_homescreen_shortcut">Tambahkan ke Layar Utama</string>
     <string name="settings_display_name">Nama Layar</string>
@@ -993,10 +992,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="link_copied_to_clipboard">Tautan disalin ke klipboard</string>
     <string name="search_hint_room_name">Cari Nama</string>
     <string name="room_directory_search_hint">Nama atau ID (#contoh:matrix.org)</string>
-    <string name="room_filtering_footer_open_room_directory">Tampilkan direktori ruangan</string>
-    <string name="room_filtering_footer_create_new_direct_message">Kirim pesan langsung baru</string>
-    <string name="room_filtering_footer_create_new_room">Buat ruangan baru</string>
-    <string name="room_filtering_footer_title">Tidak dapat menemukan apa yang Anda cari\?</string>
     <string name="room_filtering_filter_hint">Saring obrolan…</string>
     <string name="no_message_edits_found">Tidak ada suntingan yang ditemukan</string>
     <string name="message_edits">Editan Pesan</string>
@@ -1964,7 +1959,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="location_share_live_view">Tampilkan lokasi langsung</string>
     <string name="location_share_live_ended">Lokasi langsung berakhir</string>
     <string name="space_explore_filter_no_result_description">Beberapa hasil mungkin tersembunyi karena privat dan Anda membutuhkan undangan.</string>
-    <string name="space_explore_filter_no_result_title">Tidak ada hasil yang ditemukan</string>
     <string name="space_leave_radio_button_none">Jangan tinggalkan apa pun</string>
     <string name="space_leave_radio_button_all">Tinggalkan semuanya</string>
     <string name="space_leave_radio_buttons_title">Hal-hal di space ini</string>
@@ -3233,7 +3227,6 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     </plurals>
     <string name="mentions_title">Sebutan</string>
     <string name="mentions_empty">Belum ada yang menyebut Anda.</string>
-    <string name="mentions_no_results">Tidak ada sebutan yang cocok dengan pencarian Anda.</string>
     <string name="mentions_search_hint">Cari sebutan</string>
     <string name="mentions_filter_room">Sebutan @room</string>
     <string name="mentions_filter_keywords">Sebutan kata kunci</string>

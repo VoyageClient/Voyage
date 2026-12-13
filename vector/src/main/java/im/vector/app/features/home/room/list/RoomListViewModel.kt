@@ -22,7 +22,6 @@ import im.vector.app.core.di.MavericksAssistedViewModelFactory
 import im.vector.app.core.di.hiltMavericksViewModelFactory
 import im.vector.app.core.platform.VectorViewModel
 import im.vector.app.core.resources.StringProvider
-import im.vector.app.features.displayname.getBestName
 import im.vector.app.features.home.HomeScreenVisibility
 import im.vector.app.features.home.room.list.sections.RoomSections
 import im.vector.app.features.home.room.list.watched.WatchedRooms
@@ -36,10 +35,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.launchIn
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -49,7 +46,6 @@ import org.matrix.android.sdk.api.query.QueryStringValue
 import org.matrix.android.sdk.api.session.Session
 import org.matrix.android.sdk.api.session.getRoom
 import org.matrix.android.sdk.api.session.getRoomSummary
-import org.matrix.android.sdk.api.session.room.UpdatableLivePageResult
 import org.matrix.android.sdk.api.session.room.members.ChangeMembershipState
 import org.matrix.android.sdk.api.session.room.model.Membership
 import org.matrix.android.sdk.api.session.room.model.localecho.RoomLocalEcho
@@ -57,7 +53,6 @@ import org.matrix.android.sdk.api.session.room.model.tag.RoomTag
 import org.matrix.android.sdk.api.session.room.read.ReadService
 import org.matrix.android.sdk.api.session.room.roomSummaryQueryParams
 import org.matrix.android.sdk.api.session.sync.SyncRequestState
-import org.matrix.android.sdk.api.util.toMatrixItem
 import org.matrix.android.sdk.flow.flow
 import timber.log.Timber
 
@@ -79,7 +74,7 @@ class RoomListViewModel @AssistedInject constructor(
         override fun create(initialState: RoomListViewState): RoomListViewModel
     }
 
-    private var updatableQuery: UpdatableLivePageResult? = null
+    private var roomFilter = ""
     private val visibleRooms = VisibleRoomTracker()
     private var subscribedRoomIds = emptySet<String>()
     private var visibleRoomsUpdateJob: Job? = null
@@ -107,8 +102,6 @@ class RoomListViewModel @AssistedInject constructor(
         NONE
     }
 
-    // Realm-backed paged lists don't rebind on in-place field changes, so toggling the forced DM
-    // display needs an explicit recompute + section rebuild to reflect immediately.
     private val overrideDisplayPrefListener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
         if (key == VectorPreferences.SETTINGS_OVERRIDE_DM_DISPLAY_KEY) {
             refreshRoomSummaryDisplayThenSections()
@@ -120,23 +113,6 @@ class RoomListViewModel @AssistedInject constructor(
         observeInitialSync()
         observeSectionDefinitions()
         vectorPreferences.subscribeToChanges(overrideDisplayPrefListener)
-
-        spaceStateHandler.getSelectedSpaceFlow()
-                .distinctUntilChanged()
-                .execute {
-                    copy(
-                            asyncSelectedSpace = it.invoke()?.orNull()?.let { Success(it) } ?: Loading()
-                    )
-                }
-
-        session.flow().liveUser(session.myUserId)
-                .map { it.getOrNull()?.toMatrixItem()?.getBestName() }
-                .distinctUntilChanged()
-                .execute {
-                    copy(
-                            currentUserName = it.invoke() ?: session.myUserId
-                    )
-                }
     }
 
     private fun observeSectionDefinitions() {
@@ -147,8 +123,7 @@ class RoomListViewModel @AssistedInject constructor(
                     val effective = config.takeIf { it.showSections } ?: RoomSections.Config.EMPTY
                     val split = currentSectionSplit(sections)
                     if (split != null && split == effective.aboveChats.map { it.tag } to effective.belowChats.map { it.tag }) {
-                        // Same sections in the same order: a rename-only change, applied in place —
-                        // a full rebuild costs ~500ms of teardown for a text change.
+                        // Avoid a full adapter rebuild for a rename.
                         val names = effective.all.associate { it.tag to it.name }
                         var changed = false
                         sections.forEach { section ->
@@ -182,9 +157,7 @@ class RoomListViewModel @AssistedInject constructor(
                 }
     }
 
-    // A section that has emitted an empty list is indistinguishable from one whose rooms have not
-    // arrived yet, so without this a tab whose sections all resolve early (People, typically) drops to
-    // the empty state mid-initial-sync while the others still show the spinner.
+    // Empty sections can still receive rooms during initial sync.
     private fun observeInitialSync() {
         setState { copy(isInitialSyncInProgress = !session.syncService().hasAlreadySynced()) }
         // Not only the initial-sync states: the flow keeps one value, so a busy collector can miss the
@@ -198,6 +171,7 @@ class RoomListViewModel @AssistedInject constructor(
     companion object : MavericksViewModelFactory<RoomListViewModel, RoomListViewState> by hiltMavericksViewModelFactory()
 
     private val displayMode = initialState.displayMode
+    private val multiSelect = initialState.multiSelect
     private var roomListSectionBuilder: RoomListSectionBuilder? = null
     private var sectionsJob: Job? = null
     private var _sections: List<RoomsSection>? = null
@@ -220,16 +194,14 @@ class RoomListViewModel @AssistedInject constructor(
                 tagFilterStateHandler,
                 CoroutineScope(viewModelScope.coroutineContext + job),
                 autoAcceptInvites,
-                {
-                    updatableQuery = it
-                },
+                { roomFilter },
                 suggestedRoomJoiningState,
                 vectorPreferences,
                 homeScreenVisibility,
                 !vectorPreferences.prefSpacesShowAllRoomInHome()
         )
         roomListSectionBuilder = builder
-        return builder.buildSections(displayMode).also { _sections = it }
+        return builder.buildSections(displayMode, multiSelect).also { _sections = it }
     }
 
     override fun onCleared() {
@@ -262,7 +234,7 @@ class RoomListViewModel @AssistedInject constructor(
             is RoomListAction.ToggleTag -> handleToggleTag(action)
             is RoomListAction.SetMarkedUnread -> handleSetMarkedUnread(action)
             is RoomListAction.MarkRoomAsRead -> handleMarkRoomAsRead(action)
-            is RoomListAction.ToggleSection -> handleToggleSection(action.section, action.persist)
+            is RoomListAction.ToggleSection -> handleToggleSection(action.section)
             is RoomListAction.RenameSection -> handleRenameSection(action)
             is RoomListAction.SetSectionOrder -> handleSetSectionOrder(action)
             is RoomListAction.DeleteSection -> handleDeleteSection(action)
@@ -335,31 +307,16 @@ class RoomListViewModel @AssistedInject constructor(
         }
     }
 
-    private fun handleToggleSection(roomSection: RoomsSection, persist: Boolean = true) {
-        val nowExpanded = !roomSection.isExpanded.value.orFalse()
-        roomSection.isExpanded.postValue(nowExpanded)
-        if (persist) {
-            vectorPreferences.setRoomSectionCollapsed(roomSection.collapseId, !nowExpanded)
-        }
-        /* TODO Cleanup if it is working
-        sections.find { it.sectionName == roomSection.sectionName }
-                ?.let { section ->
-                    section.isExpanded.postValue(!section.isExpanded.value.orFalse())
-                }
-         */
+    private fun handleToggleSection(roomSection: RoomsSection) {
+        val wasExpanded = roomSection.isExpanded.value.orFalse()
+        roomSection.isExpanded.value = !wasExpanded
+        vectorPreferences.setRoomSectionCollapsed(roomSection.collapseId, wasExpanded)
     }
 
     private fun handleFilter(action: RoomListAction.FilterWith) {
-        setState {
-            copy(
-                    roomFilter = action.filter
-            )
-        }
-        updatableQuery?.apply {
-            queryParams = queryParams.copy(
-                    displayName = QueryStringValue.Contains(action.filter, QueryStringValue.Case.NORMALIZED)
-            )
-        }
+        if (roomFilter == action.filter) return
+        roomFilter = action.filter
+        roomListSectionBuilder?.refreshSections()
     }
 
     private fun handleAcceptInvitation(action: RoomListAction.AcceptInvitation) = withState { state ->

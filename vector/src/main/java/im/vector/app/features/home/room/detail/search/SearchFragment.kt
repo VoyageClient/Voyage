@@ -15,7 +15,6 @@ import android.view.HapticFeedbackConstants
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
@@ -207,7 +206,6 @@ class SearchFragment :
         controller.start(fragmentArgs.roomId, viewLifecycleOwner.lifecycleScope)
         views.searchResultRecycler.trackItemsVisibilityChange()
         views.searchResultRecycler.configureWith(controller)
-        (views.searchResultRecycler.layoutManager as? LinearLayoutManager)?.stackFromEnd = true
         controller.listener = this
         views.searchResultRecycler.addOnScrollListener(object : RecyclerView.OnScrollListener() {
             override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
@@ -234,25 +232,17 @@ class SearchFragment :
     }
 
     override fun invalidate() = withState(searchViewModel) { state ->
-        if (state.searchResult.isNullOrEmpty()) {
-            when (state.asyncSearchRequest) {
-                is Loading -> {
-                    views.stateView.state = StateView.State.Loading
-                }
-                is Fail -> {
-                    views.stateView.state = StateView.State.Error(errorFormatter.toHumanReadable(state.asyncSearchRequest.error))
-                }
-                is Success -> {
-                    views.stateView.state = StateView.State.Empty(
-                            title = getString(CommonStrings.search_no_results),
-                            image = ContextCompat.getDrawable(requireContext(), R.drawable.ic_search_no_results)
-                    )
-                }
-                else -> Unit
+        val empty = state.searchResult.isEmpty()
+        val request = state.asyncSearchRequest
+        views.stateView.state = when {
+            empty && request is Loading -> StateView.State.Loading
+            empty && request is Fail -> StateView.State.Error(errorFormatter.toHumanReadable(request.error))
+            empty && request !is Success -> StateView.State.Empty()
+            else -> {
+                (views.searchResultRecycler.layoutManager as LinearLayoutManager).stackFromEnd = !empty
+                controller.setData(state)
+                StateView.State.Content
             }
-        } else {
-            controller.setData(state)
-            views.stateView.state = StateView.State.Content
         }
     }
 

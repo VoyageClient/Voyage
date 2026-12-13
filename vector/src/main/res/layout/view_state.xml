@@ -71,8 +71,7 @@
             app:layout_constraintTop_toTopOf="parent"
             app:layout_constraintVertical_chainStyle="packed"
             tools:ignore="MissingPrefix"
-            tools:layout_constraintHeight_percent="0.5"
-            tools:src="@drawable/ic_search_no_results" />
+            tools:layout_constraintHeight_percent="0.5" />
 
         <TextView
             android:id="@+id/emptyTitleView"
