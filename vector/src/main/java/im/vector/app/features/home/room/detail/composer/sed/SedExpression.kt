@@ -117,7 +117,7 @@ class SedExpression(
 
     /**
      * Flags the replacement as one span, narrowed by what it shares with the matched text at either end.
-     * Returns the output position of a pure deletion, which has no chars of its own to flag.
+     * Returns the output position of a pure deletion inside a word, which has no chars of its own to flag.
      */
     private fun markEdit(body: String, text: String, changed: BooleanArray, outChanged: BooleanArray, edit: Edit): Int? {
         val matchedLength = edit.inEnd - edit.inStart
@@ -133,7 +133,13 @@ class SedExpression(
 
         var start = edit.outStart + prefix
         var end = edit.outEnd - suffix
-        if (start == end) return if (matchedLength != replacedLength) start else null
+        if (start == end) {
+            if (matchedLength == replacedLength) return null
+            // Only a cut into a word marks it; removing whole words leaves the neighbors untouched.
+            val cutsLeft = start > 0 && !text[start - 1].isWhitespace() && !body[edit.inStart + prefix].isWhitespace()
+            val cutsRight = start < text.length && !text[start].isWhitespace() && !body[edit.inEnd - suffix - 1].isWhitespace()
+            return if (cutsLeft || cutsRight) start else null
+        }
         var trimmedStart = start
         var trimmedEnd = end
         while (trimmedStart < trimmedEnd && text[trimmedStart].isWhitespace()) trimmedStart++

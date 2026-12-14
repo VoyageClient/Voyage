@@ -99,7 +99,15 @@ class SedExpressionTest {
         highlighted("s/devolve/evolve/", "great tung's lineage devolve to a cat") shouldBeEqualTo
                 "great tung&#39;s lineage <u>evolve</u> to a cat"
         highlighted("s/worlds/world/", "hello worlds") shouldBeEqualTo "hello <u>world</u>"
-        highlighted("s/two //", "one two three") shouldBeEqualTo "one <u>three</u>"
+        highlighted("s/wo//", "one two three") shouldBeEqualTo "one <u>t</u> three"
+        highlighted("s/o t//", "one two three") shouldBeEqualTo "one <u>twhree</u>"
+    }
+
+    @Test
+    fun `deleting whole words highlights nothing`() {
+        highlighted("s/two //", "one two three") shouldBeEqualTo "one three"
+        highlighted("s/ four//", "one two three four") shouldBeEqualTo "one two three"
+        highlighted("s/one //", "one two") shouldBeEqualTo "two"
     }
 
     @Test
