@@ -14,7 +14,6 @@ import android.view.ViewGroup
 import com.airbnb.mvrx.fragmentViewModel
 import com.airbnb.mvrx.withState
 import dagger.hilt.android.AndroidEntryPoint
-import im.vector.app.R
 import im.vector.app.core.extensions.cleanup
 import im.vector.app.core.extensions.configureWith
 import im.vector.app.core.platform.VectorBaseBottomSheetDialogFragment
@@ -47,11 +46,7 @@ class ViewReactionsBottomSheet :
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
         sharedActionViewModel = activityViewModelProvider.get(MessageSharedActionViewModel::class.java)
-        views.bottomSheetRecyclerView.configureWith(
-                epoxyController,
-                hasFixedSize = false,
-                dividerDrawable = R.drawable.divider_horizontal_on_secondary
-        )
+        views.bottomSheetRecyclerView.configureWith(epoxyController, hasFixedSize = false)
         views.bottomSheetTitle.text = context?.getString(CommonStrings.reactions)
         epoxyController.listener = this
     }
