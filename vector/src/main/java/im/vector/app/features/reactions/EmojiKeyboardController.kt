@@ -52,8 +52,11 @@ class EmojiKeyboardController(
         setSearchEnabled(false)
     }
     private val heightProvider = KeyboardHeightProvider(activity)
+    private val minKeyboardHeight get() = heightProvider.openThreshold
     private val prefs = activity.getSharedPreferences("emoji_panel", Context.MODE_PRIVATE)
-    private var lastKeyboardHeight = 0
+
+    // Portrait and landscape keyboards differ in height; indexed by [orientationSlot].
+    private val lastKeyboardHeights = IntArray(2)
     private var keyboardVisible = false
     private var paused = false
     private var showKeyboardOnResume = false
@@ -77,7 +80,21 @@ class EmojiKeyboardController(
     private val imeStateListener: (Int, Boolean) -> Unit = { height, animating ->
         if (!animating) {
             val measuredHeight = heightProvider.currentKeyboardHeight
-            updateKeyboardVisibility(if (height > 0 && measuredHeight > MIN_KEYBOARD_HEIGHT) measuredHeight else height)
+            updateKeyboardVisibility(if (height > 0 && measuredHeight > minKeyboardHeight) measuredHeight else height)
+        }
+    }
+
+    // A hardware keyboard, or a refused showSoftInput, never sends the IME in to take the strip over.
+    private val releaseUnclaimedStrip = object : Runnable {
+        override fun run() {
+            if (panelOpen || keyboardVisible) return
+            if (hostActivity?.isImeAnimating == true) {
+                editText.postDelayed(this, 100L)
+                return
+            }
+            panelHost.awaitingKeyboard = false
+            setPanelDrawn(false)
+            releaseStrip()
         }
     }
 
@@ -124,28 +141,40 @@ class EmojiKeyboardController(
             // any debounce, so leave the strip alone until the key comes up.
             if (!backspaceHeld) onKeyboardHeight(height)
         }
+        panelHost.onWidthChanged = {
+            // Mid hand-off to the keyboard, the strip is measured against a full height the resize just discarded.
+            if (panelOpen) {
+                panelHost.setDesiredStripHeight(stripHeight())
+            } else {
+                panelHost.awaitingKeyboard = false
+                setPanelDrawn(false)
+                releaseStrip()
+            }
+        }
         panelHost.post { heightProvider.start() }
     }
 
     private fun onKeyboardHeight(height: Int) {
         if (usesNativeImeState) hostActivity?.updateMeasuredComposerImeHeight(height)
         else updateKeyboardVisibility(height)
-        if (height > MIN_KEYBOARD_HEIGHT) {
-            if (height != lastKeyboardHeight) prefs.edit { putInt(PREF_KEYBOARD_HEIGHT, height) }
-            lastKeyboardHeight = height
+        if (height > minKeyboardHeight) {
+            val slot = orientationSlot()
+            if (height != lastKeyboardHeights[slot]) prefs.edit { putInt(keyboardHeightPref(slot), height) }
+            lastKeyboardHeights[slot] = height
             if (stripReserved) panelHost.setDesiredStripHeight(stripHeight())
-            // The panel stays drawn until the keyboard is actually over it, so the strip is never a hole.
-            if (!panelOpen) setPanelDrawn(false)
         } else if (stripReserved && !panelOpen) {
             // Keyboard gone with no panel to take its place: give the space back to the timeline.
             setPanelDrawn(false)
             releaseStrip()
+        } else if (stripReserved) {
+            // The navigation bar height may have just been (re)measured, e.g. after a rotation.
+            panelHost.setDesiredStripHeight(stripHeight())
         }
     }
 
     private fun updateKeyboardVisibility(height: Int) {
         val wasVisible = keyboardVisible
-        keyboardVisible = height > MIN_KEYBOARD_HEIGHT
+        keyboardVisible = height > minKeyboardHeight
         if (wasVisible != keyboardVisible) {
             KeyboardDebug.log {
                 "EmojiKbd visibility $wasVisible->$keyboardVisible height=$height panelOpen=$panelOpen paused=$paused " +
@@ -153,6 +182,12 @@ class EmojiKeyboardController(
             }
         }
         if (keyboardVisible && editText.hasFocus()) keyboardRestoreSuppressed = false
+        // Only once settled: the panel stays drawn until the keyboard is fully over it, so the strip is never a hole.
+        if (keyboardVisible && !panelOpen) {
+            panelHost.awaitingKeyboard = false
+            setPanelDrawn(false)
+            releaseStrip()
+        }
         if (keyboardVisible || panelOpen) {
             if (keyboardVisible && !paused && !keyboardRestoreSuppressed) {
                 setAutomaticKeyboardRestore(true)
@@ -175,6 +210,8 @@ class EmojiKeyboardController(
     }
 
     private fun show() {
+        editText.removeCallbacks(releaseUnclaimedStrip)
+        panelHost.awaitingKeyboard = false
         // Rebuild each time so pack enable/disable (and edits) reflect without re-entering the room.
         reload()
         panelOpen = true
@@ -189,7 +226,10 @@ class EmojiKeyboardController(
         if (!panelOpen) return
         panelOpen = false
         // Left drawn until the IME reports in: the keyboard slides in over it instead of over a gap.
+        panelHost.awaitingKeyboard = true
         showKeyboardOnComposer()
+        editText.removeCallbacks(releaseUnclaimedStrip)
+        editText.postDelayed(releaseUnclaimedStrip, UNCLAIMED_STRIP_TIMEOUT_MS)
         onVisibilityChanged(false)
     }
 
@@ -203,6 +243,8 @@ class EmojiKeyboardController(
         editText.removeCallbacks(recordKeyboardDismissal)
         editText.removeCallbacks(restoreKeyboardAfterFocus)
         editText.removeCallbacks(releaseKeyboardRestoreHold)
+        editText.removeCallbacks(releaseUnclaimedStrip)
+        panelHost.awaitingKeyboard = false
         hostActivity?.isRestoringComposerKeyboard = false
         panelOpen = false
         setPanelDrawn(false)
@@ -220,6 +262,9 @@ class EmojiKeyboardController(
         editText.removeCallbacks(hideKeyboardAfterPause)
         hostActivity?.removeImeStateListener(imeStateListener)
         panelHost.onWindowFocusRestored = null
+        panelHost.onWidthChanged = null
+        panelHost.awaitingKeyboard = false
+        editText.removeCallbacks(releaseUnclaimedStrip)
         editText.removeCallbacks(recordKeyboardDismissal)
         panelOpen = false
         setPanelDrawn(false)
@@ -235,15 +280,23 @@ class EmojiKeyboardController(
      * What the window has already surrendered to the IME is subtracted by the host at measure time.
      */
     private fun stripHeight(): Int {
-        val keyboardHeight = lastKeyboardHeight.takeIf { it > MIN_KEYBOARD_HEIGHT } ?: rememberedKeyboardHeight()
-        return (keyboardHeight - heightProvider.navigationBarHeight).coerceAtLeast(MIN_KEYBOARD_HEIGHT)
+        val keyboardHeight = lastKeyboardHeights[orientationSlot()].takeIf { it > minKeyboardHeight } ?: rememberedKeyboardHeight()
+        // The insets path pads the root by exactly this; the popup only re-measures it with the keyboard down.
+        val navigationBar = if (usesNativeImeState) hostActivity?.navigationBarBottomInset ?: 0 else heightProvider.navigationBarHeight
+        return (keyboardHeight - navigationBar).coerceAtLeast(minKeyboardHeight)
     }
 
     private fun rememberedKeyboardHeight(): Int {
         val screenHeight = heightProvider.screenHeight()
-        return prefs.getInt(PREF_KEYBOARD_HEIGHT, (screenHeight * DEFAULT_KEYBOARD_FRACTION).toInt())
-                .coerceIn(MIN_KEYBOARD_HEIGHT, (screenHeight * MAX_KEYBOARD_FRACTION).toInt())
+        val slot = orientationSlot()
+        val defaultFraction = if (slot == 1) DEFAULT_LANDSCAPE_KEYBOARD_FRACTION else DEFAULT_KEYBOARD_FRACTION
+        return prefs.getInt(keyboardHeightPref(slot), (screenHeight * defaultFraction).toInt())
+                .coerceIn(minKeyboardHeight, (screenHeight * MAX_KEYBOARD_FRACTION).toInt())
     }
+
+    private fun orientationSlot() = if (heightProvider.isLandscape()) 1 else 0
+
+    private fun keyboardHeightPref(slot: Int) = if (slot == 1) PREF_KEYBOARD_HEIGHT_LANDSCAPE else PREF_KEYBOARD_HEIGHT
 
     private fun setPanelDrawn(drawn: Boolean) {
         if (pickerView.isVisible == drawn) return
@@ -386,9 +439,13 @@ class EmojiKeyboardController(
     }
 
     companion object {
-        private const val MIN_KEYBOARD_HEIGHT = 150
         private const val PREF_KEYBOARD_HEIGHT = "keyboard_height"
+        private const val PREF_KEYBOARD_HEIGHT_LANDSCAPE = "keyboard_height_landscape"
+        private const val UNCLAIMED_STRIP_TIMEOUT_MS = 1000L
         private const val DEFAULT_KEYBOARD_FRACTION = 0.4f
+
+        // Landscape keyboards keep their key height, so they take far more of the short side.
+        private const val DEFAULT_LANDSCAPE_KEYBOARD_FRACTION = 0.55f
         private const val MAX_KEYBOARD_FRACTION = 0.6f
     }
 }

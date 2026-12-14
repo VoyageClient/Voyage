@@ -39,6 +39,9 @@ class KeyboardHeightProvider(private val activity: Activity) : PopupWindow(activ
     private var lastScreenHeight = screenHeight()
     val currentKeyboardHeight: Int get() = lastHeight
 
+    // In dp: a 48dp three-button navigation bar is already ~170px at xxxhdpi.
+    val openThreshold = (KEYBOARD_OPEN_THRESHOLD_DP * activity.resources.displayMetrics.density).toInt()
+
     init {
         contentView = popupView
         // Resize-only: STATE_ALWAYS_VISIBLE would re-raise the IME on every resume targeted at this
@@ -67,7 +70,11 @@ class KeyboardHeightProvider(private val activity: Activity) : PopupWindow(activ
      * The full display height, nav bar included. The 0-width popup's own rootView height is NOT it, and
      * (screenHeight - visibleFrame.bottom) would go negative without the real metrics.
      */
-    fun screenHeight(): Int {
+    fun screenHeight(): Int = realMetrics().heightPixels
+
+    fun isLandscape(): Boolean = realMetrics().let { it.widthPixels > it.heightPixels }
+
+    private fun realMetrics(): android.util.DisplayMetrics {
         val metrics = android.util.DisplayMetrics()
         @Suppress("DEPRECATION")
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.JELLY_BEAN_MR1) {
@@ -75,7 +82,7 @@ class KeyboardHeightProvider(private val activity: Activity) : PopupWindow(activ
         } else {
             activity.windowManager.defaultDisplay.getMetrics(metrics)
         }
-        return metrics.heightPixels
+        return metrics
     }
 
     private fun handleOnGlobalLayout() {
@@ -89,7 +96,7 @@ class KeyboardHeightProvider(private val activity: Activity) : PopupWindow(activ
         }
         val keyboardHeight = screenHeight - rect.bottom
         // Keyboard closed: what's left below the visible frame is just the bottom system bar.
-        if (keyboardHeight in 0 until KEYBOARD_OPEN_THRESHOLD) {
+        if (keyboardHeight in 0 until openThreshold) {
             navigationBarHeight = keyboardHeight
         }
         if (keyboardHeight != lastHeight) {
@@ -100,6 +107,6 @@ class KeyboardHeightProvider(private val activity: Activity) : PopupWindow(activ
     }
 
     companion object {
-        private const val KEYBOARD_OPEN_THRESHOLD = 150
+        private const val KEYBOARD_OPEN_THRESHOLD_DP = 80
     }
 }

@@ -949,6 +949,7 @@ abstract class VectorBaseActivity<VB : ViewBinding> : AppCompatActivity(), Maver
                 }
                 imeAnimationBaseBottom
             }
+            isImeAnimating && imeAnimationRooms.any { it.awaitingKeyboard } -> v.paddingBottom
             // A held keyboard padding is only right at the width it was taken at.
             (isRestoringComposerKeyboard || holdImeSpace || (holdForSystemWindow && v.paddingBottom > desiredBottom)) &&
                     v.width == lastImePaddingWidth -> v.paddingBottom

@@ -10,6 +10,7 @@ package im.vector.app.features.reactions
 import android.content.Context
 import android.content.ContextWrapper
 import android.graphics.Rect
+import android.os.Build
 import android.util.AttributeSet
 import android.view.View
 import android.view.ViewGroup
@@ -17,6 +18,7 @@ import android.widget.LinearLayout
 import androidx.core.view.ViewCompat
 import im.vector.app.R
 import im.vector.app.core.platform.VectorBaseActivity
+import im.vector.app.core.utils.KeyboardDebug
 
 /** Keeps the emoji panel and IME sharing space within the same measurement pass. */
 class EmojiPanelHostLayout @JvmOverloads constructor(
@@ -56,13 +58,22 @@ class EmojiPanelHostLayout @JvmOverloads constructor(
     }
 
     private var desiredStripHeight = 0
-    private var unshrunkHeight = 0
+    private val keyboardSpace = KeyboardSpaceTracker()
+    private var takenByKeyboard = 0
     private var frozenHeight = 0
     private var frozenWidth = 0
     private var windowFocused = true
     private var incomingHeight = 0
 
     internal var onWindowFocusRestored: (() -> Unit)? = null
+
+    internal var onWidthChanged: (() -> Unit)? = null
+
+    // The panel just closed and the keyboard is sliding in over it: the activity holds the root padding
+    // so the strip stays put until the keyboard is fully up, then both swap in one layout pass.
+    internal var awaitingKeyboard = false
+
+    private val hostActivity by lazy { hostActivity() }
 
     internal val isHeightFrozen: Boolean get() = frozenHeight != 0
 
@@ -148,8 +159,7 @@ class EmojiPanelHostLayout @JvmOverloads constructor(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        // Rotation or a multi-window resize: the old full height means nothing now.
-        if (w != oldw) unshrunkHeight = 0
+        if (w != oldw && oldw != 0) onWidthChanged?.let { post(it) }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
@@ -164,16 +174,50 @@ class EmojiPanelHostLayout @JvmOverloads constructor(
             }
         }
         val heightSpec = if (frozenHeight != 0) MeasureSpec.makeMeasureSpec(frozenHeight, MeasureSpec.EXACTLY) else heightMeasureSpec
-        val available = MeasureSpec.getSize(heightSpec)
-        if (available > unshrunkHeight) unshrunkHeight = available
-        val takenByKeyboard = (unshrunkHeight - available).coerceAtLeast(0)
+        // A frozen height is the layout from before the hold, so is the keyboard's share of it.
+        if (frozenHeight == 0) takenByKeyboard = keyboardSpaceInWindow(MeasureSpec.getSize(widthMeasureSpec), incomingHeight)
         val height = (desiredStripHeight - takenByKeyboard).coerceAtLeast(0)
         // In-place so this measure pass uses it; assigning layoutParams would schedule another one.
-        stripView?.layoutParams?.let { if (it.height != height) it.height = height }
+        stripView?.layoutParams?.let {
+            if (it.height != height) {
+                KeyboardDebug.log { "PanelHost strip ${it.height}->$height desired=$desiredStripHeight taken=$takenByKeyboard frozen=$frozenHeight" }
+                it.height = height
+            }
+        }
         super.onMeasure(widthMeasureSpec, heightSpec)
+    }
+
+    private fun keyboardSpaceInWindow(width: Int, incomingHeight: Int): Int {
+        val root = hostActivity?.rootView
+        return keyboardSpace.measure(
+                width = width,
+                // Root padding counted back in: mid-rotation it briefly keeps the old orientation's insets.
+                windowHeight = incomingHeight + (root?.paddingTop ?: 0) + (root?.paddingBottom ?: 0),
+                rootPaddingBottom = root?.paddingBottom ?: 0,
+                navigationBarInset = hostActivity?.navigationBarBottomInset ?: 0,
+                windowResizesForIme = Build.VERSION.SDK_INT < Build.VERSION_CODES.R,
+        )
     }
 
     companion object {
         private const val FREEZE_GRACE_MS = 600L
+    }
+}
+
+/**
+ * Space the IME already has inside the window: root padding beyond the navigation bar (the API 30+ insets
+ * path), plus however far adjustResize has shrunk the window below its keyboard-free height.
+ */
+internal class KeyboardSpaceTracker {
+    private var fullWindowHeight = 0
+    private var fullWindowWidth = 0
+
+    fun measure(width: Int, windowHeight: Int, rootPaddingBottom: Int, navigationBarInset: Int, windowResizesForIme: Boolean): Int {
+        if (width != fullWindowWidth || !windowResizesForIme || windowHeight > fullWindowHeight) {
+            fullWindowWidth = width
+            fullWindowHeight = windowHeight
+        }
+        val imePadding = (rootPaddingBottom - navigationBarInset).coerceAtLeast(0)
+        return fullWindowHeight - windowHeight + imePadding
     }
 }
