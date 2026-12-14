@@ -56,6 +56,7 @@ import im.vector.app.core.utils.ExpandingBottomSheetBehavior
 import im.vector.app.core.utils.KeyboardDebug
 import im.vector.app.core.utils.PERMISSIONS_FOR_VOICE_MESSAGE
 import im.vector.app.core.utils.checkPermissions
+import im.vector.app.core.utils.clearStaleFocus
 import im.vector.app.core.utils.onPermissionDeniedDialog
 import im.vector.app.core.utils.registerForPermissionsResult
 import im.vector.app.databinding.FragmentComposerBinding
@@ -973,6 +974,8 @@ class MessageComposerFragment : VectorBaseFragment<FragmentComposerBinding>(), A
                 // The tap's own showSoftInput runs after this listener; check whether it took.
                 if (action == MotionEvent.ACTION_UP) v.postDelayed({ KeyboardDebug.log { "Composer touch settled ${KeyboardDebug.state(v)}" } }, 600L)
             }
+            // Lets the tap's own requestFocus reconnect the IME.
+            if (action == MotionEvent.ACTION_DOWN) v.clearStaleFocus()
             if (emojiKeyboardController?.isShowing == true) emojiKeyboardController?.dismiss()
             false
         }

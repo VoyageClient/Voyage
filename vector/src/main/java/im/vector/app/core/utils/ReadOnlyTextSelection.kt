@@ -335,9 +335,22 @@ class ReadOnlySelectionFocus(private val textView: TextView) {
         val previousFocus = focusBeforeSelection.takeIf { restorePreviousFocus }
         focusBeforeSelection = null
         if (!textView.isFocused) return
+        previousFocus?.clearStaleFocus()
         // Move focus in one step rather than clearing first, so the IME never sees an unfocused window
         if (previousFocus?.requestFocus() != true) textView.clearFocus()
     }
+}
+
+/**
+ * Clears a focused flag the window no longer tracks. Selecting message text can take focus without the
+ * root's focus chain following, leaving the editor flagged once that chain is cleared; requestFocus()
+ * then no-ops and the IME can never reconnect. Returns whether it was stale.
+ */
+fun View.clearStaleFocus(): Boolean {
+    if (!isFocused || rootView?.findFocus() === this) return false
+    KeyboardDebug.log { "clearStaleFocus ${KeyboardDebug.name(this)} rootFocus=${KeyboardDebug.name(rootView?.findFocus())}" }
+    clearFocus()
+    return true
 }
 
 /**
