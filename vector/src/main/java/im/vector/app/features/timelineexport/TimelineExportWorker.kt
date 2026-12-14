@@ -96,16 +96,20 @@ class TimelineExportWorker @Inject constructor(
                 if (height > Int.MAX_VALUE || height <= 0) throw ExportSizeException(8000)
                 val boundaries = document.boundaries(options.width)
                 val parts = ExportSplitPlanner.split(boundaries, height.toInt(), options.maxHeight)
-                if (options.format == "WEBP") {
+                val animatedParts = if (options.format != "WEBP") emptySet() else parts.filterTo(hashSetOf()) { part ->
+                    renderer.isAnimated(document, (part.top / scale).toInt(), ((part.top + part.height) / scale).toInt() + 1)
+                }
+                if (animatedParts.isNotEmpty()) {
                     val budget = (Runtime.getRuntime().maxMemory() / 6).coerceAtMost(64L * 1024 * 1024)
                     val allowedHeight = minOf(16383L, budget / (options.width * 4L)).toInt().coerceAtLeast(1)
-                    if (options.width > 16383 || parts.any { it.height > allowedHeight }) throw ExportSizeException(allowedHeight)
+                    if (options.width > 16383 || animatedParts.any { it.height > allowedHeight }) throw ExportSizeException(allowedHeight)
                 }
                 for ((index, part) in parts.withIndex()) {
                     coroutineContext.ensureActive()
                     val suffix = if (parts.size > 1) "_%03d".format(Locale.ROOT, index + 1) else ""
-                    val file = File(directory, state.name + suffix + if (options.format == "WEBP") ".webp" else ".png")
-                    if (options.format == "WEBP") writeWebp(document, part, options, file) { frame, frames ->
+                    val animated = part in animatedParts
+                    val file = File(directory, state.name + suffix + if (animated) ".webp" else ".png")
+                    if (animated) writeWebp(document, part, options, file) { frame, frames ->
                         report(25 + ((index + frame.toDouble() / frames.coerceAtLeast(1)) * 65 / parts.size).toInt())
                     } else writePng(document, part, options, file) { strip, strips ->
                         report(25 + ((index + strip.toDouble() / strips.coerceAtLeast(1)) * 65 / parts.size).toInt())

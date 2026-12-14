@@ -1937,9 +1937,9 @@ class TimelineExportTest {
         fun descendants(view: android.view.View): List<android.view.View> = listOf(view) +
                 ((view as? android.view.ViewGroup)?.let { group -> (0 until group.childCount).flatMap { descendants(group.getChildAt(it)) } } ?: emptyList())
         val tools = descendants(editor).filterIsInstance<com.google.android.material.floatingactionbutton.FloatingActionButton>()
-        assertEquals(4, tools.size)
+        assertEquals(5, tools.size)
         assertEquals(listOf(im.vector.lib.strings.CommonStrings.export_appearance, im.vector.lib.strings.CommonStrings.settings_category_timeline,
-                im.vector.lib.strings.CommonStrings.export_privacy, im.vector.lib.strings.CommonStrings.export_save).map { context.getString(it) },
+                im.vector.lib.strings.CommonStrings.export_privacy, im.vector.lib.strings.CommonStrings.export_output, im.vector.lib.strings.CommonStrings.export_save).map { context.getString(it) },
                 tools.map { it.contentDescription.toString() })
         fun center(view: android.view.View): Int {
             var x = view.width / 2

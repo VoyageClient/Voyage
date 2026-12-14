@@ -4571,6 +4571,7 @@
     <string name="export_discard_message">Discard this export draft and its appearance settings?</string>
     <string name="export_appearance">Appearance</string>
     <string name="export_privacy">Privacy</string>
+    <string name="export_output">Output</string>
     <string name="export_undo">Undo</string>
     <string name="export_redo">Redo</string>
     <string name="export_preparing">Preparing export…</string>

@@ -25,6 +25,7 @@ interface StaticTimelineHost {
     val messageTextColor: Int
     val uncoloredNames: Boolean
     val codePalette: CodePalette? get() = null
+    val livePlayback: Boolean get() = false
     fun resolveColor(attribute: Int): Int
     fun identityColor(item: MatrixItem): Int?
     fun hasImage(url: String): Boolean

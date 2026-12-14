@@ -4245,4 +4245,5 @@
     <string name="settings_swipe_farther">اسحب أكثر وأبقِ إصبعك على الشاشة</string>
     <string name="settings_show_timestamp_on_every_message">الوقت على كل رسالة</string>
     <string name="settings_show_timestamp_on_every_message_summary">اعرض الوقت على كل رسالة، وليس على أول رسالة في المجموعة فقط.</string>
+    <string name="export_output">الإخراج</string>
 </resources>

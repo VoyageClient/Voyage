@@ -287,7 +287,7 @@ class ImageContentRenderer @Inject constructor(
         )
                 .addListener(listener(isFallback = false))
                 .placeholder(placeholder)
-                .intoView(imageView, animate = animate && imageView.timelineHost() == null, freshKey = freshKeyIf(restartsWedgedRender))
+                .intoView(imageView, animate = animate && !imageView.freezesAnimation(), freshKey = freshKeyIf(restartsWedgedRender))
     }
 
     /**
@@ -610,7 +610,7 @@ class ImageContentRenderer @Inject constructor(
         val restartsWedgedRender = restartsWedgedRender(last, data, mode)
         imageView.setTag(R.id.image_renderer_last_render, thisRender)
         imageView.startRender()
-        val animate = animates(mode) && imageView.timelineHost() == null
+        val animate = animates(mode) && !imageView.freezesAnimation()
         // Retrying: keep the glyph up for the duration rather than dropping to the blank loading
         // fill, which reads as the failure state vanishing every time the row rebinds.
         val retryingFailed = !fromRetryTap && failedMediaTracker.isFailed(data.url)
@@ -1378,3 +1378,4 @@ class ImageContentRenderer @Inject constructor(
 }
 
 private fun ImageView.timelineHost() = context.staticTimelineHost() ?: TimelineRenderingScope.current()
+private fun ImageView.freezesAnimation() = timelineHost()?.livePlayback == false

@@ -3914,4 +3914,5 @@
     <string name="settings_swipe_farther">مزید سوائپ کریں اور انگلی وہیں رکھیں</string>
     <string name="settings_show_timestamp_on_every_message">ہر پیغام پر وقت</string>
     <string name="settings_show_timestamp_on_every_message_summary">صرف گروپ کے پہلے پیغام پر نہیں بلکہ ہر پیغام پر وقت دکھائیں۔</string>
+    <string name="export_output">آؤٹ پٹ</string>
 </resources>

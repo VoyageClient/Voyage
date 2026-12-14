@@ -73,6 +73,7 @@ import im.vector.app.features.html.EmoteImageSpan
 import im.vector.app.features.html.EventHtmlRenderer
 import im.vector.app.features.media.ImageContentRenderer
 import im.vector.app.features.media.MediaContentRevealManager
+import im.vector.app.features.settings.AvatarShape
 import im.vector.app.features.themes.BubbleThemeUtils
 import im.vector.lib.animatedimage.AnimatedImageReader
 import im.vector.lib.core.utils.epoxy.charsequence.EpoxyCharSequence
@@ -80,8 +81,12 @@ import im.vector.lib.core.utils.epoxy.charsequence.toEpoxyCharSequence
 import im.vector.lib.strings.CommonPlurals
 import im.vector.lib.strings.CommonStrings
 import io.noties.markwon.image.AsyncDrawableSpan
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.isActive
@@ -123,6 +128,9 @@ class TimelineExportRenderer @Inject constructor(
             override fun sizeOf(key: String, value: Bitmap): Int = value.width * value.height * 4
         }
         val animationTimes = HashMap<String, Int>()
+        val players = HashMap<String, Job>()
+        val playerFrames = java.util.concurrent.ConcurrentHashMap<String, Bitmap>()
+        val playerScope = CoroutineScope(SupervisorJob() + playerLane)
         val failedImages = Collections.synchronizedSet(mutableSetOf<String>())
         val assetsByPath = snapshot.assets.associateBy { it.path }
         val eventsById = snapshot.events.associateBy { it.id }
@@ -172,7 +180,7 @@ class TimelineExportRenderer @Inject constructor(
             context.onResourceChanged = null
             released = true
             Timber.d("ExportTrace document release cachedRows=%d cachedImageBytes=%d createdViews=%d reusedViews=%d", bound.size(), images.size(), createdViews, reusedViews)
-            bound.evictAll(); recycled.clear(); images.evictAll()
+            bound.evictAll(); recycled.clear(); images.evictAll(); playerScope.cancel(); players.clear(); playerFrames.clear()
         }
         fun invalidateImages() { context.refreshImages() }
         lateinit var configureView: (Int, View) -> Unit
@@ -240,7 +248,7 @@ class TimelineExportRenderer @Inject constructor(
 
     @Suppress("UNCHECKED_CAST")
     suspend fun layout(context: Context, snapshot: TimelineExportSnapshot, directory: File, previousDocument: Document? = null, reuseMeasurements: Boolean = false,
-                       sheet: Sheet? = null, progress: (Int, Int) -> Unit = { _, _ -> }): Document = withContext(Dispatchers.Default) {
+                       sheet: Sheet? = null, livePlayback: Boolean = false, progress: (Int, Int) -> Unit = { _, _ -> }): Document = withContext(Dispatchers.Default) {
         val revisions = sheet == Sheet.Revisions
         val startedAt = SystemClock.elapsedRealtime()
         val phase = AtomicReference("models")
@@ -264,6 +272,7 @@ class TimelineExportRenderer @Inject constructor(
             val document = Document(snapshot, directory, (snapshot.options.layoutWidth * density).roundToInt(), density).also { it.sheet = sheet }
             val people = document.peopleById
             document.context = TimelineExportContext(context, snapshot.options, people, document.eventsById, document::bitmap, avatars, directory, document.assetsByPath.keys)
+            document.context.livePlayback = livePlayback
             withContext(TimelineRenderingScope.element(document.context)) {
                 previousDocument?.images?.snapshot()?.forEach { (path, bitmap) -> document.images.put(path, bitmap) }
                 val o = snapshot.options
@@ -625,11 +634,7 @@ class TimelineExportRenderer @Inject constructor(
         }
     }
 
-    suspend fun prepareAssets(document: Document, timeMs: Int = 0, top: Int = 0, bottom: Int = document.height, waitForMedia: Boolean = true, bindRows: Boolean = true) = withContext(Dispatchers.IO) {
-        val boundViews = withContext(Dispatchers.Main) {
-            if (bindRows) document.visibleRows(top, bottom).map { document.boundView(it.first) } else emptyList()
-        }
-        if (waitForMedia) withContext(Dispatchers.Main) { document.context.awaitMedia(boundViews); document.remeasureDirtyRows() }
+    private fun assetPaths(document: Document, top: Int, bottom: Int): Set<String> {
         val paths = linkedSetOf<String>()
         if (document.snapshot.options.roomHeader && document.visibleRows(top, bottom).any { it.first == 0 }) {
             document.topicImages.mapTo(paths) { it.attr("src") }
@@ -652,6 +657,31 @@ class TimelineExportRenderer @Inject constructor(
             event.extraAttachments.filterNot { it.hidden }.mapNotNullTo(paths) { it.path?.takeIf { path -> document.assetsByPath[path]?.animated == true } }
             document.inlineByEvent[event.id].orEmpty().forEach { paths.add(it.attr("src")) }
         }
+        return paths
+    }
+
+    fun isAnimated(document: Document, top: Int, bottom: Int): Boolean {
+        val options = document.snapshot.options
+        if (AvatarShape.values().firstOrNull { it.name == options.avatarShape }?.isAnimated == true && options.avatars != "HIDE") return true
+        val header = options.roomHeader && options.avatars != "HIDE" && document.visibleRows(top, bottom).any { it.first == 0 }
+        val paths = assetPaths(document, top, bottom) + listOfNotNull(document.snapshot.roomPerson?.avatar?.takeIf { header })
+        return paths.any { document.assetsByPath[it]?.animated == true }
+    }
+
+    suspend fun prepareAssets(
+            document: Document,
+            timeMs: Int = 0,
+            top: Int = 0,
+            bottom: Int = document.height,
+            waitForMedia: Boolean = true,
+            bindRows: Boolean = true,
+            preview: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
+        val boundViews = withContext(Dispatchers.Main) {
+            if (bindRows) document.visibleRows(top, bottom).map { document.boundView(it.first) } else emptyList()
+        }
+        if (waitForMedia) withContext(Dispatchers.Main) { document.context.awaitMedia(boundViews); document.remeasureDirtyRows() }
+        val paths = assetPaths(document, top, bottom).toMutableSet()
         document.snapshot.roomPerson?.avatar?.let(paths::add)
         var changed = false
         val maxDimension = kotlin.math.sqrt(document.images.maxSize() / 8.0).toInt().coerceIn(64, 1024)
@@ -664,6 +694,13 @@ class TimelineExportRenderer @Inject constructor(
             val imageLimit = if (path in document.avatarPaths && path !in document.fullMediaPaths) document.px(64).coerceIn(64, 256) else maxDimension
             if (asset?.animated == true) {
                 if (document.images.get(path) != null && document.animationTimes[path] == timeMs) continue
+                if (preview && document.context.livePlayback && path in document.fullMediaPaths) continue
+                if (preview) {
+                    if (path !in document.players) document.players[path] = play(document, file, path, imageLimit)
+                    val frame = document.playerFrames[path]
+                    if (frame != null && document.images.get(path) !== frame) { document.images.put(path, frame); changed = true }
+                    if (frame != null || document.images.get(path) != null) continue
+                }
                 var targetIndex = 0
                 var selected: Bitmap? = null
                 val jobContext = coroutineContext
@@ -713,11 +750,36 @@ class TimelineExportRenderer @Inject constructor(
                 if (image == null && fallback == null) document.failedImages.add(path)
             }
         }
+        if (preview) document.players.keys.filter { it !in paths }.forEach { stale -> document.players.remove(stale)?.cancel(); document.playerFrames.remove(stale) }
         // A cancelled pass may fill the cache before it can refresh the views.
         withContext(Dispatchers.Main) {
             document.context.animationTimeMs = timeMs
             document.invalidateImages()
             if (changed) Timber.d("ExportTrace asset views refreshed cachedBytes=%d", document.images.size())
+        }
+    }
+
+    fun stopPlayers(document: Document) {
+        document.context.setPlaybackActive(false)
+        document.players.values.forEach { it.cancel() }
+        document.players.clear()
+        document.playerFrames.clear()
+    }
+
+    // Seeking means decoding from the first frame, far too slow for live playback, so the preview streams each animation like the timeline does.
+    private fun play(document: Document, file: File, path: String, imageLimit: Int): Job = document.playerScope.launch {
+        val limit = minOf(PREVIEW_ANIMATION_SIZE, imageLimit)
+        while (isActive) {
+            val played = AnimatedImageReader.visitFrames(file, onHeader = { width, height, _, _ -> minOf(1f, limit.toFloat() / maxOf(width, height)) }) { frame, _, _ ->
+                ensureActive()
+                val startedAt = SystemClock.uptimeMillis()
+                val source = frame.bitmap
+                val scale = minOf(1f, limit.toFloat() / maxOf(source.width, source.height))
+                document.playerFrames[path] = if (scale < 1f) Bitmap.createScaledBitmap(source, (source.width * scale).roundToInt().coerceAtLeast(1),
+                        (source.height * scale).roundToInt().coerceAtLeast(1), true) else source.copy(Bitmap.Config.ARGB_8888, false)
+                Thread.sleep((frame.durationMs.coerceAtLeast(20) - (SystemClock.uptimeMillis() - startedAt)).coerceAtLeast(0))
+            }
+            if (!played) break
         }
     }
 
@@ -760,3 +822,9 @@ class TimelineExportRenderer @Inject constructor(
         view.viewTreeObserver.dispatchOnPreDraw()
     }
 }
+
+private const val PREVIEW_ANIMATION_SIZE = 320
+
+// Players sleep between frames, so they get a small lane of their own rather than parking IO threads.
+@OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+private val playerLane = Dispatchers.IO.limitedParallelism(6)

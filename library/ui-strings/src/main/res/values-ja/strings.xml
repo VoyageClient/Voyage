@@ -3929,4 +3929,5 @@
     <string name="settings_swipe_farther">大きくスワイプしてそのまま押さえる</string>
     <string name="settings_show_timestamp_on_every_message">すべてのメッセージに時刻を表示</string>
     <string name="settings_show_timestamp_on_every_message_summary">グループの最初のメッセージだけでなく、すべてのメッセージに時刻を表示します。</string>
+    <string name="export_output">出力</string>
 </resources>

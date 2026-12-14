@@ -3933,4 +3933,5 @@
     <string name="settings_swipe_farther">滑動更遠並按住</string>
     <string name="settings_show_timestamp_on_every_message">每則訊息都顯示時間</string>
     <string name="settings_show_timestamp_on_every_message_summary">在每則訊息上顯示時間，而不只是一組訊息中的第一則。</string>
+    <string name="export_output">輸出</string>
 </resources>

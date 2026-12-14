@@ -4014,4 +4014,5 @@
     <string name="settings_swipe_farther">Balayer plus loin et maintenir le doigt sur l’écran</string>
     <string name="settings_show_timestamp_on_every_message">Heure sur chaque message</string>
     <string name="settings_show_timestamp_on_every_message_summary">Afficher l\'heure sur chaque message, pas seulement sur le premier d\'un groupe.</string>
+    <string name="export_output">Sortie</string>
 </resources>

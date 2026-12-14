@@ -4002,4 +4002,5 @@
     <string name="settings_swipe_farther">Deslizar más y mantener el dedo en la pantalla</string>
     <string name="settings_show_timestamp_on_every_message">Hora en cada mensaje</string>
     <string name="settings_show_timestamp_on_every_message_summary">Muestra la hora en cada mensaje, no solo en el primero de un grupo.</string>
+    <string name="export_output">Salida</string>
 </resources>

@@ -19,8 +19,6 @@ import android.util.TypedValue
 import android.view.MenuItem
 import android.view.View
 import android.widget.FrameLayout
-import android.widget.LinearLayout
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -85,8 +83,6 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
     private var discarded = false
     private val undo = ArrayDeque<TimelineExportOptions>()
     private val redo = ArrayDeque<TimelineExportOptions>()
-    private var outputPopup: AlertDialog? = null
-    private var outputSave: View? = null
     private var animatedDocument: TimelineExportRenderer.Document? = null
     private var activePanel = 1
     private val expandedSections = mutableMapOf<Int, MutableMap<Int, Boolean>>()
@@ -95,6 +91,8 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
     private var previewHtml = false
     private var htmlPreparation: Job? = null
     private var htmlRevision = -1L
+    private var htmlPendingRevision = -1L
+    private var formatChosen = false
     private var htmlSnapshot: TimelineExportSnapshot? = null
     private val permission = registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) finalizeExport() else showError(getString(CommonStrings.export_storage_permission))
@@ -135,7 +133,7 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
         status = editor.status
         frame = editor.previewContainer
         preview = editor.imagePreview
-        editor.exportButton.setOnClickListener { outputOptions() }
+        editor.exportButton.setOnClickListener { if (!finalizing) requestExport() }
         editor.exportButton.isEnabled = false
         editor.onPanelSelected = { index ->
             if (::draft.isInitialized && !finalizing) {
@@ -173,7 +171,7 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
                 accentName = options.accentName.takeUnless { it == "default" } ?: currentDefaults.accentName,
                 layoutWidth = currentDefaults.layoutWidth, phoneWidth = currentDefaults.phoneWidth, fontScale = currentDefaults.fontScale)))
         saveDraft()
-        activePanel = (savedInstanceState?.getInt("export-panel", 1) ?: 1).takeIf { it in 0..2 } ?: 1
+        activePanel = (savedInstanceState?.getInt("export-panel", 1) ?: 1).takeIf { it in 0..3 } ?: 1
         editor.selectPanel(activePanel, savedInstanceState?.getBoolean("export-panel-visible", false) ?: false, animate = false)
         refreshPanel(savedInstanceState?.getInt("export-panel-scroll", 0) ?: 0)
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
@@ -215,6 +213,10 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
         if (previewHtml == html) return
         previewHtml = html
         preview.isVisible = !html
+        if (html != (draft.options.format == "HTML") && draft.options.format != "JSON") {
+            val options = draft.options.forPreview(html, prepared?.hasAnimation() == true)
+            if (prepared != null) change(options, record = false) else { draft = draft.copy(options = options); saveDraft() }
+        }
         if (html) {
             animation?.cancel()
             if (htmlPreview == null) htmlPreview = ExportHtmlPreviewView(this).also { web ->
@@ -236,7 +238,8 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
     }
 
     private fun refreshHtml(snapshot: TimelineExportSnapshot) {
-        if (!previewHtml || htmlRevision == snapshot.draftRevision || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (!previewHtml || preparing || htmlRevision == snapshot.draftRevision || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
+        if (htmlPreparation?.isActive == true && htmlPendingRevision == snapshot.draftRevision) return
         if (htmlSnapshot?.let { it.copy(options = it.options.withOutput(snapshot.options), draftRevision = snapshot.draftRevision) == snapshot } == true) {
             htmlRevision = snapshot.draftRevision
             htmlSnapshot = snapshot
@@ -244,7 +247,9 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
         }
         val previous = htmlPreparation
         previous?.cancel()
+        htmlPendingRevision = snapshot.draftRevision
         htmlPreparation = lifecycleScope.launch {
+            val job = coroutineContext[Job]
             try {
                 previous?.cancelAndJoin()
                 delay(150)
@@ -252,7 +257,7 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
                 val startedAt = SystemClock.elapsedRealtime()
                 status.setText(CommonStrings.export_preparing)
                 val files = htmlExporter.write(this@TimelineExportActivity, snapshot, directory) { current, total ->
-                    runOnUiThread { status.text = getString(CommonStrings.export_layout_progress, current * 100 / total.coerceAtLeast(1)) }
+                    runOnUiThread { if (job?.isActive == true) status.text = getString(CommonStrings.export_layout_progress, current * 100 / total.coerceAtLeast(1)) }
                 }
                 val html = withContext(Dispatchers.IO) { java.io.File(directory, "messages.html").readText() }
                 if (previewHtml && prepared?.draftRevision == snapshot.draftRevision) {
@@ -264,16 +269,18 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
                 }
             } catch (cancelled: CancellationException) { throw cancelled } catch (failure: Exception) {
                 Timber.e(failure, "ExportTrace HTML preview preparation failed")
-                status.text = getString(CommonStrings.export_failed)
+                if (job?.isActive == true) status.text = getString(CommonStrings.export_failed)
             }
         }
     }
 
     private fun showCounts(snapshot: TimelineExportSnapshot) {
         val doc = preview.document ?: return
-        val scale = snapshot.options.width.toFloat() / doc.logicalWidth
-        val parts = ExportSplitPlanner.split(doc.boundaries(snapshot.options.width), (doc.height * scale).toInt().coerceAtLeast(1), snapshot.options.maxHeight)
-        status.text = getString(CommonStrings.export_counts, snapshot.events.size, draft.eventIds.size, parts.size)
+        val files = if (snapshot.options.format in setOf("HTML", "JSON")) 1 else {
+            val scale = snapshot.options.width.toFloat() / doc.logicalWidth
+            ExportSplitPlanner.split(doc.boundaries(snapshot.options.width), (doc.height * scale).toInt().coerceAtLeast(1), snapshot.options.maxHeight).size
+        }
+        status.text = getString(CommonStrings.export_counts, snapshot.events.size, draft.eventIds.size, files)
     }
 
     private fun setGroupExpanded(id: String, expanded: Boolean) {
@@ -306,6 +313,7 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
             preview.invalidate()
             refreshAnimation()
             if (previewHtml) refreshHtml(prepared!!)
+            if (!preparing && htmlPreparation?.isActive != true) showCounts(prepared!!)
         } else prepare()
     }
 
@@ -332,9 +340,9 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
         animation?.cancel()
         preparing = true
         editor.exportButton.isEnabled = false
-        outputSave?.isEnabled = false
         val request = draft
         preparation = lifecycleScope.launch {
+            val job = coroutineContext[Job]
             try {
                 previous?.join()
                 previousHtml?.join()
@@ -347,21 +355,25 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
                     var stage = ExportPreparationStage.LOADING_EVENTS
                     builder.build(session, request, directory, onStage = { next ->
                         stage = next
-                        if (next == ExportPreparationStage.COLLECTING_EMOJI) runOnUiThread { status.setText(CommonStrings.export_collecting_emoji) }
+                        if (next == ExportPreparationStage.COLLECTING_EMOJI) runOnUiThread { if (job?.isActive == true) status.setText(CommonStrings.export_collecting_emoji) }
                     }) { current, total -> runOnUiThread {
-                        if (stage != ExportPreparationStage.COLLECTING_EMOJI) status.text = getString(
+                        if (job?.isActive == true && stage != ExportPreparationStage.COLLECTING_EMOJI) status.text = getString(
                                 if (stage == ExportPreparationStage.LOADING_EVENTS) CommonStrings.export_loading_events else CommonStrings.export_processing, current, total)
                     } }
                 }
-                if (snapshot.options.format == "WEBP" && !snapshot.hasAnimation()) {
-                    draft = draft.copy(options = draft.options.copy(format = "PNG"))
-                    snapshot = snapshot.copy(options = snapshot.options.copy(format = "PNG"))
+                snapshot = snapshot.copy(options = snapshot.options.withOutput(draft.options))
+                val format = snapshot.options.format
+                val imageFormat = if (snapshot.hasAnimation()) "WEBP" else "PNG"
+                val fittingFormat = if (format == "WEBP" || (format == "PNG" && !formatChosen && !previewHtml)) imageFormat else format
+                if (fittingFormat != format) {
+                    draft = draft.copy(options = draft.options.copy(format = fittingFormat))
+                    snapshot = snapshot.copy(options = snapshot.options.copy(format = fittingFormat))
                     saveDraft()
                 }
                 val startedAt = SystemClock.elapsedRealtime()
                 val nextDocument = renderer.layout(this@TimelineExportActivity, snapshot, directory, preview.document,
-                        reuseMeasurements = reusable && sameGeometry(before!!.options, request.options), progress = { current, total ->
-                            runOnUiThread { status.text = getString(CommonStrings.export_layout_progress, current * 100 / total.coerceAtLeast(1)) }
+                        reuseMeasurements = reusable && sameGeometry(before!!.options, request.options), livePlayback = true, progress = { current, total ->
+                            runOnUiThread { if (job?.isActive == true) status.text = getString(CommonStrings.export_layout_progress, current * 100 / total.coerceAtLeast(1)) }
                         })
                 try { kotlinx.coroutines.currentCoroutineContext().ensureActive() } catch (cancelled: CancellationException) {
                     withContext(NonCancellable + Dispatchers.Main) { nextDocument.release() }
@@ -376,16 +388,14 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
                 showCounts(snapshot)
                 preparing = false
                 editor.exportButton.isEnabled = snapshot.events.isNotEmpty()
-                outputSave?.isEnabled = snapshot.events.isNotEmpty()
                 refreshAnimation()
-                if (activePanel == 0 || (activePanel == 2 && before?.redactionRecoveryAvailable != snapshot.redactionRecoveryAvailable)) refreshPanel()
+                if (activePanel == 0 || activePanel == 3 || (activePanel == 2 && before?.redactionRecoveryAvailable != snapshot.redactionRecoveryAvailable)) refreshPanel()
                 if (previewHtml) refreshHtml(snapshot)
             } catch (failure: CancellationException) {
                 Timber.w(failure, "ExportTrace preparation cancelled active=%s revision=%d", isActive, request.updatedAt)
                 if (!isActive) throw failure
                 preparing = false
                 editor.exportButton.isEnabled = false
-                outputSave?.isEnabled = false
                 status.setText(CommonStrings.export_failed)
             } catch (failure: Exception) {
                 Timber.e(failure, "Timeline export preview preparation failed")
@@ -405,45 +415,28 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
         lastViewport = null
         if (!preview.isVisible) return
         animation = lifecycleScope.launch {
-            var frame = 0
+            val startedAt = SystemClock.uptimeMillis()
             val animated = doc.snapshot.hasAnimation()
-            do {
-                val range = preview.visibleRange()
-                if (animated || range != lastViewport) renderer.prepareAssets(doc, if (animated) frame * 1000 / draft.options.fps.coerceAtLeast(1) else 0, range.first, range.second, waitForMedia = false)
-                if (animated || range != lastViewport) preview.invalidate()
-                lastViewport = range
-                frame++
-                delay(if (animated) 1000L / draft.options.fps.coerceAtLeast(1) else 80)
-            } while (isActive)
+            try {
+                do {
+                    doc.context.setPlaybackActive(animated)
+                    val range = preview.visibleRange()
+                    if (animated || range != lastViewport) {
+                        renderer.prepareAssets(doc, if (animated) (SystemClock.uptimeMillis() - startedAt).toInt() else 0, range.first, range.second,
+                                waitForMedia = false, preview = true)
+                        preview.invalidate()
+                    }
+                    lastViewport = range
+                    delay(if (animated) 1000L / draft.options.fps.coerceAtLeast(1) else 80)
+                } while (isActive)
+            } finally {
+                renderer.stopPlayers(doc)
+            }
         }
     }
 
     private val dialogContext: Context get() = androidx.appcompat.view.ContextThemeWrapper(this,
             ThemeUtils.getApplicationThemeRes(this))
-
-    private fun popup(title: Int, content: LinearLayout, dismissLabel: Int = CommonStrings.done): AlertDialog =
-            MaterialAlertDialogBuilder(dialogContext).setTitle(title)
-                    .setView(ScrollView(content.context).apply { addView(content) })
-                    .setNegativeButton(dismissLabel, null).create()
-
-    private fun outputOptions(usePreviewDefault: Boolean = true) {
-        if (finalizing) return
-        outputPopup?.dismiss()
-        if (usePreviewDefault) change(draft.options.forPreview(previewHtml, prepared?.hasAnimation() == true), record = false)
-        val content = LinearLayout(dialogContext).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, 0, dp(8)) }
-        buildControls(3, ExportControls(content.context, content, startInset = dp(24)))
-        outputPopup = popup(CommonStrings.export_save, content, android.R.string.cancel).apply {
-            setButton(AlertDialog.BUTTON_POSITIVE, getString(CommonStrings.export_save)) { _, _ -> }
-            setOnShowListener {
-                outputSave = getButton(AlertDialog.BUTTON_POSITIVE).apply {
-                    isEnabled = !preparing && prepared?.events?.isNotEmpty() == true
-                    setOnClickListener { if (!preparing) { dismiss(); requestExport() } }
-                }
-            }
-            show()
-        }
-        Timber.d("ExportTrace output popup opened format=%s", draft.options.format)
-    }
 
     private fun buildControls(index: Int, controls: ExportControls) {
         val startedAt = SystemClock.elapsedRealtime()
@@ -550,8 +543,9 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
                         (if (prepared?.hasAnimation() == true) listOf("WEBP" to CommonStrings.export_webp) else emptyList()) +
                         listOf("HTML" to CommonStrings.export_html, "JSON" to CommonStrings.export_json)
                 controls.choice(CommonStrings.export_format, formats, o.format) {
+                    formatChosen = true
                     change(draft.options.copy(format = it))
-                    outputOptions(usePreviewDefault = false)
+                    refreshPanel()
                 }
                 if (o.format == "HTML") {
                     controls.toggle(CommonStrings.export_single_html, o.singleHtml) { change(draft.options.copy(singleHtml = it)) }
@@ -632,7 +626,7 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
             val maxHeight = minOf(16383L, budget / (snapshot.options.width * 4L)).toInt().coerceAtLeast(1)
             val scale = snapshot.options.width.toFloat() / doc.logicalWidth
             val parts = ExportSplitPlanner.split(doc.boundaries(snapshot.options.width), (doc.height * scale).toInt(), snapshot.options.maxHeight)
-            if (parts.any { it.height > maxHeight }) {
+            if (parts.any { it.height > maxHeight && renderer.isAnimated(doc, (it.top / scale).toInt(), ((it.top + it.height) / scale).toInt() + 1) }) {
                 MaterialAlertDialogBuilder(dialogContext).setTitle(CommonStrings.export_size_limit).setMessage(getString(CommonStrings.export_size_limit_message, maxHeight))
                         .setPositiveButton(CommonStrings.export_split) { _, _ -> change(draft.options.copy(maxHeight = maxHeight)) }
                         .setNeutralButton(CommonStrings.export_smaller) { _, _ -> change(draft.options.copy(width = maxOf(240, draft.options.width / 2))) }
@@ -661,7 +655,6 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
         preparing = true
         editor.setEditingEnabled(false)
         updateHistoryActions()
-        outputPopup?.dismiss()
         status.setText(CommonStrings.export_preparing)
         val stagedId = UUID.randomUUID().toString()
         lifecycleScope.launch {
@@ -738,7 +731,6 @@ class TimelineExportActivity : VectorBaseActivity<ExportViewBinding>() {
         preparation?.cancel(); animation?.cancel(); htmlPreparation?.cancel()
         preview.document?.release()
         htmlPreview?.let { web -> web.stopLoading(); frame.removeView(web); web.destroy() }
-        outputPopup?.dismiss()
         super.onDestroy()
     }
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()

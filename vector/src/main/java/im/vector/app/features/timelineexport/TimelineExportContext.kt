@@ -13,6 +13,7 @@ import android.content.res.Configuration
 import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.graphics.drawable.Animatable
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
@@ -160,6 +161,8 @@ class TimelineExportContext(
     }
 
     var onResourceChanged: (() -> Unit)? = null
+    override var livePlayback = false
+    private var playbackActive = false
     private val mediaCompletions = WeakHashMap<ImageView, Deferred<Unit>>()
     private val mediaFrames = WeakHashMap<ImageView, String>()
     override fun resolveMedia(data: ImageContentRenderer.Data, view: ImageView): ImageContentRenderer.Data {
@@ -234,11 +237,28 @@ class TimelineExportContext(
     }
     fun refreshImages() {
         pillTargets.entries.toList().forEach { bindPill(it.key, it.value) }
-        mediaFrames.entries.toList().forEach { (view, path) -> bitmap(path)?.let { image ->
-            if ((view.drawable as? BitmapDrawable)?.bitmap !== image) view.setImageBitmap(image)
-        } }
+        mediaFrames.entries.toList().forEach { (view, path) ->
+            val current = view.drawable
+            if (livePlayback && current is Animatable) {
+                // Detached views report their drawables hidden, which pauses Glide's GIF and WebP drawables.
+                if (playbackActive) {
+                    if (!current.isVisible) current.setVisible(true, false)
+                    if (!current.isRunning) current.start()
+                }
+                return@forEach
+            }
+            bitmap(path)?.let { image ->
+                if ((current as? BitmapDrawable)?.bitmap !== image) view.setImageBitmap(image)
+            }
+        }
         avatarTargets.entries.toList().forEach { renderAvatar(it.value, it.key) }
         imageTargets.entries.toList().forEach { renderImage(it.value.url, it.key, it.value.hidden, it.value.eventId, it.value.emote) }
+    }
+
+    fun setPlaybackActive(active: Boolean) {
+        if (playbackActive == active) return
+        playbackActive = active
+        if (!active) mediaFrames.keys.toList().forEach { view -> (view.drawable as? Animatable)?.stop() }
     }
 
     private val pillTargets = WeakHashMap<PillImageSpan, MatrixItem>()

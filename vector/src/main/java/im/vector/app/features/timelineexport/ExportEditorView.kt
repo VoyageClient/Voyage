@@ -106,6 +106,7 @@ class ExportEditorView(context: Context) : LinearLayout(context) {
                 Triple(1, CommonStrings.export_appearance, R.drawable.ic_room_profile_personalization),
                 Triple(0, CommonStrings.settings_category_timeline, R.drawable.ic_room_profile_tune),
                 Triple(2, CommonStrings.export_privacy, R.drawable.ic_settings_root_security_privacy),
+                Triple(3, CommonStrings.export_output, R.drawable.ic_file),
         )
         tools.forEach { (index, label, icon) ->
             val button = FloatingActionButton(context).apply {
@@ -117,7 +118,7 @@ class ExportEditorView(context: Context) : LinearLayout(context) {
             }
             panelButtons[index] = button
             toolRow.addView(toolSlot(button, label).also { panelLabels[index] = it.getChildAt(1) as AppCompatTextView },
-                    LayoutParams(dp(64), -2).apply { rightMargin = dp(6) })
+                    LayoutParams(dp(60), -2).apply { rightMargin = dp(4) })
         }
         exportButton.apply {
             size = FloatingActionButton.SIZE_NORMAL
@@ -126,7 +127,7 @@ class ExportEditorView(context: Context) : LinearLayout(context) {
             backgroundTintList = ColorStateList.valueOf(accent.first)
             ImageViewCompat.setImageTintList(this, ColorStateList.valueOf(accent.second))
         }
-        toolRow.addView(toolSlot(exportButton, CommonStrings.export_save), LayoutParams(dp(64), -2))
+        toolRow.addView(toolSlot(exportButton, CommonStrings.export_save), LayoutParams(dp(60), -2))
         addView(toolRow, LayoutParams(-1, -2))
         selectPanel(1, false, animate = false)
     }
