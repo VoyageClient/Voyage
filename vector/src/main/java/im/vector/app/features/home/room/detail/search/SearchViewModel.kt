@@ -240,7 +240,7 @@ class SearchViewModel @AssistedInject constructor(
         startSearching(false)
     }
 
-    private fun startSearching(isNextBatch: Boolean, resetObservers: Boolean = false) = withState { state ->
+    private fun startSearching(isNextBatch: Boolean, resetObservers: Boolean = false): Unit = withState { state ->
         if (room == null) return@withState
         if (state.searchTerm == null) return@withState
 
@@ -288,7 +288,7 @@ class SearchViewModel @AssistedInject constructor(
         }
     }
 
-    private fun onSearchResultSuccess(searchResult: SearchResult, id: Int) = withState { state ->
+    private fun onSearchResultSuccess(searchResult: SearchResult, id: Int): Unit = withState { state ->
         DebugLog.i { "SEARCHDBG ui-apply stale=${id != requestId} incoming=${searchResult.results.orEmpty().size} existing=${state.searchResult.size}" }
         if (id != requestId) return@withState
         // An edited message can match as both its original and its (remapped) edit event; keep one.
@@ -299,13 +299,17 @@ class SearchViewModel @AssistedInject constructor(
 
         observeResults(searchResult.results.orEmpty())
 
+        val nextBatch = searchResult.nextBatch?.takeIf { it.isNotEmpty() }
+        // Page on under the centered spinner; the list's load-more row would show it top-aligned.
+        val keepPaging = accumulatedResult.isEmpty() && nextBatch != null
         setState {
             copy(
                     searchResult = accumulatedResult,
                     highlights = searchResult.highlights.orEmpty(),
-                    nextBatch = searchResult.nextBatch?.takeIf { it.isNotEmpty() },
-                    asyncSearchRequest = Success(Unit)
+                    nextBatch = nextBatch,
+                    asyncSearchRequest = if (keepPaging) Loading() else Success(Unit)
             )
         }
+        if (keepPaging) startSearching(isNextBatch = true)
     }
 }
