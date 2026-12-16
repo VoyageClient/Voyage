@@ -129,25 +129,45 @@ class VideoViewHolder constructor(itemView: View) :
 
             override fun onSurfaceTextureUpdated(texture: SurfaceTexture) {
                 if (AttachmentViewerDebug.enabled && textureUpdates++ < 8) logPlayback { "texture-update positionMs=${player?.positionMs}" }
-                // Not before the frame size is known: until it is, the transform is identity and
-                // the picture is stretched to the view bounds.
-                if (waitingForFirstFrame && isPrepared && videoWidth > 0 && videoHeight > 0) {
-                    revealVideo()
-                }
+                frameRendered = true
+                if (waitingForFirstFrame && isPrepared) revealOnceSized()
             }
         }
+    }
+
+    // Not before the frame size is known: until it is, the transform is identity and the picture
+    // is stretched to the view bounds.
+    private fun revealOnceSized() {
+        if (videoWidth > 0 && videoHeight > 0) revealVideo() else scheduleRevealFallback()
     }
 
     private fun revealVideo(stage: String = "first-frame") {
         logPlayback { stage }
         waitingForFirstFrame = false
-        itemView.removeCallbacks(revealFallback)
+        cancelRevealFallback()
         views.videoView.alpha = 1f
         views.videoThumbnailImage.isVisible = false
     }
 
     /** A video whose size never arrives would otherwise sit behind its poster for good. */
-    private val revealFallback = Runnable { if (waitingForFirstFrame) revealVideo("reveal-timeout") }
+    private val revealFallback = Runnable {
+        revealFallbackPending = false
+        if (waitingForFirstFrame) revealVideo("reveal-timeout")
+    }
+    private var revealFallbackPending = false
+    private var frameRendered = false
+
+    // Timed from the first rendered frame: the surface can arrive long after the player is ready.
+    private fun scheduleRevealFallback() {
+        if (revealFallbackPending) return
+        revealFallbackPending = true
+        itemView.postDelayed(revealFallback, REVEAL_FALLBACK_MS)
+    }
+
+    private fun cancelRevealFallback() {
+        revealFallbackPending = false
+        itemView.removeCallbacks(revealFallback)
+    }
 
     /** Aspect-fit transform of the raw video frame to view bounds. Recomputed when either changes. */
     private val baseMatrix = Matrix()
@@ -464,6 +484,7 @@ class VideoViewHolder constructor(itemView: View) :
         views.videoView.isVisible = true
         views.videoThumbnailImage.isVisible = true
         waitingForFirstFrame = true
+        frameRendered = false
         retainedFrame?.let { views.videoThumbnailImage.setImageBitmap(it) }
 
         // ExoPlayer can prepare during the enter transition, before the TextureView is visible.
@@ -481,7 +502,7 @@ class VideoViewHolder constructor(itemView: View) :
                 isPrepared = true
                 logPlayback { "ready" }
                 applyAspectMatrix()
-                itemView.postDelayed(revealFallback, REVEAL_FALLBACK_MS)
+                if (frameRendered && waitingForFirstFrame) revealOnceSized()
                 ensureTickTimer()
                 if (endFrameMs < 0) {
                     Thread({
@@ -562,7 +583,7 @@ class VideoViewHolder constructor(itemView: View) :
 
     private fun releasePlayer() {
         if (player != null) logPlayback { "release" }
-        itemView.removeCallbacks(revealFallback)
+        cancelRevealFallback()
         // Stop the tick timer FIRST so its captured player reference isn't used after release.
         stopTimer()
         // Only ever attached on KitKat+, where LoudnessEnhancer exists.
@@ -778,7 +799,7 @@ class VideoViewHolder constructor(itemView: View) :
         views.videoView.alpha = 1f
         views.videoThumbnailImage.isVisible = true
         waitingForFirstFrame = false
-        itemView.removeCallbacks(revealFallback)
+        cancelRevealFallback()
         videoWidth = 0f
         videoHeight = 0f
         videoRotation = 0
