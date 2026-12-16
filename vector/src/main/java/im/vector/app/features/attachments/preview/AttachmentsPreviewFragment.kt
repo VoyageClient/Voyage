@@ -150,6 +150,7 @@ class AttachmentsPreviewFragment :
     private val viewModel: AttachmentsPreviewViewModel by fragmentViewModel()
 
     private var lastScrolledIndex = -1
+    private var lastScrolledId: String? = null
     private var reorderingAttachments = false
     private var attachmentReorderHelper: ItemTouchHelper? = null
     private var backdropUri: Uri? = null
@@ -1029,11 +1030,13 @@ class AttachmentsPreviewFragment :
             }
             if (!reorderingAttachments) attachmentMiniaturePreviewController.setData(state)
             attachmentBigPreviewController.setData(state)
-            // Scrolling on every state emission would yank the pager out from under an in-progress
-            // swipe, now that playback changes also re-emit state.
-            if (state.currentAttachmentIndex != lastScrolledIndex) {
+            // Scrolling on every emission would yank the pager out from under a swipe; the id check
+            // catches a removal, which keeps the index but brings in another item.
+            val currentId = state.attachments.getOrNull(state.currentAttachmentIndex)?.let { state.stableIdOf(it) }
+            if (state.currentAttachmentIndex != lastScrolledIndex || currentId != lastScrolledId) {
                 if (lastScrolledIndex != -1) animateVideoControls = true
                 lastScrolledIndex = state.currentAttachmentIndex
+                lastScrolledId = currentId
                 views.attachmentPreviewerBigList.scrollToPosition(state.currentAttachmentIndex)
                 bigListSnapListener?.onScrolledProgrammatically(state.currentAttachmentIndex)
                 if (!reorderingAttachments) views.attachmentPreviewerMiniatureList.scrollToPosition(state.currentAttachmentIndex)
