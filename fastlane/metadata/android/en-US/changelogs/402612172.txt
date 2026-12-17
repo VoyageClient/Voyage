@@ -1,0 +1,8 @@
+• Let a jumped-to message move with the keyboard instead of snapping to the top
+• Split media looping per type and close the audio player after a track
+• Keep the upload preview pager on the selected item after a removal
+• Don't show a stretched first frame when opening a video
+• Drop the divider between rows in the reactions sheet
+• Reconnect the keyboard when the composer is left with stale focus
+• Keep the emoji panel exactly as tall as the keyboard
+…and 49 more
