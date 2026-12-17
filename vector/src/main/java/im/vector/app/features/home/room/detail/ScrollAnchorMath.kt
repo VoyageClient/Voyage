@@ -46,9 +46,12 @@ object ScrollAnchorMath {
             end: Int,
             alignment: ScrollAnchorAlignment,
     ): Int {
-        val shift = if (alignment == ScrollAnchorAlignment.TOP) start - previousStart else end - previousEnd
-        val visibleHeight = itemHeight.coerceIn(0, (end - start).coerceAtLeast(0))
-        return (top + shift).coerceIn(start, (end - visibleHeight).coerceAtLeast(start))
+        if (alignment == ScrollAnchorAlignment.TOP) {
+            val visibleHeight = itemHeight.coerceIn(0, (end - start).coerceAtLeast(0))
+            return (top + start - previousStart).coerceIn(start, (end - visibleHeight).coerceAtLeast(start))
+        }
+        // Follow the list's bottom edge; clamping would snap a row pushed partly off screen onto the top.
+        return top + end - previousEnd
     }
 
     fun currentOffset(endAfterPadding: Int, decoratedBottom: Int): Int = endAfterPadding - decoratedBottom

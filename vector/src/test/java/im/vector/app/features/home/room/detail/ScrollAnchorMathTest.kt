@@ -72,15 +72,10 @@ class ScrollAnchorMathTest {
     }
 
     @Test
-    fun `keyboard resize keeps the target visible instead of restoring it below the viewport`() {
-        val top = ScrollAnchorMath.rebaseTop(1426, 145, 0, 1782, 0, 1003, ScrollAnchorAlignment.CENTER)
-        top shouldBeEqualTo 647
-        ScrollAnchorMath.rebaseTop(top, 145, 0, 1003, 0, 1782, ScrollAnchorAlignment.CENTER) shouldBeEqualTo 1426
-    }
-
-    @Test
-    fun `shrinking below the target height keeps the beginning of the message visible`() {
-        ScrollAnchorMath.rebaseTop(300, 1154, 0, 1782, 0, 700, ScrollAnchorAlignment.CENTER) shouldBeEqualTo 0
+    fun `keyboard resize moves a centered target with the list and back`() {
+        val top = ScrollAnchorMath.rebaseTop(300, 145, 0, 1782, 0, 1003, ScrollAnchorAlignment.CENTER)
+        top shouldBeEqualTo -479
+        ScrollAnchorMath.rebaseTop(top, 145, 0, 1003, 0, 1782, ScrollAnchorAlignment.CENTER) shouldBeEqualTo 300
     }
 
     @Test
