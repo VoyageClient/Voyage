@@ -4290,6 +4290,10 @@
     <string name="command_unwatch_not_watched">You\'re not watching that room</string>
     <string name="settings_loop_videos_title">Loop videos</string>
     <string name="settings_loop_videos_summary">Start videos over from the beginning when they finish playing</string>
+    <string name="settings_loop_audio_title">Loop audio</string>
+    <string name="settings_loop_audio_summary">Start audio files over from the beginning when they finish playing</string>
+    <string name="settings_loop_voice_messages_title">Loop voice messages</string>
+    <string name="settings_loop_voice_messages_summary">Start voice messages over from the beginning when they finish playing</string>
     <string name="settings_category_message_composer">Message composer</string>
     <string name="settings_linkify_msc_references">Linkify MSCs</string>
     <string name="settings_linkify_msc_references_summary">Linkify MSCs in sent messages so that other clients can open them, rather than relying on render-side linkification.</string>
@@ -4480,6 +4484,8 @@
     <string name="audio_player_loop_off">Repeat off</string>
     <string name="audio_player_loop_all">Repeat playlist</string>
     <string name="audio_player_loop_one">Repeat one</string>
+    <string name="audio_player_playlist_off">Stop after this track</string>
+    <string name="audio_player_playlist_on">Continue to the next track</string>
     <string name="audio_player_rewind">Back 5 seconds</string>
     <string name="audio_player_fast_forward">Forward 5 seconds</string>
     <string name="audio_player_rewind_label">−5s</string>

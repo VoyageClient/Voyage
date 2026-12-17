@@ -3932,4 +3932,10 @@ Di masa mendatang proses verifikasi ini akan dimutakhirkan.</string>
     <string name="settings_show_timestamp_on_every_message">Waktu di setiap pesan</string>
     <string name="settings_show_timestamp_on_every_message_summary">Tampilkan waktu di setiap pesan, tidak hanya di pesan pertama dalam grup.</string>
     <string name="export_output">Keluaran</string>
+    <string name="settings_loop_audio_title">Putar ulang audio</string>
+    <string name="settings_loop_audio_summary">Mulai file audio dari awal lagi setelah selesai diputar</string>
+    <string name="settings_loop_voice_messages_title">Putar ulang pesan suara</string>
+    <string name="settings_loop_voice_messages_summary">Mulai pesan suara dari awal lagi setelah selesai diputar</string>
+    <string name="audio_player_playlist_off">Berhenti setelah trek ini</string>
+    <string name="audio_player_playlist_on">Lanjut ke trek berikutnya</string>
 </resources>

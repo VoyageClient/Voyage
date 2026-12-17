@@ -3930,4 +3930,10 @@
     <string name="settings_show_timestamp_on_every_message">すべてのメッセージに時刻を表示</string>
     <string name="settings_show_timestamp_on_every_message_summary">グループの最初のメッセージだけでなく、すべてのメッセージに時刻を表示します。</string>
     <string name="export_output">出力</string>
+    <string name="settings_loop_audio_title">オーディオをループ再生</string>
+    <string name="settings_loop_audio_summary">オーディオファイルの再生が終わったら最初から再生し直す</string>
+    <string name="settings_loop_voice_messages_title">音声メッセージをループ再生</string>
+    <string name="settings_loop_voice_messages_summary">音声メッセージの再生が終わったら最初から再生し直す</string>
+    <string name="audio_player_playlist_off">このトラックの後に停止</string>
+    <string name="audio_player_playlist_on">次のトラックに進む</string>
 </resources>

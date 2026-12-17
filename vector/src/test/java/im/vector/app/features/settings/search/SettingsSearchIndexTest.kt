@@ -168,6 +168,8 @@ class SettingsSearchIndexTest {
                 "SETTINGS_SHOW_REACTIONS_KEY",
                 "SETTINGS_AUTOPLAY_ANIMATED_IMAGES",
                 "SETTINGS_LOOP_VIDEOS_KEY",
+                "SETTINGS_LOOP_AUDIO_KEY",
+                "SETTINGS_LOOP_VOICE_MESSAGES_KEY",
                 "SETTINGS_ENABLE_DIRECT_SHARE",
                 "SETTINGS_ENABLE_APP_SHORTCUTS",
                 "SETTINGS_ENABLE_EMOJI_AUTOCOMPLETE",

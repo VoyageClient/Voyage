@@ -59,6 +59,10 @@ class AudioPlaybackControllerTest {
         }
         every { fileService() } returns fileService
     }
+    private val preferences = mockk<VectorPreferences> {
+        every { loopAudio() } returns true
+        every { loopVoiceMessages() } returns false
+    }
     private lateinit var controller: AudioPlaybackController
 
     @Before
@@ -68,7 +72,7 @@ class AudioPlaybackControllerTest {
                 RuntimeEnvironment.getApplication(),
                 AudioMessagePlaybackTracker(),
                 mockk<ActiveSessionHolder> { coEvery { getOrInitializeSession() } returns session },
-                mockk<VectorPreferences> { every { loopVideos() } returns false },
+                preferences,
                 mockk(relaxed = true),
         )
     }
@@ -114,6 +118,45 @@ class AudioPlaybackControllerTest {
         controller.playOrPause(A_ROOM_ID, A_TRANSACTION_ID, voice("mxc://server/media"), A_REMOTE_EVENT_ID)
 
         verify { timelineService.createTimeline(A_REMOTE_EVENT_ID, any()) }
+    }
+
+    private fun openFailedVoiceMessage() {
+        coEvery { fileService.downloadFile(any<MessageWithAttachmentContent>()) } throws IOException("offline")
+        controller.playOrPause(A_ROOM_ID, A_TRANSACTION_ID, voice("mxc://server/media"), A_TRANSACTION_ID)
+        awaitState { it?.error == true }
+    }
+
+    @Test
+    fun `a voice message takes its loop default from the voice message setting`() {
+        openFailedVoiceMessage()
+
+        controller.state.value?.loopMode shouldBeEqualTo AudioPlaybackController.LoopMode.OFF
+        controller.state.value?.playThroughPlaylist shouldBeEqualTo false
+    }
+
+    @Test
+    fun `the loop button cycles through every mode back to off`() {
+        openFailedVoiceMessage()
+
+        val modes = List(3) {
+            controller.cycleLoopMode()
+            controller.state.value?.loopMode
+        }
+
+        modes shouldBeEqualTo listOf(
+                AudioPlaybackController.LoopMode.ALL,
+                AudioPlaybackController.LoopMode.ONE,
+                AudioPlaybackController.LoopMode.OFF,
+        )
+    }
+
+    @Test
+    fun `playing through the playlist is off until toggled`() {
+        openFailedVoiceMessage()
+
+        controller.togglePlayThroughPlaylist()
+
+        controller.state.value?.playThroughPlaylist shouldBeEqualTo true
     }
 
     @Test

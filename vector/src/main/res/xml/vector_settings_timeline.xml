@@ -146,6 +146,18 @@
             android:summary="@string/settings_loop_videos_summary"
             android:title="@string/settings_loop_videos_title" />
 
+        <im.vector.app.core.preference.VectorSwitchPreference
+            android:defaultValue="true"
+            android:key="SETTINGS_LOOP_AUDIO_KEY"
+            android:summary="@string/settings_loop_audio_summary"
+            android:title="@string/settings_loop_audio_title" />
+
+        <im.vector.app.core.preference.VectorSwitchPreference
+            android:defaultValue="false"
+            android:key="SETTINGS_LOOP_VOICE_MESSAGES_KEY"
+            android:summary="@string/settings_loop_voice_messages_summary"
+            android:title="@string/settings_loop_voice_messages_title" />
+
     </im.vector.app.core.preference.VectorPreferenceCategory>
 
     <im.vector.app.core.preference.VectorPreferenceCategory android:title="@string/settings_timeline_category_navigation">

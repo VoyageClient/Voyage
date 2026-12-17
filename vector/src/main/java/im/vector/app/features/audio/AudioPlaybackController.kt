@@ -98,7 +98,8 @@ class AudioPlaybackController @Inject constructor(
     private var activeRoom: String? = null
     private var speed = 1f
     private var pitch = 1f
-    private var loopMode: LoopMode? = null
+    private val loopOverrides = mutableMapOf<Boolean, LoopMode>()
+    private val playlistOverrides = mutableMapOf<Boolean, Boolean>()
     private var changePitch = false
     private var pendingAutoplay = false
     private var autoplayBlocked = false
@@ -133,6 +134,7 @@ class AudioPlaybackController @Inject constructor(
             val hasNext: Boolean = false,
             val error: Boolean = false,
             val loopMode: LoopMode = LoopMode.OFF,
+            val playThroughPlaylist: Boolean = false,
             val changePitch: Boolean = false,
     )
 
@@ -263,7 +265,7 @@ class AudioPlaybackController @Inject constructor(
         command?.cancel()
         navigation?.cancel()
         if (sameTrack(state.value?.track, selected)) {
-            if (state.value?.loading == false && state.value?.playing == false) resume()
+            if (state.value?.loading == false) toggle()
         } else {
             command = scope.launch { select(selected, restart = true) }
         }
@@ -289,14 +291,14 @@ class AudioPlaybackController @Inject constructor(
         }
     }
 
-    fun skip(next: Boolean) {
+    fun skip(next: Boolean, closeAtEnd: Boolean = false) {
         command?.cancel()
         playlistLoad?.cancel()
         navigation?.cancel()
         navigation = scope.launch {
             val current = state.value ?: return@launch
-            // A track that just ended is back at 0 and already idle, which shows its length; a pause would show 0:00.
-            pause(publish = current.position > 0)
+            // A track that just ended is already idle in the tracker, which shows its length; a pause would show 0:00.
+            pause(publish = current.playing)
             try {
                 val direction = if (next) Timeline.Direction.FORWARDS else Timeline.Direction.BACKWARDS
                 var target = neighbor(current.track.id, next)
@@ -310,6 +312,10 @@ class AudioPlaybackController @Inject constructor(
                 }
                 if (target == null && state.value?.loopMode == LoopMode.ALL) {
                     target = if (next) state.value?.playlist?.firstOrNull() else state.value?.playlist?.lastOrNull()
+                }
+                if (target == null && closeAtEnd) {
+                    stop()
+                    return@launch
                 }
                 target?.let {
                     if (sameTrack(it, current.track)) {
@@ -387,7 +393,7 @@ class AudioPlaybackController @Inject constructor(
         val album = if (isVoice) null else metadata?.album?.takeIf { it.isNotBlank() } ?: details?.album?.takeIf { it.isNotBlank() }
         mutableState.value = State(track, title, artist = artist, album = album, art = art,
                 duration = (track.content.audioInfo?.duration ?: 0).coerceAtLeast(0),
-                speed = speed, pitch = pitch, loopMode = loopMode ?: if (preferences.loopVideos()) LoopMode.ONE else LoopMode.OFF, changePitch = changePitch)
+                speed = speed, pitch = pitch, loopMode = loopOverrides[isVoice] ?: defaultLoopMode(isVoice), playThroughPlaylist = playlistOverrides[isVoice] ?: false, changePitch = changePitch)
         updateQueueControls()
         tracker.activePlayerStopper = stopper
         if (restart) tracker.stopPlaybackOrRecorder(track.id)
@@ -515,14 +521,15 @@ class AudioPlaybackController @Inject constructor(
                 if (playerGeneration != generation) return
                 player?.pause()
                 player?.seek(0)
-                mutableState.value = state.value?.copy(playing = false, position = 0)
+                val ended = state.value
+                // Position 0 would flash 0:00 before the next track loads or the player closes.
+                val repeats = ended?.loopMode == LoopMode.ONE
+                mutableState.value = ended?.copy(playing = false, position = if (repeats) 0 else ended.duration)
                 playbackIds(current.track).forEach(tracker::stopPlaybackOrRecorder)
-                if (state.value?.loopMode == LoopMode.ONE) {
-                    seek(0); resume()
-                } else if (state.value?.hasNext == true) {
-                    skip(true)
-                } else {
-                    publish()
+                when {
+                    repeats -> { seek(0); resume() }
+                    ended?.loopMode == LoopMode.ALL || ended?.playThroughPlaylist == true -> skip(true, closeAtEnd = true)
+                    else -> handler.post { if (sameTrack(state.value?.track, current.track)) stop() }
                 }
             }
             override fun failed(error: Throwable) {
@@ -586,6 +593,11 @@ class AudioPlaybackController @Inject constructor(
         publish()
     }
 
+    private fun defaultLoopMode(isVoice: Boolean): LoopMode {
+        val loop = if (isVoice) preferences.loopVoiceMessages() else preferences.loopAudio()
+        return if (loop) LoopMode.ONE else LoopMode.OFF
+    }
+
     fun cycleLoopMode() {
         val current = state.value ?: return
         val next = when (current.loopMode) {
@@ -593,8 +605,15 @@ class AudioPlaybackController @Inject constructor(
             LoopMode.ALL -> LoopMode.ONE
             LoopMode.ONE -> LoopMode.OFF
         }
-        loopMode = next
+        loopOverrides[current.track.content.voiceMessageIndicator != null] = next
         mutableState.value = current.copy(loopMode = next)
+        updateQueueControls()
+    }
+
+    fun togglePlayThroughPlaylist() {
+        val current = state.value ?: return
+        playlistOverrides[current.track.content.voiceMessageIndicator != null] = !current.playThroughPlaylist
+        mutableState.value = current.copy(playThroughPlaylist = !current.playThroughPlaylist)
         updateQueueControls()
     }
 
@@ -649,7 +668,8 @@ class AudioPlaybackController @Inject constructor(
         if (tracker.activePlayerStopper === stopper) tracker.activePlayerStopper = null
         mutableState.value = null
         if (clearTracker) tracker.clearAllStates()
-        loopMode = null
+        loopOverrides.clear()
+        playlistOverrides.clear()
         pendingAutoplay = false
         val copies = synchronized(localFiles) {
             localFileGeneration++

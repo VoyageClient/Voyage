@@ -267,6 +267,8 @@ class VectorPreferences @Inject constructor(
         const val SETTINGS_PRESENCE_USER_ALWAYS_APPEARS_OFFLINE = "SETTINGS_PRESENCE_USER_ALWAYS_APPEARS_OFFLINE"
         const val SETTINGS_AUTOPLAY_ANIMATED_IMAGES = "SETTINGS_AUTOPLAY_ANIMATED_IMAGES"
         const val SETTINGS_LOOP_VIDEOS_KEY = "SETTINGS_LOOP_VIDEOS_KEY"
+        const val SETTINGS_LOOP_AUDIO_KEY = "SETTINGS_LOOP_AUDIO_KEY"
+        const val SETTINGS_LOOP_VOICE_MESSAGES_KEY = "SETTINGS_LOOP_VOICE_MESSAGES_KEY"
         const val SETTINGS_AVATAR_SHAPE_KEY = "SETTINGS_AVATAR_SHAPE_KEY"
         const val SETTINGS_MEDIA_PREVIEW_KEY = "SETTINGS_MEDIA_PREVIEW_KEY"
         const val SETTINGS_MEDIA_PREVIEW_SOLID_KEY = "SETTINGS_MEDIA_PREVIEW_SOLID_KEY"
@@ -1254,6 +1256,14 @@ class VectorPreferences @Inject constructor(
     /** Whether videos in the media viewer and attachment previewer restart when they finish. */
     fun loopVideos(): Boolean {
         return defaultPrefs.getBoolean(SETTINGS_LOOP_VIDEOS_KEY, true)
+    }
+
+    fun loopAudio(): Boolean {
+        return defaultPrefs.getBoolean(SETTINGS_LOOP_AUDIO_KEY, true)
+    }
+
+    fun loopVoiceMessages(): Boolean {
+        return defaultPrefs.getBoolean(SETTINGS_LOOP_VOICE_MESSAGES_KEY, false)
     }
 
     /**

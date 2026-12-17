@@ -4146,4 +4146,10 @@
     <string name="settings_show_timestamp_on_every_message">זמן בכל הודעה</string>
     <string name="settings_show_timestamp_on_every_message_summary">הצג את הזמן בכל הודעה, לא רק בהודעה הראשונה בקבוצה.</string>
     <string name="export_output">פלט</string>
+    <string name="settings_loop_audio_title">הפעל שמע בלולאה</string>
+    <string name="settings_loop_audio_summary">התחל קובצי שמע מההתחלה כשהם מסתיימים</string>
+    <string name="settings_loop_voice_messages_title">הפעל הודעות קוליות בלולאה</string>
+    <string name="settings_loop_voice_messages_summary">התחל הודעות קוליות מההתחלה כשהן מסתיימות</string>
+    <string name="audio_player_playlist_off">עצור אחרי רצועה זו</string>
+    <string name="audio_player_playlist_on">המשך לרצועה הבאה</string>
 </resources>

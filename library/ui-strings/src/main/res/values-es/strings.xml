@@ -4003,4 +4003,10 @@
     <string name="settings_show_timestamp_on_every_message">Hora en cada mensaje</string>
     <string name="settings_show_timestamp_on_every_message_summary">Muestra la hora en cada mensaje, no solo en el primero de un grupo.</string>
     <string name="export_output">Salida</string>
+    <string name="settings_loop_audio_title">Repetir audio</string>
+    <string name="settings_loop_audio_summary">Volver a reproducir los archivos de audio desde el principio cuando terminen</string>
+    <string name="settings_loop_voice_messages_title">Repetir mensajes de voz</string>
+    <string name="settings_loop_voice_messages_summary">Volver a reproducir los mensajes de voz desde el principio cuando terminen</string>
+    <string name="audio_player_playlist_off">Detener después de esta pista</string>
+    <string name="audio_player_playlist_on">Continuar con la siguiente pista</string>
 </resources>

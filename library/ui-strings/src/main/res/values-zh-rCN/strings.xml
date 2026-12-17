@@ -3932,4 +3932,10 @@
     <string name="settings_show_timestamp_on_every_message">每条消息都显示时间</string>
     <string name="settings_show_timestamp_on_every_message_summary">在每条消息上显示时间，而不仅是一组消息中的第一条。</string>
     <string name="export_output">输出</string>
+    <string name="settings_loop_audio_title">循环播放音频</string>
+    <string name="settings_loop_audio_summary">音频文件播放结束后从头重新开始</string>
+    <string name="settings_loop_voice_messages_title">循环播放语音消息</string>
+    <string name="settings_loop_voice_messages_summary">语音消息播放结束后从头重新开始</string>
+    <string name="audio_player_playlist_off">播放完此曲目后停止</string>
+    <string name="audio_player_playlist_on">继续播放下一曲目</string>
 </resources>

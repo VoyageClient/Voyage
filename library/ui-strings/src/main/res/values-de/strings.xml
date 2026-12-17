@@ -4014,4 +4014,10 @@
     <string name="settings_show_timestamp_on_every_message">Zeitstempel an jeder Nachricht</string>
     <string name="settings_show_timestamp_on_every_message_summary">Zeigt die Uhrzeit an jeder Nachricht an, nicht nur an der ersten einer Gruppe.</string>
     <string name="export_output">Ausgabe</string>
+    <string name="settings_loop_audio_title">Audio wiederholen</string>
+    <string name="settings_loop_audio_summary">Audiodateien nach dem Ende wieder von vorne abspielen</string>
+    <string name="settings_loop_voice_messages_title">Sprachnachrichten wiederholen</string>
+    <string name="settings_loop_voice_messages_summary">Sprachnachrichten nach dem Ende wieder von vorne abspielen</string>
+    <string name="audio_player_playlist_off">Nach diesem Titel anhalten</string>
+    <string name="audio_player_playlist_on">Mit dem nächsten Titel fortfahren</string>
 </resources>

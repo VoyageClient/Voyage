@@ -3915,4 +3915,10 @@
     <string name="settings_show_timestamp_on_every_message">ہر پیغام پر وقت</string>
     <string name="settings_show_timestamp_on_every_message_summary">صرف گروپ کے پہلے پیغام پر نہیں بلکہ ہر پیغام پر وقت دکھائیں۔</string>
     <string name="export_output">آؤٹ پٹ</string>
+    <string name="settings_loop_audio_title">آڈیو دہرائیں</string>
+    <string name="settings_loop_audio_summary">آڈیو فائلیں ختم ہونے پر انہیں دوبارہ شروع سے چلائیں</string>
+    <string name="settings_loop_voice_messages_title">صوتی پیغامات دہرائیں</string>
+    <string name="settings_loop_voice_messages_summary">صوتی پیغامات ختم ہونے پر انہیں دوبارہ شروع سے چلائیں</string>
+    <string name="audio_player_playlist_off">اس ٹریک کے بعد رکیں</string>
+    <string name="audio_player_playlist_on">اگلے ٹریک پر جائیں</string>
 </resources>

@@ -4177,4 +4177,10 @@
     <string name="settings_show_timestamp_on_every_message">Время у каждого сообщения</string>
     <string name="settings_show_timestamp_on_every_message_summary">Показывать время у каждого сообщения, а не только у первого в группе.</string>
     <string name="export_output">Вывод</string>
+    <string name="settings_loop_audio_title">Повтор аудио</string>
+    <string name="settings_loop_audio_summary">Начинать аудиофайлы сначала после окончания воспроизведения</string>
+    <string name="settings_loop_voice_messages_title">Повтор голосовых сообщений</string>
+    <string name="settings_loop_voice_messages_summary">Начинать голосовые сообщения сначала после окончания воспроизведения</string>
+    <string name="audio_player_playlist_off">Остановить после этого трека</string>
+    <string name="audio_player_playlist_on">Перейти к следующему треку</string>
 </resources>

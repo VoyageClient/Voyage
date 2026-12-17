@@ -3903,4 +3903,10 @@
     <string name="settings_show_timestamp_on_every_message">हर संदेश पर समय</string>
     <string name="settings_show_timestamp_on_every_message_summary">समूह के केवल पहले संदेश पर नहीं, बल्कि हर संदेश पर समय दिखाएं।</string>
     <string name="export_output">आउटपुट</string>
+    <string name="settings_loop_audio_title">ऑडियो दोहराएं</string>
+    <string name="settings_loop_audio_summary">ऑडियो फ़ाइलें खत्म होने पर उन्हें शुरू से फिर चलाएं</string>
+    <string name="settings_loop_voice_messages_title">वॉइस मैसेज दोहराएं</string>
+    <string name="settings_loop_voice_messages_summary">वॉइस मैसेज खत्म होने पर उन्हें शुरू से फिर चलाएं</string>
+    <string name="audio_player_playlist_off">इस ट्रैक के बाद रोकें</string>
+    <string name="audio_player_playlist_on">अगले ट्रैक पर जाएं</string>
 </resources>

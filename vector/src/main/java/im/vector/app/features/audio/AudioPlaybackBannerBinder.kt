@@ -138,10 +138,12 @@ object AudioPlaybackBannerBinder {
         var hadTrack = false
         var displayedPlaying: Boolean? = null
         var displayedLoopMode: AudioPlaybackController.LoopMode? = null
+        var displayedPlaylist: Boolean? = null
         views.playPause.setOnClickListener { controller.toggle() }
         views.previous.setOnClickListener { controller.skip(false) }
         views.next.setOnClickListener { controller.skip(true) }
         views.loop.setOnClickListener { controller.cycleLoopMode() }
+        views.playlistMode.setOnClickListener { controller.togglePlayThroughPlaylist() }
         views.rewind.setOnClickListener { controller.state.value?.let { controller.seek(it.position - 5000) } }
         views.fastForward.setOnClickListener { controller.state.value?.let { controller.seek(it.position + 5000) } }
         val adapter = AudioPlaybackPlaylistAdapter(controller, context) { dialog.dismiss() }
@@ -236,6 +238,19 @@ object AudioPlaybackBannerBinder {
                     })
                     ImageViewCompat.setImageTintList(views.loop, ColorStateList.valueOf(
                             ThemeUtils.getColor(context, if (state.loopMode != AudioPlaybackController.LoopMode.OFF) com.google.android.material.R.attr.colorPrimary
+                            else im.vector.lib.ui.styles.R.attr.vctr_content_primary)))
+                    // Repeating already decides what plays after the track, so the playlist toggle has no effect then.
+                    val playlistApplies = state.loopMode == AudioPlaybackController.LoopMode.OFF
+                    views.playlistMode.isEnabled = playlistApplies
+                    views.playlistMode.alpha = if (playlistApplies) 1f else 0.38f
+                }
+                if (displayedPlaylist != state.playThroughPlaylist) {
+                    displayedPlaylist = state.playThroughPlaylist
+                    views.playlistMode.isSelected = state.playThroughPlaylist
+                    views.playlistMode.contentDescription = context.getString(
+                            if (state.playThroughPlaylist) CommonStrings.audio_player_playlist_on else CommonStrings.audio_player_playlist_off)
+                    ImageViewCompat.setImageTintList(views.playlistMode, ColorStateList.valueOf(
+                            ThemeUtils.getColor(context, if (state.playThroughPlaylist) com.google.android.material.R.attr.colorPrimary
                             else im.vector.lib.ui.styles.R.attr.vctr_content_primary)))
                 }
                 views.parameters.text = context.getString(CommonStrings.video_editor_speed_value, String.format(Locale.US, "%.2f", state.speed))

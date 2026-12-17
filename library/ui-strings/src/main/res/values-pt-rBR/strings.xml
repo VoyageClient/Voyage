@@ -4015,4 +4015,10 @@
     <string name="settings_show_timestamp_on_every_message">Horário em cada mensagem</string>
     <string name="settings_show_timestamp_on_every_message_summary">Exibir o horário em cada mensagem, não só na primeira de um grupo.</string>
     <string name="export_output">Saída</string>
+    <string name="settings_loop_audio_title">Repetir áudio</string>
+    <string name="settings_loop_audio_summary">Recomeçar os arquivos de áudio do início quando terminarem</string>
+    <string name="settings_loop_voice_messages_title">Repetir mensagens de voz</string>
+    <string name="settings_loop_voice_messages_summary">Recomeçar as mensagens de voz do início quando terminarem</string>
+    <string name="audio_player_playlist_off">Parar após esta faixa</string>
+    <string name="audio_player_playlist_on">Continuar para a próxima faixa</string>
 </resources>

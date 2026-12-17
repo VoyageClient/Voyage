@@ -3975,4 +3975,10 @@
     <string name="settings_show_timestamp_on_every_message">প্রতিটি বার্তায় সময়</string>
     <string name="settings_show_timestamp_on_every_message_summary">শুধু দলের প্রথম বার্তায় নয়, প্রতিটি বার্তায় সময় দেখান।</string>
     <string name="export_output">আউটপুট</string>
+    <string name="settings_loop_audio_title">অডিও লুপ করুন</string>
+    <string name="settings_loop_audio_summary">অডিও ফাইল চালানো শেষ হলে আবার শুরু থেকে চালান</string>
+    <string name="settings_loop_voice_messages_title">ভয়েস বার্তা লুপ করুন</string>
+    <string name="settings_loop_voice_messages_summary">ভয়েস বার্তা চালানো শেষ হলে আবার শুরু থেকে চালান</string>
+    <string name="audio_player_playlist_off">এই ট্র্যাকের পরে থামুন</string>
+    <string name="audio_player_playlist_on">পরের ট্র্যাকে যান</string>
 </resources>

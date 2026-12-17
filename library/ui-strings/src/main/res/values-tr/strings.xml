@@ -3973,4 +3973,10 @@
     <string name="settings_show_timestamp_on_every_message">Her mesajda saat</string>
     <string name="settings_show_timestamp_on_every_message_summary">Saati yalnızca bir gruptaki ilk mesajda değil, her mesajda göster.</string>
     <string name="export_output">Çıktı</string>
+    <string name="settings_loop_audio_title">Sesi döngüye al</string>
+    <string name="settings_loop_audio_summary">Ses dosyaları oynatılması bittiğinde baştan başlasın</string>
+    <string name="settings_loop_voice_messages_title">Sesli mesajları döngüye al</string>
+    <string name="settings_loop_voice_messages_summary">Sesli mesajlar oynatılması bittiğinde baştan başlasın</string>
+    <string name="audio_player_playlist_off">Bu parçadan sonra durdur</string>
+    <string name="audio_player_playlist_on">Sonraki parçaya geç</string>
 </resources>

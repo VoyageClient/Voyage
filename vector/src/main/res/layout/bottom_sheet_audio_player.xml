@@ -186,6 +186,17 @@
                 android:gravity="center"
                 android:textColor="?vctr_content_primary" />
 
+            <androidx.appcompat.widget.AppCompatImageButton
+                android:id="@+id/playlistMode"
+                android:layout_width="0dp"
+                android:layout_height="48dp"
+                android:layout_weight="1"
+                android:background="@null"
+                android:contentDescription="@string/audio_player_playlist_off"
+                android:padding="8dp"
+                app:srcCompat="@drawable/ic_audio_play_next"
+                app:tint="?vctr_content_primary" />
+
         </LinearLayout>
 
     </LinearLayout>

@@ -4246,4 +4246,10 @@
     <string name="settings_show_timestamp_on_every_message">الوقت على كل رسالة</string>
     <string name="settings_show_timestamp_on_every_message_summary">اعرض الوقت على كل رسالة، وليس على أول رسالة في المجموعة فقط.</string>
     <string name="export_output">الإخراج</string>
+    <string name="settings_loop_audio_title">كرّر الصوت</string>
+    <string name="settings_loop_audio_summary">أعد تشغيل الملفات الصوتية من البداية عند انتهائها</string>
+    <string name="settings_loop_voice_messages_title">كرّر الرسائل الصوتية</string>
+    <string name="settings_loop_voice_messages_summary">أعد تشغيل الرسائل الصوتية من البداية عند انتهائها</string>
+    <string name="audio_player_playlist_off">توقّف بعد هذا المقطع</string>
+    <string name="audio_player_playlist_on">انتقل إلى المقطع التالي</string>
 </resources>
